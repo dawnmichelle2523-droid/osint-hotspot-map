@@ -303,26 +303,55 @@ def clean_recipient_name(value: object) -> str:
     return " ".join(str(value or "").split())[:80]
 
 
-def opener_html(name: str, title_html: str) -> str:
-    cleaned = clean_recipient_name(name)
-    attached = f"please find attached today's <strong>{title_html}</strong>."
-    if cleaned:
-        return f"Dear {_escape(cleaned)}, {attached}"
-    return f"Please find attached today's <strong>{title_html}</strong>."
+def _collapse_brief(value: str) -> str:
+    text = " ".join(str(value or "").split())
+    while " Brief Brief" in text:
+        text = text.replace(" Brief Brief", " Brief")
+    return text
 
 
-def opener_text(name: str, product: str, long_date: str) -> str:
+def report_label(report: dict[str, Any]) -> str:
+    region = str(report.get("region") or "").strip()
+    tier = str(report.get("tier") or "").strip()
+    report_date = str(report.get("report_date") or "").strip()
+    heading = briefing_heading(region, tier)
+    long_date = _long_date(report_date)
+    constructed = f"{heading} – {long_date}" if heading and long_date else (heading or long_date)
+    title = _collapse_brief(str(report.get("title") or ""))
+    if title:
+        lowered = title.lower()
+        has_region = bool(region) and region.lower() in lowered
+        has_tier = bool(tier) and tier.lower() in lowered
+        has_date = bool(long_date) and (
+            long_date.lower() in lowered
+            or report_date in title
+            or _masthead_date(report_date).lower() in lowered
+        )
+        if has_region and has_tier and has_date:
+            return title
+    return constructed or title or "Intelligence report"
+
+
+def greeting_html(name: str) -> str:
     cleaned = clean_recipient_name(name)
-    attached = (
-        f"please find attached today's {product} – {long_date}."
-        if long_date
-        else f"please find attached today's {product}."
-    )
     if cleaned:
-        return f"Dear {cleaned}, {attached}"
-    if long_date:
-        return f"Please find attached today's {product} – {long_date}."
-    return f"Please find attached today's {product}."
+        return f"Dear {_escape(cleaned)}, we hope you and the team are keeping well."
+    return "We hope you and the team are keeping well."
+
+
+def greeting_text(name: str) -> str:
+    cleaned = clean_recipient_name(name)
+    if cleaned:
+        return f"Dear {cleaned}, we hope you and the team are keeping well."
+    return "We hope you and the team are keeping well."
+
+
+def attached_html(label_html: str) -> str:
+    return f"Please kindly find attached <strong>{label_html}</strong>."
+
+
+def attached_text(label: str) -> str:
+    return f"Please kindly find attached {label}."
 
 
 def render_html(payload_html: str, recipient: str, name: str = "") -> str:
@@ -336,23 +365,12 @@ def render_text(payload_text: str, recipient: str, name: str = "") -> str:
 
 def personalize_html(payload: dict[str, Any], recipient: str, name: str = "") -> str:
     html_body = render_html(str(payload.get("html") or ""), recipient, name)
-    title_html = str(payload.get("_title_html") or "")
-    if OPENER_HTML_TOKEN in html_body and title_html:
-        html_body = html_body.replace(OPENER_HTML_TOKEN, opener_html(name, title_html))
-    elif title_html:
-        html_body = html_body.replace(opener_html("", title_html), opener_html(name, title_html), 1)
-    return html_body
+    return html_body.replace(greeting_html(""), greeting_html(name), 1)
 
 
 def personalize_text(payload: dict[str, Any], recipient: str, name: str = "") -> str:
     text_body = render_text(str(payload.get("text") or ""), recipient, name)
-    product = str(payload.get("_product") or "")
-    long_date = str(payload.get("_long_date") or "")
-    if OPENER_TEXT_TOKEN in text_body and product:
-        text_body = text_body.replace(OPENER_TEXT_TOKEN, opener_text(name, product, long_date))
-    elif product:
-        text_body = text_body.replace(opener_text("", product, long_date), opener_text(name, product, long_date), 1)
-    return text_body
+    return text_body.replace(greeting_text(""), greeting_text(name), 1)
 
 
 def _badge_html(badges: list[dict[str, str]], window_label: str) -> str:
@@ -468,6 +486,8 @@ def build_alert_email(
     product = briefing_product_name(region, tier)
     long_date = _long_date(report_date)
     masthead_date = _masthead_date(report_date)
+    label = report_label(report)
+    label_html = _escape(label).replace("–", "&ndash;")
     tenant_name = str(tenant.get("name") or "Emerald Solutions")
     from_email = portal_config.from_email_for(tenant)
     bcc_email = portal_config.bcc_email_for(tenant)
@@ -542,14 +562,21 @@ def build_alert_email(
           <tr>
             <td style="padding: 16px 20px 10px 20px;">
 
+              <p style="margin: 0 0 8px 0; font-size: 14px; line-height: 1.45; color: #111827;">
+                {greeting_html(recipient_name)}
+              </p>
               <p style="margin: 0 0 12px 0; font-size: 14px; line-height: 1.45; color: #111827;">
-                {opener_html(recipient_name, title_html)}
+                {attached_html(label_html)}
               </p>
 
               {_headline_html(headlines)}
               {_ops_html(ops)}
 
+              <p style="margin: 0 0 12px 0; font-size: 14px; line-height: 1.45; color: #111827;">
+                Please don't hesitate to contact us for any support needed for your operations.
+              </p>
               <p style="margin: 0 0 4px 0; font-size: 14px; color: #111827;">Kind regards,</p>
+              <p style="margin: 0 0 4px 0; font-size: 14px; color: #111827;">Dawn</p>
               {SIGNATURE_HTML}
 
               <!-- Unmonitored Address Notice -->
@@ -569,19 +596,22 @@ def build_alert_email(
 """
     text_lines = [
         subject,
-        opener_text(recipient_name, product, long_date),
+        greeting_text(recipient_name),
+        attached_text(label),
         "",
     ]
     for index, line in enumerate(headlines):
         text_lines.append(f"{HEADLINE_BADGES[index][0]}. {line}")
     if ops:
         text_lines.append("")
-        for label, text in ops:
-            text_lines.append(f"{label}: {text}")
+        for ops_label, text in ops:
+            text_lines.append(f"{ops_label}: {text}")
     text_lines.extend(
         [
             "",
+            "Please don't hesitate to contact us for any support needed for your operations.",
             "Kind regards,",
+            "Dawn",
             "Dawn Millyard",
             "Emerald Solutions Group",
             "dmillyard@emerald-solutions.com",
@@ -622,6 +652,7 @@ def build_alert_email(
     payload["_title_html"] = title_html
     payload["_product"] = product
     payload["_long_date"] = long_date
+    payload["_report_label"] = label
     payload["_recipient_name"] = clean_recipient_name(recipient_name)
     return payload
 
