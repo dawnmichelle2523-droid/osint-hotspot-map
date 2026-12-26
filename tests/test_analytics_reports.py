@@ -464,7 +464,7 @@ class HistoryStoreTests(unittest.TestCase):
     def test_http_dispatch_and_pages(self):
         self._incident(
             title="Dispatch incident in Aleppo",
-            timestamp=(NOW - timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            timestamp=(datetime.now(timezone.utc) - timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M:%SZ"),
             source_url="https://example.test/dispatch",
             category="ACT",
             severity="HIGH",

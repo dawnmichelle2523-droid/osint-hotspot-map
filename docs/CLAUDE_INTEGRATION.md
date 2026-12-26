@@ -32,6 +32,8 @@ Send JSON. Useful fields are `country`, `region`, `sector`, `deployment_scope` (
 
 The buttons live on `/risk-assessments`, `/briefing`, and `/reports`. The reports button does not send mail and is not part of the 07:00 schedule.
 
+Finished Claude PDFs for a client tenant are published separately through the Stage 1 portal: `POST /api/v1/reports` with `PORTAL_API_KEY`, or Dawn’s admin upload at `/portal/admin`. Drafts stay hidden until sign-off. See the README client portal section.
+
 ## What is sent
 
 Drafts and the local template are written in UK English (British spelling, day-month-year dates, and terms such as organisation, traveller, prioritise, and medevac).

@@ -209,8 +209,21 @@ class WhiteLabelTests(unittest.TestCase):
         self.assertIn('data-live="1"', body)
 
     def test_live_hotspots_bind_into_the_widget(self):
-        facts = white_label.load_widget_facts("Yemen", "")
-        response = self.client.get("/embed/widget?country=Yemen&mode=map")
+        # The bundled hotspot snapshot ages past the widget's 7-day window.
+        # Keep the live titles and places, and stamp them inside that window.
+        stamped = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        features = []
+        for feature in white_label.collect_live_features():
+            cloned = {
+                "type": feature.get("type"),
+                "geometry": dict(feature.get("geometry") or {}),
+                "properties": dict(feature.get("properties") or {}),
+            }
+            cloned["properties"]["timestamp"] = stamped
+            features.append(cloned)
+        with patch("white_label.collect_live_features", return_value=features):
+            facts = white_label.load_widget_facts("Yemen", "")
+            response = self.client.get("/embed/widget?country=Yemen&mode=map")
         body = response.get_data(as_text=True)
         self.assertGreaterEqual(facts["incident_count"], 1)
         self.assertTrue(facts["headline"])
