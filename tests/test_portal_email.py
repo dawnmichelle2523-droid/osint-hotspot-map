@@ -99,15 +99,15 @@ class PortalEmailTests(unittest.TestCase):
         )
         self.assertIn('src="cid:emerald-hero-logo"', syria["html"])
         self.assertIn('alt="Emerald Solutions Syria"', syria["html"])
-        self.assertIn('height="64"', syria["html"])
-        self.assertIn('width="67"', syria["html"])
-        self.assertIn('style="display:block;height:64px;width:67px;border:0;"', syria["html"])
+        self.assertIn('height="78"', syria["html"])
+        self.assertIn('width="82"', syria["html"])
+        self.assertIn('style="display:block;height:78px;width:82px;border:0;"', syria["html"])
         syria_assets = {item["content_id"]: item["filename"] for item in syria["inline_assets"]}
         self.assertEqual(syria_assets["emerald-hero-logo"], "emerald-solutions-syria-logo-dark.png")
         syria_logo = next(item for item in syria["inline_assets"] if item["content_id"] == "emerald-hero-logo")
         syria_png = base64.b64decode(syria_logo["content"])
         self.assertEqual(syria_png, Path("static/portal/email/emerald-solutions-syria-logo-dark.png").read_bytes())
-        self.assertEqual(syria_png[16:24], (379).to_bytes(4, "big") + (360).to_bytes(4, "big"))
+        self.assertEqual(syria_png[16:24], (377).to_bytes(4, "big") + (360).to_bytes(4, "big"))
 
         iraq = portal_mail.build_alert_email(
             tenant=TENANT,

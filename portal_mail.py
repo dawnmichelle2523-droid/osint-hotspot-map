@@ -155,9 +155,9 @@ def hero_logo_for(region: str) -> dict[str, Any]:
             "path": EMAIL_ASSET_DIR / "emerald-solutions-syria-logo-dark.png",
             "filename": "emerald-solutions-syria-logo-dark.png",
             "alt": "Emerald Solutions Syria",
-            "width": 67,
-            "height": 64,
-            "style": "display:block;height:64px;width:67px;border:0;",
+            "width": 82,
+            "height": 78,
+            "style": "display:block;height:78px;width:82px;border:0;",
         }
     return {
         "path": PORTAL_ASSET_DIR / "emerald-solutions-group-logo-dark-horizontal.png",
