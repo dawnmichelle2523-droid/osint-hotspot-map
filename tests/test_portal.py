@@ -202,8 +202,14 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(payload["bcc"], ["dmillyard@emerald-solutions.com"])
         self.assertEqual(payload["reply_to"], "dmillyard@emerald-solutions.com")
         self.assertIn("One", payload["html"])
-        self.assertIn("https://emerald-georisk.com/", payload["text"])
+        self.assertIn("please kindly find attached Syria morning brief", payload["html"])
+        self.assertIn("Kind regards,", payload["html"])
+        self.assertIn("Dawn", payload["html"])
+        self.assertIn(portal_mail.DISCLAIMER, payload["html"])
+        self.assertIn("riskdesk@emerald-georisk.com is not monitored", payload["html"])
         self.assertIn("#071A14", payload["html"])
+        self.assertIn("#10B981", payload["html"])
+        self.assertIn("Sat 26 Dec 2026", payload["html"])
         dry = portal_mail.send_alert(recipients=["desk@example.test"], payload=payload)
         self.assertTrue(dry["dry_run"])
         self.assertEqual(dry["delivered"], 0)
@@ -263,8 +269,8 @@ class PortalTests(unittest.TestCase):
         )
         self.assertEqual(saved.status_code, 200, saved.get_data(as_text=True))
         settings = saved.get_json()["settings"]
-        self.assertEqual(settings["effective_bcc_email"], "ops@example.test")
-        self.assertEqual(settings["effective_reply_to_email"], "desk@example.test")
+        self.assertEqual(settings["effective_bcc_email"], "dmillyard@emerald-solutions.com")
+        self.assertEqual(settings["effective_reply_to_email"], "dmillyard@emerald-solutions.com")
         tenant = {
             "slug": "emerald",
             "name": "Emerald Solutions",
@@ -276,8 +282,8 @@ class PortalTests(unittest.TestCase):
             report={"title": "Override", "region": "Syria", "tier": "Daily Brief", "report_date": "2026-12-26", "headlines": ["A"]},
             portal_url="https://emerald-georisk.com/",
         )
-        self.assertEqual(payload["bcc"], ["ops@example.test"])
-        self.assertEqual(payload["reply_to"], "desk@example.test")
+        self.assertEqual(payload["bcc"], ["dmillyard@emerald-solutions.com"])
+        self.assertEqual(payload["reply_to"], "dmillyard@emerald-solutions.com")
 
 
 class PortalMapRegressionTests(unittest.TestCase):

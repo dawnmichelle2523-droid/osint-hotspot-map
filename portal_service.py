@@ -168,16 +168,11 @@ def public_report(report: dict[str, Any], request_origin: str = "") -> dict[str,
 
 def notify_report(report: dict[str, Any], request_origin: str = "", http_post=None) -> dict[str, Any]:
     tenant = dict(portal_config.get_tenant(report["tenant"]) or portal_config.get_tenant("emerald") or {})
-    settings = portal_store.get_tenant_settings(report["tenant"])
-    if settings.get("bcc_email"):
-        tenant["bcc_override"] = settings["bcc_email"]
-    if settings.get("reply_to_email"):
-        tenant["reply_to_override"] = settings["reply_to_email"]
     recipients = [
         item["email"]
         for item in portal_store.matching_subscribers(report["tenant"], report["region"], report["tier"])
     ]
-    pdf_bytes = portal_store.read_pdf(report["id"]) if portal_mail.attach_pdf_enabled() else None
+    pdf_bytes = portal_store.read_pdf(report["id"])
     payload = portal_mail.build_alert_email(
         tenant=tenant,
         report=report,

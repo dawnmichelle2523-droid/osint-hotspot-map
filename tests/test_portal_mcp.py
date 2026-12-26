@@ -112,3 +112,30 @@ class PortalMcpTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["result"], {})
+        alias = self.client.post(
+            "/mcp?api_key=portal-test-api-key",
+            data=json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+            content_type="application/json",
+        )
+        self.assertEqual(alias.status_code, 200)
+        names = [tool["name"] for tool in alias.get_json()["result"]["tools"]]
+        self.assertIn("publish_report", names)
+
+    def test_options_preflight_and_get_mcp(self):
+        preflight = self.client.open("/mcp", method="OPTIONS", headers={"Origin": "https://claude.ai"})
+        self.assertEqual(preflight.status_code, 204)
+        self.assertEqual(preflight.headers.get("Access-Control-Allow-Origin"), "https://claude.ai")
+        self.assertIn("POST", preflight.headers.get("Access-Control-Allow-Methods", ""))
+        denied = self.client.get("/mcp")
+        self.assertEqual(denied.status_code, 401)
+        info = self.client.get("/mcp?token=portal-test-api-key")
+        self.assertEqual(info.status_code, 200)
+        body = info.get_json()
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["transport"], "streamable-http")
+        initialized = self.client.post(
+            "/mcp?token=portal-test-api-key",
+            data=json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            content_type="application/json",
+        )
+        self.assertEqual(initialized.status_code, 202)

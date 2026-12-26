@@ -1,8 +1,8 @@
 """Streamable HTTP MCP server for Claude.ai custom connectors.
 
 JSON-RPC 2.0 over POST /mcp. Authenticate with Authorization: Bearer
-<PORTAL_API_KEY>, or with X-Api-Key / X-Auth-Token. Query tokens are accepted
-for operator scripts, but Claude.ai should send the credential as a header.
+<PORTAL_API_KEY>, X-Api-Key / X-Auth-Token, or ?token= / ?api_key= so Claude
+Custom Connector URLs can carry the key when custom headers are unavailable.
 """
 
 from __future__ import annotations
@@ -249,6 +249,22 @@ def handle_rpc(message: dict[str, Any], request_origin: str, session_id: str | N
     return _rpc_error(rpc_id, -32601, f"Method not found: {method}")
 
 
+def _cors(response: Response) -> Response:
+    origin = (request.headers.get("Origin") or "").strip()
+    if origin and origin_allowed():
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+    else:
+        response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
+    response.headers["Access-Control-Allow-Headers"] = (
+        "Authorization, Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version, X-Api-Key, X-Auth-Token"
+    )
+    response.headers["Access-Control-Expose-Headers"] = "Mcp-Session-Id, MCP-Protocol-Version"
+    response.headers["Access-Control-Max-Age"] = "86400"
+    return response
+
+
 def unauthorized() -> Response:
     response = Response(
         json.dumps({"ok": False, "message": "A valid PORTAL_API_KEY bearer token is required."}),
@@ -257,32 +273,51 @@ def unauthorized() -> Response:
     )
     response.headers["WWW-Authenticate"] = 'Bearer realm="Emerald Portal MCP"'
     response.headers["Cache-Control"] = "no-store"
-    return response
+    return _cors(response)
 
 
 def dispatch() -> Response:
+    if request.method == "OPTIONS":
+        return _cors(Response(status=204))
     if not origin_allowed():
-        return Response("Origin is not allowed.", status=403)
+        return _cors(Response("Origin is not allowed.", status=403))
     if not portal_auth.api_key():
-        return Response(
-            json.dumps({"ok": False, "message": "PORTAL_API_KEY is not configured."}),
-            status=503,
-            mimetype="application/json",
+        return _cors(
+            Response(
+                json.dumps({"ok": False, "message": "PORTAL_API_KEY is not configured."}),
+                status=503,
+                mimetype="application/json",
+            )
         )
     if not portal_auth.request_has_api_key():
         return unauthorized()
     if request.method == "GET":
-        return Response("SSE is not offered on this MCP endpoint.", status=405)
+        response = Response(
+            json.dumps(
+                {
+                    "ok": True,
+                    "name": SERVER_INFO["name"],
+                    "version": SERVER_INFO["version"],
+                    "transport": "streamable-http",
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "tools": [tool["name"] for tool in TOOLS],
+                }
+            ),
+            mimetype="application/json",
+        )
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["MCP-Protocol-Version"] = PROTOCOL_VERSION
+        return _cors(response)
     if request.method == "DELETE":
         session_id = (request.headers.get("Mcp-Session-Id") or "").strip()
         _SESSIONS.discard(session_id)
-        return Response(status=200)
+        return _cors(Response(status=200))
     if request.method != "POST":
-        return Response(status=405)
+        return _cors(Response(status=405))
     try:
         payload = request.get_json(force=True, silent=False)
     except Exception:
-        return _rpc_error(None, -32700, "Parse error", status=400)
+        return _cors(_rpc_error(None, -32700, "Parse error", status=400))
     request_origin = request.url_root.rstrip("/")
     session_id = (request.headers.get("Mcp-Session-Id") or "").strip() or None
     if isinstance(payload, list):
@@ -301,11 +336,11 @@ def dispatch() -> Response:
             if result.headers.get("Mcp-Session-Id"):
                 session_header = result.headers.get("Mcp-Session-Id")
         if not responses:
-            return Response(status=202)
+            return _cors(Response(status=202))
         response = Response(json.dumps(responses, ensure_ascii=False), status=status, mimetype="application/json")
         if session_header:
             response.headers["Mcp-Session-Id"] = session_header
-        return response
+        return _cors(response)
     if not isinstance(payload, dict):
-        return _rpc_error(None, -32600, "Invalid Request", status=400)
-    return handle_rpc(payload, request_origin, session_id)
+        return _cors(_rpc_error(None, -32600, "Invalid Request", status=400))
+    return _cors(handle_rpc(payload, request_origin, session_id))

@@ -202,17 +202,16 @@ def _resolved_ops_email(
     tenant: dict[str, Any] | None,
     tenant_key: str,
 ) -> str:
-    chosen = _clean_email(override)
-    if chosen:
-        return chosen
+    # Outgoing BCC / Reply-To stay locked to env vars, then the Emerald default.
     env_value = os.environ.get(env_name)
-    if env_value is not None:
+    if env_value is not None and str(env_value).strip():
         return _clean_email(env_value)
-    if tenant and tenant.get(tenant_key):
-        return _clean_email(tenant.get(tenant_key))
     if tenant and tenant.get("slug") == "emerald":
         return DEFAULT_EMERALD_OPS_EMAIL
-    return ""
+    if tenant and tenant.get(tenant_key):
+        return _clean_email(tenant.get(tenant_key))
+    chosen = _clean_email(override)
+    return chosen
 
 
 def bcc_email_for(tenant: dict[str, Any] | None, override: object = None) -> str:

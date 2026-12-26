@@ -431,8 +431,8 @@ def _email_settings_payload(tenant_slug: str) -> dict:
         "tenant": tenant_slug,
         "bcc_email": stored.get("bcc_email") or "",
         "reply_to_email": stored.get("reply_to_email") or "",
-        "effective_bcc_email": portal_config.bcc_email_for(tenant, stored.get("bcc_email")),
-        "effective_reply_to_email": portal_config.reply_to_email_for(tenant, stored.get("reply_to_email")),
+        "effective_bcc_email": portal_config.bcc_email_for(tenant),
+        "effective_reply_to_email": portal_config.reply_to_email_for(tenant),
         "from_email": portal_config.from_email_for(tenant),
     }
 
@@ -486,8 +486,8 @@ def admin_delete_subscriber(subscriber_id: str) -> Response:
     return jsonify({"ok": True})
 
 
-@portal_bp.route("/mcp", methods=["GET", "POST", "DELETE"])
-@portal_bp.route("/mcp/", methods=["GET", "POST", "DELETE"])
+@portal_bp.route("/mcp", methods=["GET", "POST", "DELETE", "OPTIONS"])
+@portal_bp.route("/mcp/", methods=["GET", "POST", "DELETE", "OPTIONS"])
 def mcp_endpoint() -> Response:
     return portal_mcp.dispatch()
 
