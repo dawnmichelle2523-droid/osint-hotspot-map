@@ -82,6 +82,8 @@ class PortalEmailTests(unittest.TestCase):
         self.assertNotIn("Syria Daily Brief ·", html)
         self.assertNotIn("please kindly find attached", html.lower())
         self.assertNotIn("A new report has been published", html)
+        self.assertNotIn("client portal", html)
+        self.assertIn("Please find attached today's <strong>Emerald Solutions Syria Daily Brief &ndash; 26 December 2026</strong>.", html)
 
     def test_syria_and_group_masthead_logos(self):
         syria = portal_mail.build_alert_email(
@@ -179,7 +181,9 @@ class PortalEmailTests(unittest.TestCase):
         self.assertNotIn(">72H WATCH</span>", html)
         self.assertNotIn(">ACCESS</span>", html)
         self.assertNotIn("F8FAF9", html)
-        self.assertIn("client portal", html)
+        self.assertNotIn("client portal", html)
+        self.assertNotIn("You can also read or download past briefs", html)
+        self.assertNotIn("You can also read or download past briefs", bare["text"])
         self.assertIn("<strong>Southern incursions continue:</strong>", html)
         self.assertIn("<strong>Senior arrest in Damascus—</strong>", html)
 
@@ -309,3 +313,134 @@ class PortalEmailPublishTests(unittest.TestCase):
         self.assertEqual(plain_payload["subject"], "Emerald Solutions Iraq Weekly Brief – 26 December 2026")
         self.assertNotIn("HIGH RISK", plain_payload["html"])
         self.assertNotIn(">MOVEMENT</span>", plain_payload["html"])
+
+    def test_personalised_greeting_and_blank_name_fallback(self):
+        named = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+            recipient_name="Dawn",
+        )
+        self.assertIn(
+            "Dear Dawn, please find attached today's <strong>Emerald Solutions Syria Daily Brief &ndash; 26 December 2026</strong>.",
+            named["html"],
+        )
+        self.assertIn("Dear Dawn, please find attached today's Emerald Solutions Syria Daily Brief – 26 December 2026.", named["text"])
+        self.assertNotIn("client portal", named["html"])
+        self.assertNotIn("client portal", named["text"])
+
+        blank = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+            recipient_name="  ",
+        )
+        self.assertIn(
+            "Please find attached today's <strong>Emerald Solutions Syria Daily Brief &ndash; 26 December 2026</strong>.",
+            blank["html"],
+        )
+        self.assertNotIn("Dear ", blank["html"])
+        self.assertIn("Please find attached today's Emerald Solutions Syria Daily Brief – 26 December 2026.", blank["text"])
+        self.assertNotIn("Dear ", blank["text"])
+
+        escaped = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+            recipient_name='Dawn <script>alert(1)</script>',
+        )
+        self.assertIn("Dear Dawn &lt;script&gt;alert(1)&lt;/script&gt;, please find attached", escaped["html"])
+        self.assertNotIn("<script>alert(1)</script>", escaped["html"])
+
+    def test_subscriber_name_is_stored_updated_and_used_in_send(self):
+        created = portal_store.upsert_subscriber(
+            tenant="emerald",
+            email="dawn@example.test",
+            regions=["Syria"],
+            tiers=["Daily Brief"],
+            name="Dawn",
+        )
+        self.assertEqual(created["name"], "Dawn")
+        updated = portal_store.upsert_subscriber(
+            tenant="emerald",
+            email="dawn@example.test",
+            regions=["Syria"],
+            tiers=["Daily Brief"],
+            name="Dawn M",
+        )
+        self.assertEqual(updated["name"], "Dawn M")
+        unnamed = portal_store.upsert_subscriber(
+            tenant="emerald",
+            email="desk@example.test",
+            regions=["Syria"],
+            tiers=["Daily Brief"],
+        )
+        self.assertEqual(unnamed.get("name") or "", "")
+
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+        )
+        captured = []
+
+        def fake_post(url, headers=None, data=None, timeout=None):
+            captured.append(json.loads(data))
+
+            class Result:
+                status_code = 200
+                text = '{"id":"email_123"}'
+
+            return Result()
+
+        with patch.dict(os.environ, {"RESEND_API_KEY": "re_test_key"}):
+            result = portal_mail.send_alert(
+                recipients=["dawn@example.test", "desk@example.test"],
+                payload=payload,
+                http_post=fake_post,
+                recipient_names={"dawn@example.test": "Dawn", "desk@example.test": ""},
+            )
+        self.assertEqual(result["delivered"], 2)
+        by_to = {item["to"][0]: item for item in captured}
+        self.assertIn("Dear Dawn, please find attached today's", by_to["dawn@example.test"]["html"])
+        self.assertIn("Please find attached today's <strong>Emerald Solutions Syria Daily Brief", by_to["desk@example.test"]["html"])
+        self.assertNotIn("Dear ", by_to["desk@example.test"]["html"])
+        self.assertNotIn("client portal", by_to["dawn@example.test"]["html"])
+
+    def test_admin_can_save_subscriber_name(self):
+        login = self.client.post(
+            "/portal/login",
+            data={"email": "dawn@example.test", "password": "admin-test-password", "tenant": "emerald", "next": "/portal/admin"},
+            follow_redirects=False,
+        )
+        self.assertEqual(login.status_code, 302)
+        saved = self.client.post(
+            "/portal/api/admin/subscribers",
+            data=json.dumps({
+                "tenant": "emerald",
+                "name": "Dawn",
+                "email": "client@example.test",
+                "regions": ["Syria"],
+                "tiers": ["Daily Brief"],
+                "active": True,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(saved.status_code, 200, saved.get_data(as_text=True))
+        self.assertEqual(saved.get_json()["subscriber"]["name"], "Dawn")
+        resaved = self.client.post(
+            "/portal/api/admin/subscribers",
+            data=json.dumps({
+                "tenant": "emerald",
+                "name": "Dawn M",
+                "email": "client@example.test",
+                "regions": ["Syria"],
+                "tiers": ["Daily Brief"],
+                "active": True,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(resaved.get_json()["subscriber"]["name"], "Dawn M")
+        admin = self.client.get("/portal/admin")
+        self.assertIn('name="name"', admin.get_data(as_text=True))
+        self.assertIn("<th>Name</th>", admin.get_data(as_text=True))

@@ -473,6 +473,7 @@ def admin_save_subscriber() -> Response:
         return jsonify({"ok": False, "message": "A valid email is required."}), 400
     regions = [portal_config.normalize_region(item) for item in (payload.get("regions") or [])]
     tiers = [portal_config.normalize_tier(item) for item in (payload.get("tiers") or [])]
+    name = payload.get("name")
     item = portal_store.upsert_subscriber(
         tenant=tenant,
         email=email,
@@ -480,6 +481,7 @@ def admin_save_subscriber() -> Response:
         tiers=[item for item in tiers if item],
         active=bool(payload.get("active", True)),
         subscriber_id=payload.get("id"),
+        name=None if name is None else str(name),
     )
     return jsonify({"ok": True, "subscriber": item})
 

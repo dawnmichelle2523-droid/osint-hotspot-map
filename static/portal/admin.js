@@ -86,16 +86,17 @@
     rows.innerHTML = "";
     state.subscribers.forEach(function (item) {
       const tr = document.createElement("tr");
-      tr.innerHTML = "<td></td><td></td><td></td><td></td>";
-      tr.children[0].textContent = item.email;
-      tr.children[1].textContent = (item.regions || []).join(", ") || "All";
-      tr.children[2].textContent = (item.tiers || []).join(", ") || "All";
+      tr.innerHTML = "<td></td><td></td><td></td><td></td><td></td>";
+      tr.children[0].textContent = item.name || "";
+      tr.children[1].textContent = item.email;
+      tr.children[2].textContent = (item.regions || []).join(", ") || "All";
+      tr.children[3].textContent = (item.tiers || []).join(", ") || "All";
       const button = document.createElement("button");
       button.className = "btn danger";
       button.type = "button";
       button.textContent = "Remove";
       button.addEventListener("click", function () { removeSubscriber(item.id); });
-      tr.children[3].appendChild(button);
+      tr.children[4].appendChild(button);
       rows.appendChild(tr);
     });
   }
@@ -194,7 +195,7 @@
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tenant: "emerald", email: form.email.value, regions: regions, tiers: tiers, active: true }),
+      body: JSON.stringify({ tenant: "emerald", name: form.name.value, email: form.email.value, regions: regions, tiers: tiers, active: true }),
     });
     form.reset();
     await refresh();

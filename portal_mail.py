@@ -44,6 +44,8 @@ UNMONITORED_FOOTER = (
     "directly to dmillyard@emerald-solutions.com."
 )
 RECIPIENT_TOKEN = "__PORTAL_RECIPIENT__"
+OPENER_HTML_TOKEN = "__PORTAL_OPENER_HTML__"
+OPENER_TEXT_TOKEN = "__PORTAL_OPENER_TEXT__"
 SIGNATURE_HTML = """<div style="margin-top: 22px; font-family: Arial, Helvetica, sans-serif; color: #0E5A36;">
   <div style="font-size: 17px; line-height: 1.3; color: #0E5A36;">
     <strong style="font-weight: 700;">Dawn</strong> Millyard
@@ -297,12 +299,60 @@ def _recipient_label(recipient: str) -> str:
     return local.title() if local else text
 
 
-def render_html(payload_html: str, recipient: str) -> str:
-    return payload_html.replace(RECIPIENT_TOKEN, _escape(_recipient_label(recipient)))
+def clean_recipient_name(value: object) -> str:
+    return " ".join(str(value or "").split())[:80]
 
 
-def render_text(payload_text: str, recipient: str) -> str:
+def opener_html(name: str, title_html: str) -> str:
+    cleaned = clean_recipient_name(name)
+    attached = f"please find attached today's <strong>{title_html}</strong>."
+    if cleaned:
+        return f"Dear {_escape(cleaned)}, {attached}"
+    return f"Please find attached today's <strong>{title_html}</strong>."
+
+
+def opener_text(name: str, product: str, long_date: str) -> str:
+    cleaned = clean_recipient_name(name)
+    attached = (
+        f"please find attached today's {product} – {long_date}."
+        if long_date
+        else f"please find attached today's {product}."
+    )
+    if cleaned:
+        return f"Dear {cleaned}, {attached}"
+    if long_date:
+        return f"Please find attached today's {product} – {long_date}."
+    return f"Please find attached today's {product}."
+
+
+def render_html(payload_html: str, recipient: str, name: str = "") -> str:
+    html_body = payload_html.replace(RECIPIENT_TOKEN, _escape(_recipient_label(recipient)))
+    return html_body
+
+
+def render_text(payload_text: str, recipient: str, name: str = "") -> str:
     return payload_text.replace(RECIPIENT_TOKEN, _recipient_label(recipient))
+
+
+def personalize_html(payload: dict[str, Any], recipient: str, name: str = "") -> str:
+    html_body = render_html(str(payload.get("html") or ""), recipient, name)
+    title_html = str(payload.get("_title_html") or "")
+    if OPENER_HTML_TOKEN in html_body and title_html:
+        html_body = html_body.replace(OPENER_HTML_TOKEN, opener_html(name, title_html))
+    elif title_html:
+        html_body = html_body.replace(opener_html("", title_html), opener_html(name, title_html), 1)
+    return html_body
+
+
+def personalize_text(payload: dict[str, Any], recipient: str, name: str = "") -> str:
+    text_body = render_text(str(payload.get("text") or ""), recipient, name)
+    product = str(payload.get("_product") or "")
+    long_date = str(payload.get("_long_date") or "")
+    if OPENER_TEXT_TOKEN in text_body and product:
+        text_body = text_body.replace(OPENER_TEXT_TOKEN, opener_text(name, product, long_date))
+    elif product:
+        text_body = text_body.replace(opener_text("", product, long_date), opener_text(name, product, long_date), 1)
+    return text_body
 
 
 def _badge_html(badges: list[dict[str, str]], window_label: str) -> str:
@@ -407,6 +457,7 @@ def build_alert_email(
     pdf_bytes: bytes | None = None,
     attach_pdf: bool | None = None,
     recipient: str = RECIPIENT_TOKEN,
+    recipient_name: str = "",
 ) -> dict[str, Any]:
     """Return a Resend payload with the Emerald single-screen briefing layout."""
     headlines = [str(item).strip() for item in (report.get("headlines") or []) if str(item).strip()][:3]
@@ -444,13 +495,6 @@ def build_alert_email(
             '<div style="margin-top: 4px; font-size: 13px; font-weight: 500; color: #6EE7B7; line-height: 1.3;">'
             f"{_escape(masthead_date)}</div>"
         )
-
-    portal_line = (
-        '<p style="margin: 0 0 12px 0; font-size: 13px; line-height: 1.45; color: #4B5563;">'
-        "You can also read or download past briefs in the "
-        f'<a href="{_escape(portal_url)}" style="color: #0E5A36; font-weight: 600; text-decoration: none;">'
-        "client portal</a>.</p>"
-    )
 
     html_body = f"""<!doctype html>
 <html lang="en">
@@ -499,12 +543,11 @@ def build_alert_email(
             <td style="padding: 16px 20px 10px 20px;">
 
               <p style="margin: 0 0 12px 0; font-size: 14px; line-height: 1.45; color: #111827;">
-                Please find attached today's <strong>{title_html}</strong>.
+                {opener_html(recipient_name, title_html)}
               </p>
 
               {_headline_html(headlines)}
               {_ops_html(ops)}
-              {portal_line}
 
               <p style="margin: 0 0 4px 0; font-size: 14px; color: #111827;">Kind regards,</p>
               {SIGNATURE_HTML}
@@ -526,7 +569,7 @@ def build_alert_email(
 """
     text_lines = [
         subject,
-        f"Please find attached today's {product} – {long_date}." if long_date else f"Please find attached today's {product}.",
+        opener_text(recipient_name, product, long_date),
         "",
     ]
     for index, line in enumerate(headlines):
@@ -537,8 +580,6 @@ def build_alert_email(
             text_lines.append(f"{label}: {text}")
     text_lines.extend(
         [
-            "",
-            f"You can also read or download past briefs in the client portal: {portal_url}",
             "",
             "Kind regards,",
             "Dawn Millyard",
@@ -578,6 +619,10 @@ def build_alert_email(
     payload["_portal_url"] = portal_url
     payload["_tenant_name"] = tenant_name
     payload["_hero_logo"] = logo["filename"]
+    payload["_title_html"] = title_html
+    payload["_product"] = product
+    payload["_long_date"] = long_date
+    payload["_recipient_name"] = clean_recipient_name(recipient_name)
     return payload
 
 
@@ -586,6 +631,7 @@ def send_alert(
     recipients: list[str],
     payload: dict[str, Any],
     http_post: HttpPost | None = None,
+    recipient_names: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Send one message per recipient. Dry-run when the API key is missing."""
     cleaned = []
@@ -625,15 +671,17 @@ def send_alert(
         return result
     poster = http_post or requests.post
     api_key = (os.environ.get("RESEND_API_KEY") or "").strip()
+    names = {str(key).strip().lower(): clean_recipient_name(value) for key, value in (recipient_names or {}).items()}
     for email in cleaned:
         attachments = list(payload.get("inline_assets") or [])
         attachments.extend(payload.get("attachments") or [])
+        recipient_name = names.get(email) or str(payload.get("_recipient_name") or "")
         body = {
             "from": payload["from"],
             "to": [email],
             "subject": payload["subject"],
-            "html": render_html(str(payload["html"]), email),
-            "text": render_text(str(payload["text"]), email),
+            "html": personalize_html(payload, email, recipient_name),
+            "text": personalize_text(payload, email, recipient_name),
         }
         if payload.get("bcc"):
             body["bcc"] = payload["bcc"]

@@ -57,6 +57,7 @@
       </section>
       <section id="tab-subscribers" class="hidden">
         <form id="subscriber-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
+          <label>Name <input name="name" maxlength="80" placeholder="Dawn"></label>
           <label>Email <input name="email" type="email" required></label>
           <fieldset>
             <legend>Regions</legend>
@@ -70,7 +71,7 @@
         </form>
         <div class="table-wrap panel" style="padding:12px;">
           <table>
-            <thead><tr><th>Email</th><th>Regions</th><th>Tiers</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Regions</th><th>Tiers</th><th></th></tr></thead>
             <tbody id="subscriber-rows"></tbody>
           </table>
         </div>

@@ -272,10 +272,9 @@ def public_report(report: dict[str, Any], request_origin: str = "") -> dict[str,
 
 def notify_report(report: dict[str, Any], request_origin: str = "", http_post=None) -> dict[str, Any]:
     tenant = dict(portal_config.get_tenant(report["tenant"]) or portal_config.get_tenant("emerald") or {})
-    recipients = [
-        item["email"]
-        for item in portal_store.matching_subscribers(report["tenant"], report["region"], report["tier"])
-    ]
+    matches = portal_store.matching_subscribers(report["tenant"], report["region"], report["tier"])
+    recipients = [item["email"] for item in matches]
+    recipient_names = {item["email"]: item.get("name") or "" for item in matches}
     pdf_bytes = portal_store.read_pdf(report["id"])
     payload = portal_mail.build_alert_email(
         tenant=tenant,
@@ -283,7 +282,12 @@ def notify_report(report: dict[str, Any], request_origin: str = "", http_post=No
         portal_url=portal_config.portal_link(report["tenant"], request_origin),
         pdf_bytes=pdf_bytes,
     )
-    result = portal_mail.send_alert(recipients=recipients, payload=payload, http_post=http_post)
+    result = portal_mail.send_alert(
+        recipients=recipients,
+        payload=payload,
+        http_post=http_post,
+        recipient_names=recipient_names,
+    )
     status = "dry_run" if result.get("dry_run") else ("sent" if result.get("ok") else "failed")
     bcc = ", ".join(payload.get("bcc") or [])
     reply_to = str(payload.get("reply_to") or "")
