@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import ipaddress
+import json
 import re
 import socket
 from datetime import datetime
@@ -146,9 +147,108 @@ def load_pdf_bytes(
     raise PortalError("Provide a PDF file, pdf_base64, or pdf_url.")
 
 
+BRIEFING_META_KEYS = (
+    "risk_rating",
+    "rating_badges",
+    "window_label",
+    "kpis",
+    "movement",
+    "watch_72h",
+    "access",
+)
+
+
+def _maybe_json(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    text = value.strip()
+    if not text or text[0] not in "[{":
+        return value
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return value
+
+
+def _clean_text(value: Any, limit: int = 400) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def _clean_rating_badges(value: Any) -> list[Any]:
+    raw = _maybe_json(value)
+    if isinstance(raw, str):
+        raw = [part.strip() for part in raw.split(",") if part.strip()]
+    if not isinstance(raw, list):
+        return []
+    badges: list[Any] = []
+    for item in raw[:8]:
+        if isinstance(item, dict):
+            label = _clean_text(item.get("label") or item.get("name"), 40)
+            if not label:
+                continue
+            badge = {"label": label}
+            for key in ("bg", "border", "color", "background"):
+                text = _clean_text(item.get(key), 20)
+                if text:
+                    badge["bg" if key == "background" else key] = text
+            badges.append(badge)
+        else:
+            label = _clean_text(item, 40)
+            if label:
+                badges.append(label)
+    return badges
+
+
+def _clean_kpis(value: Any) -> list[dict[str, str]]:
+    raw = _maybe_json(value)
+    if isinstance(raw, dict):
+        raw = [{"label": key, "value": item} for key, item in raw.items()]
+    if not isinstance(raw, list):
+        return []
+    items = []
+    for item in raw[:4]:
+        if isinstance(item, dict):
+            label = _clean_text(item.get("label") or item.get("name"), 80)
+            count = _clean_text(item.get("value") or item.get("count"), 40)
+            if not label and not count:
+                continue
+            cleaned = {"value": count, "label": label}
+            for key in ("color", "label_color"):
+                text = _clean_text(item.get(key), 20)
+                if text:
+                    cleaned[key] = text
+            items.append(cleaned)
+        else:
+            count = _clean_text(item, 40)
+            if count:
+                items.append({"value": count, "label": ""})
+    return items
+
+
+def clean_briefing_meta(metadata: dict[str, Any]) -> dict[str, Any]:
+    meta: dict[str, Any] = {}
+    risk_rating = _clean_text(metadata.get("risk_rating"), 40)
+    if risk_rating:
+        meta["risk_rating"] = risk_rating
+    badges = _clean_rating_badges(metadata.get("rating_badges"))
+    if badges:
+        meta["rating_badges"] = badges
+    window_label = _clean_text(metadata.get("window_label"), 120)
+    if window_label:
+        meta["window_label"] = window_label
+    kpis = _clean_kpis(metadata.get("kpis"))
+    if kpis:
+        meta["kpis"] = kpis
+    for key in ("movement", "watch_72h", "access"):
+        text = _clean_text(metadata.get(key), 500)
+        if text:
+            meta[key] = text
+    return meta
+
+
 def public_report(report: dict[str, Any], request_origin: str = "") -> dict[str, Any]:
     tenant = report.get("tenant") or portal_config.DEFAULT_TENANT
-    return {
+    payload = {
         "id": report["id"],
         "tenant": tenant,
         "title": report["title"],
@@ -164,6 +264,10 @@ def public_report(report: dict[str, Any], request_origin: str = "") -> dict[str,
         "download_url": f"/portal/reports/{report['id']}/pdf?download=1",
         "portal_url": portal_config.portal_link(tenant, request_origin),
     }
+    for key in BRIEFING_META_KEYS:
+        if report.get(key) not in (None, "", [], {}):
+            payload[key] = report[key]
+    return payload
 
 
 def notify_report(report: dict[str, Any], request_origin: str = "", http_post=None) -> dict[str, Any]:
@@ -256,6 +360,7 @@ def publish_report(
         pdf_base64=metadata.get("pdf_base64"),
         pdf_url=metadata.get("pdf_url"),
     )
+    briefing_meta = clean_briefing_meta(metadata)
     report = portal_store.create_report(
         {
             "tenant": tenant_slug,
@@ -268,6 +373,7 @@ def publish_report(
             "status": status,
             "notify_subscribers": notify,
             "created_by": created_by,
+            "briefing_meta": briefing_meta,
         },
         pdf,
     )

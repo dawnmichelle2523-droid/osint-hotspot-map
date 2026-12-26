@@ -104,6 +104,36 @@ class PortalMcpTests(unittest.TestCase):
         )
         self.assertEqual(approved.get_json()["result"]["structuredContent"]["status"], "published")
 
+    def test_publish_report_accepts_optional_briefing_fields(self):
+        published = self._rpc(
+            "tools/call",
+            {
+                "name": "publish_report",
+                "arguments": {
+                    "tenant": "emerald",
+                    "region": "Syria",
+                    "tier": "Daily Brief",
+                    "report_date": "2026-12-26",
+                    "title": "Syria daily",
+                    "headlines": ["One", "Two", "Three"],
+                    "pdf_base64": base64.b64encode(MINIMAL_PDF).decode("ascii"),
+                    "filename": "syria-daily.pdf",
+                    "status": "draft",
+                    "notify_subscribers": False,
+                    "risk_rating": "HIGH RISK",
+                    "kpis": [{"value": "14", "label": "Incidents"}],
+                    "movement": "Daylight-only.",
+                },
+            },
+        )
+        self.assertEqual(published.status_code, 200, published.get_data(as_text=True))
+        structured = published.get_json()["result"]["structuredContent"]
+        self.assertTrue(structured["ok"])
+        stored = portal_store.get_report(structured["report_id"])
+        self.assertEqual(stored["risk_rating"], "HIGH RISK")
+        self.assertEqual(stored["kpis"][0]["label"], "Incidents")
+        self.assertEqual(stored["movement"], "Daylight-only.")
+
     def test_query_token_is_accepted_for_operator_scripts(self):
         response = self.client.post(
             "/mcp?token=portal-test-api-key",

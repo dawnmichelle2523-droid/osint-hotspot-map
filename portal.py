@@ -328,6 +328,13 @@ def _metadata_from_request() -> tuple[dict, bytes | None]:
         meta["headlines"] = headlines
         if "notify_subscribers" in request.form:
             meta["notify_subscribers"] = request.form.get("notify_subscribers")
+        for key in ("kpis", "rating_badges"):
+            raw = meta.get(key)
+            if isinstance(raw, str) and raw.strip():
+                try:
+                    meta[key] = json.loads(raw)
+                except json.JSONDecodeError:
+                    pass
         return meta, pdf_bytes
     payload = request.get_json(silent=True) or {}
     return payload, None

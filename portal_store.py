@@ -214,7 +214,8 @@ def init_db() -> None:
                     notify_subscribers INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     published_at TEXT,
-                    created_by TEXT NOT NULL DEFAULT ''
+                    created_by TEXT NOT NULL DEFAULT '',
+                    briefing_meta TEXT NOT NULL DEFAULT '{}'
                 );
                 CREATE TABLE IF NOT EXISTS subscribers (
                     id TEXT PRIMARY KEY,
@@ -247,6 +248,9 @@ def init_db() -> None:
                     ON delivery_logs(tenant, created_at);
                 """
             )
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(reports)").fetchall()}
+            if "briefing_meta" not in columns:
+                conn.execute("ALTER TABLE reports ADD COLUMN briefing_meta TEXT NOT NULL DEFAULT '{}'")
             conn.commit()
         finally:
             conn.close()
@@ -275,7 +279,7 @@ def _row_to_report(row: sqlite3.Row | None) -> dict[str, Any] | None:
         headlines = []
     if not isinstance(headlines, list):
         headlines = []
-    return {
+    report = {
         "id": row["id"],
         "tenant": row["tenant"],
         "title": row["title"],
@@ -290,6 +294,28 @@ def _row_to_report(row: sqlite3.Row | None) -> dict[str, Any] | None:
         "published_at": row["published_at"],
         "created_by": row["created_by"],
     }
+    raw_meta = ""
+    try:
+        raw_meta = row["briefing_meta"] or "{}"
+    except (IndexError, KeyError):
+        raw_meta = "{}"
+    try:
+        meta = json.loads(raw_meta)
+    except json.JSONDecodeError:
+        meta = {}
+    if isinstance(meta, dict):
+        for key in (
+            "risk_rating",
+            "rating_badges",
+            "window_label",
+            "kpis",
+            "movement",
+            "watch_72h",
+            "access",
+        ):
+            if key in meta and meta[key] not in (None, "", [], {}):
+                report[key] = meta[key]
+    return report
 
 
 def _row_to_subscriber(row: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -478,8 +504,8 @@ def create_report(record: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
                 """
                 INSERT INTO reports (
                     id, tenant, title, region, tier, report_date, headlines, filename,
-                    status, notify_subscribers, created_at, published_at, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    status, notify_subscribers, created_at, published_at, created_by, briefing_meta
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     report_id,
@@ -495,6 +521,7 @@ def create_report(record: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
                     now,
                     published_at,
                     record.get("created_by") or "",
+                    json.dumps(record.get("briefing_meta") or {}, ensure_ascii=False),
                 ),
             )
             conn.commit()
