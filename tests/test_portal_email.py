@@ -7,8 +7,11 @@ import json
 import os
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
+
+from PIL import Image
 
 os.environ["DISABLE_BACKGROUND"] = "1"
 os.environ["DISABLE_HISTORICAL_SYNC"] = "1"
@@ -26,6 +29,21 @@ import portal_mail
 import portal_store
 
 MINIMAL_PDF = b"%PDF-1.1\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+TINY_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
+
+
+def _tiny_jpeg() -> bytes:
+    buffer = BytesIO()
+    Image.new("RGB", (24, 32), (7, 26, 20)).save(buffer, format="JPEG", quality=85)
+    return buffer.getvalue()
+
+
+def _one_page_pdf() -> bytes:
+    buffer = BytesIO()
+    Image.new("RGB", (400, 560), (7, 26, 20)).save(buffer, format="PDF")
+    return buffer.getvalue()
 TENANT = {
     "slug": "emerald",
     "name": "Emerald Solutions",
@@ -249,6 +267,132 @@ class PortalEmailTests(unittest.TestCase):
         self.assertIn("14 incidents logged | 0 violent deaths | 4 injured | 4 israeli entries | 09:30–09:30 Damascus", rich["text"])
         self.assertIn("Movement - Daylight-only. Avoid Quneitra.", rich["text"])
         self.assertNotIn("Movement:", rich["text"])
+        self.assertNotIn("cid:report-cover-p1", rich_html)
+        self.assertNotIn("QUICK CONTEXT", rich_html)
+        self.assertIn("KEY POINTS", rich_html)
+
+    def test_inline_cover_uses_cid_quick_context_and_hyphens(self):
+        jpeg = _tiny_jpeg()
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(
+                risk_rating="HIGH RISK",
+                movement="Daylight-only. Avoid Quneitra.",
+                cover_image_base64=base64.b64encode(jpeg).decode("ascii"),
+                cover_image_mime="image/jpeg",
+                quick_context="Southern pressure continues: Israeli armour is active near Jubata al-Khashab.",
+            ),
+            portal_url="https://emerald-georisk.com/",
+            pdf_bytes=MINIMAL_PDF,
+            recipient_name="Dawn",
+        )
+        html = payload["html"]
+        self.assertIn("Dear Dawn,", html)
+        self.assertIn("We hope you and the team are all keeping well.", html)
+        self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", html)
+        self.assertIn('src="cid:report-cover-p1"', html)
+        self.assertIn('width="592"', html)
+        self.assertIn("display:block;width:100%;max-width:592px;height:auto;border:0;", html)
+        self.assertIn("border:1px solid #16362b;border-radius:6px;overflow:hidden;", html)
+        self.assertIn("QUICK CONTEXT", html)
+        self.assertIn("border-left:3px solid #1f6f54;background:#f6faf8;padding:12px 15px;", html)
+        self.assertIn("<strong>Overall Country Risk - High</strong>", html)
+        self.assertIn("Southern pressure continues - Israeli armour is active near Jubata al-Khashab.", html)
+        self.assertIn("<strong>Movement -</strong> Daylight-only. Avoid Quneitra.", html)
+        self.assertNotIn("KEY POINTS", html)
+        self.assertNotIn("<ul", html)
+        self.assertNotIn("Southern incursions continue", html)
+        self.assertNotIn("Overall Country Risk:", html)
+        self.assertNotIn("Movement:", html)
+        self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", html)
+        self.assertIn(">Dawn</p>", html)
+        self.assertIn("cid:emerald-sig-logo", html)
+        self.assertNotIn("client portal", html)
+        self.assertEqual(payload["bcc"], ["dmillyard@emerald-solutions.com"])
+        self.assertEqual(payload["reply_to"], "dmillyard@emerald-solutions.com")
+        assets = {item["content_id"]: item for item in payload["inline_assets"]}
+        self.assertIn("report-cover-p1", assets)
+        self.assertEqual(assets["report-cover-p1"]["filename"], "report-cover-p1.jpg")
+        self.assertEqual(base64.b64decode(assets["report-cover-p1"]["content"]), jpeg)
+        self.assertIn("QUICK CONTEXT", payload["text"])
+        self.assertIn("Overall Country Risk - High", payload["text"])
+        self.assertIn("Movement - Daylight-only. Avoid Quneitra.", payload["text"])
+        self.assertNotIn("KEY POINTS", payload["text"])
+
+        captured = {}
+
+        def fake_post(url, headers=None, data=None, timeout=None):
+            captured["body"] = json.loads(data)
+
+            class Result:
+                status_code = 200
+                text = '{"id":"email_123"}'
+
+            return Result()
+
+        with patch.dict(os.environ, {"RESEND_API_KEY": "re_test_key"}):
+            result = portal_mail.send_alert(
+                recipients=["desk@example.test"],
+                payload=payload,
+                http_post=fake_post,
+            )
+        self.assertEqual(result["delivered"], 1)
+        sent = captured["body"]["attachments"]
+        cover = next(item for item in sent if item.get("content_id") == "report-cover-p1")
+        self.assertEqual(cover["filename"], "report-cover-p1.jpg")
+        self.assertTrue(any(item.get("filename") == "syria.pdf" and not item.get("content_id") for item in sent))
+
+        png_payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(
+                risk_rating="High",
+                cover_image_base64=base64.b64encode(TINY_PNG).decode("ascii"),
+                cover_image_mime="image/png",
+            ),
+            portal_url="https://emerald-georisk.com/",
+        )
+        png_assets = {item["content_id"]: item for item in png_payload["inline_assets"]}
+        self.assertEqual(png_assets["report-cover-p1"]["filename"], "report-cover-p1.png")
+        self.assertIn("Southern incursions continue - Israeli armour escorted bulldozers at Jubata al-Khashab.", png_payload["html"])
+        self.assertNotIn("Southern incursions continue:", png_payload["html"])
+
+    def test_pdf_page_one_renders_when_cover_image_is_omitted(self):
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(risk_rating="HIGH RISK", movement="Daylight-only."),
+            portal_url="https://emerald-georisk.com/",
+            pdf_bytes=_one_page_pdf(),
+        )
+        html = payload["html"]
+        self.assertIn('src="cid:report-cover-p1"', html)
+        self.assertIn("QUICK CONTEXT", html)
+        self.assertNotIn("KEY POINTS", html)
+        assets = {item["content_id"]: item for item in payload["inline_assets"]}
+        cover = base64.b64decode(assets["report-cover-p1"]["content"])
+        self.assertTrue(cover.startswith(b"\xff\xd8\xff"))
+        self.assertGreater(len(cover), 500)
+
+    def test_text_only_fallback_when_cover_cannot_be_built(self):
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(
+                risk_rating="HIGH RISK",
+                movement="Daylight-only. Avoid Quneitra.",
+            ),
+            portal_url="https://emerald-georisk.com/",
+            pdf_bytes=MINIMAL_PDF,
+        )
+        html = payload["html"]
+        self.assertNotIn("cid:report-cover-p1", html)
+        self.assertNotIn("QUICK CONTEXT", html)
+        self.assertIn("Overall Country Risk - High", html)
+        self.assertIn("KEY POINTS", html)
+        self.assertIn("<strong>Southern incursions continue -</strong>", html)
+        self.assertIn("<strong>Movement -</strong> Daylight-only. Avoid Quneitra.", html)
+        self.assertIn("Dear Subscriber,", html)
+        self.assertIn("We hope you and the team are all keeping well.", html)
+        assets = {item["content_id"] for item in payload["inline_assets"]}
+        self.assertNotIn("report-cover-p1", assets)
 
 
 class PortalEmailPublishTests(unittest.TestCase):
@@ -344,6 +488,111 @@ class PortalEmailPublishTests(unittest.TestCase):
         self.assertNotIn("Overall Country Risk", plain_payload["html"])
         self.assertNotIn(">MOVEMENT</span>", plain_payload["html"])
         self.assertNotIn("Movement -", plain_payload["html"])
+        self.assertNotIn("cid:report-cover-p1", plain_payload["html"])
+        self.assertIn("KEY POINTS", plain_payload["html"])
+
+    def test_cover_image_and_quick_context_are_stored_for_publish(self):
+        jpeg = _tiny_jpeg()
+        created = self.client.post(
+            "/api/v1/reports",
+            data=json.dumps(
+                {
+                    "tenant": "emerald",
+                    "region": "Syria",
+                    "tier": "Daily Brief",
+                    "report_date": "2026-12-26",
+                    "title": "Syria daily",
+                    "headlines": [
+                        "Southern incursions continue: Israeli armour escorted bulldozers at Jubata al-Khashab.",
+                        "Senior arrest in Damascus",
+                        "Local disputes drive violence",
+                    ],
+                    "status": "draft",
+                    "notify_subscribers": False,
+                    "filename": "syria-daily.pdf",
+                    "pdf_base64": base64.b64encode(MINIMAL_PDF).decode("ascii"),
+                    "risk_rating": "HIGH RISK",
+                    "movement": "Daylight-only.",
+                    "quick_context": "Southern pressure continues: keep routes under review.",
+                    "cover_image_base64": base64.b64encode(jpeg).decode("ascii"),
+                    "cover_image_mime": "image/jpeg",
+                }
+            ),
+            content_type="application/json",
+            headers={"Authorization": "Bearer portal-test-api-key"},
+        )
+        self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
+        report_id = created.get_json()["report_id"]
+        stored = portal_store.get_report(report_id)
+        self.assertEqual(stored["cover_image_mime"], "image/jpeg")
+        self.assertEqual(stored["quick_context"], "Southern pressure continues: keep routes under review.")
+        cover = portal_store.read_cover(report_id, "image/jpeg")
+        self.assertIsNotNone(cover)
+        self.assertEqual(cover[0], jpeg)
+        public = created.get_json()["report"]
+        self.assertNotIn("cover_image_base64", public)
+        mail_report = dict(stored)
+        mail_report["cover_image_base64"] = base64.b64encode(cover[0]).decode("ascii")
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=mail_report,
+            portal_url="https://emerald-georisk.com/",
+            pdf_bytes=MINIMAL_PDF,
+        )
+        self.assertIn("cid:report-cover-p1", payload["html"])
+        self.assertIn("QUICK CONTEXT", payload["html"])
+        self.assertIn("Southern pressure continues - keep routes under review.", payload["html"])
+        self.assertNotIn("KEY POINTS", payload["html"])
+
+        rendered = self.client.post(
+            "/api/v1/reports",
+            data=json.dumps(
+                {
+                    "tenant": "emerald",
+                    "region": "Syria",
+                    "tier": "Daily Brief",
+                    "report_date": "2026-12-26",
+                    "title": "Syria daily rendered",
+                    "headlines": ["One", "Two", "Three"],
+                    "status": "draft",
+                    "notify_subscribers": False,
+                    "filename": "syria-rendered.pdf",
+                    "pdf_base64": base64.b64encode(_one_page_pdf()).decode("ascii"),
+                    "risk_rating": "HIGH RISK",
+                }
+            ),
+            content_type="application/json",
+            headers={"Authorization": "Bearer portal-test-api-key"},
+        )
+        self.assertEqual(rendered.status_code, 201, rendered.get_data(as_text=True))
+        rendered_id = rendered.get_json()["report_id"]
+        rendered_cover = portal_store.read_cover(rendered_id)
+        self.assertIsNotNone(rendered_cover)
+        self.assertTrue(rendered_cover[0].startswith(b"\xff\xd8\xff"))
+        self.assertEqual(portal_store.get_report(rendered_id)["cover_image_mime"], "image/jpeg")
+
+        rejected = self.client.post(
+            "/api/v1/reports",
+            data=json.dumps(
+                {
+                    "tenant": "emerald",
+                    "region": "Syria",
+                    "tier": "Daily Brief",
+                    "report_date": "2026-12-26",
+                    "title": "Syria daily bad cover",
+                    "headlines": ["One"],
+                    "status": "draft",
+                    "notify_subscribers": False,
+                    "filename": "syria-bad.pdf",
+                    "pdf_base64": base64.b64encode(MINIMAL_PDF).decode("ascii"),
+                    "cover_image_base64": base64.b64encode(b"not-an-image").decode("ascii"),
+                    "cover_image_mime": "image/jpeg",
+                }
+            ),
+            content_type="application/json",
+            headers={"Authorization": "Bearer portal-test-api-key"},
+        )
+        self.assertEqual(rejected.status_code, 400)
 
     def test_personalised_greeting_and_blank_name_fallback(self):
         named = portal_mail.build_alert_email(

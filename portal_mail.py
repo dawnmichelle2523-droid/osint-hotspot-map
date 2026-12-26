@@ -11,6 +11,7 @@ import html
 import json
 import os
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 from typing import Any, Callable
 
@@ -44,6 +45,10 @@ UNMONITORED_FOOTER = (
 RECIPIENT_TOKEN = "__PORTAL_RECIPIENT__"
 OPENER_HTML_TOKEN = "__PORTAL_OPENER_HTML__"
 OPENER_TEXT_TOKEN = "__PORTAL_OPENER_TEXT__"
+COVER_CID = "report-cover-p1"
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+JPEG_MAGIC = b"\xff\xd8\xff"
+COVER_DISPLAY_WIDTH = 592
 SIGNATURE_HTML = """<div style="margin-top: 22px; font-family: Arial, Helvetica, sans-serif; color: #0E5A36;">
   <div style="font-size: 17px; line-height: 1.3; color: #0E5A36;">
     <strong style="font-weight: 700;">Dawn</strong> Millyard
@@ -293,6 +298,29 @@ def _format_headline_text(line: str) -> str:
     return f"{lead} - {rest}"
 
 
+def _hyphenate_labels(value: str) -> str:
+    text = " ".join(str(value or "").split())
+    text = text.replace(" — ", " - ").replace(" – ", " - ").replace(": ", " - ")
+    return text
+
+
+def _sentence(value: str) -> str:
+    text = _hyphenate_labels(value).strip()
+    if not text:
+        return ""
+    if text[-1] not in ".!?":
+        text += "."
+    return text
+
+
+def quick_context_copy(report: dict[str, Any], headlines: list[str]) -> str:
+    provided = str(report.get("quick_context") or report.get("summary") or "").strip()
+    if provided:
+        return _hyphenate_labels(provided)
+    sentences = [_sentence(_format_headline_text(line)) for line in headlines[:2] if str(line).strip()]
+    return " ".join(item for item in sentences if item)
+
+
 def _inline_file(path: Path, cid: str) -> dict[str, str] | None:
     if not path.is_file():
         return None
@@ -303,7 +331,117 @@ def _inline_file(path: Path, cid: str) -> dict[str, str] | None:
     }
 
 
-def inline_email_assets(report: dict[str, Any] | None = None) -> list[dict[str, str]]:
+def _strip_data_url(value: str) -> tuple[str, str]:
+    text = (value or "").strip()
+    mime = ""
+    if text.lower().startswith("data:") and "," in text:
+        header, text = text.split(",", 1)
+        mime = header[5:].split(";", 1)[0].strip().lower()
+    return text, mime
+
+
+def detect_cover_mime(payload: bytes) -> str:
+    if payload.startswith(PNG_MAGIC):
+        return "image/png"
+    if payload.startswith(JPEG_MAGIC):
+        return "image/jpeg"
+    return ""
+
+
+def decode_cover_image(value: object, mime: object = "") -> tuple[bytes, str] | None:
+    if isinstance(value, (bytes, bytearray)):
+        payload = bytes(value)
+        detected = detect_cover_mime(payload)
+        return (payload, detected) if payload and detected else None
+    text, _data_mime = _strip_data_url(str(value or ""))
+    if not text:
+        return None
+    try:
+        payload = base64.b64decode(text, validate=False)
+    except Exception:
+        return None
+    detected = detect_cover_mime(payload)
+    if not payload or not detected:
+        return None
+    declared = str(mime or "").strip().lower()
+    if declared == "image/jpg":
+        declared = "image/jpeg"
+    if declared and declared != detected:
+        return None
+    return payload, detected
+
+
+def render_pdf_cover(pdf_bytes: bytes | None) -> tuple[bytes, str] | None:
+    if not pdf_bytes or not pdf_bytes.startswith(b"%PDF"):
+        return None
+    try:
+        import pypdfium2 as pdfium
+        from PIL import Image
+    except ImportError:
+        return None
+    document = None
+    try:
+        document = pdfium.PdfDocument(pdf_bytes)
+        if len(document) < 1:
+            return None
+        page = document[0]
+        width = float(page.get_width() or 0) or 595.0
+        scale = max(2.0, (COVER_DISPLAY_WIDTH * 2) / width)
+        bitmap = page.render(scale=scale)
+        image = bitmap.to_pil()
+        if image.mode not in {"RGB", "L"}:
+            image = image.convert("RGB")
+        elif image.mode == "L":
+            image = image.convert("RGB")
+        if image.width > COVER_DISPLAY_WIDTH * 3:
+            ratio = (COVER_DISPLAY_WIDTH * 3) / float(image.width)
+            image = image.resize(
+                (COVER_DISPLAY_WIDTH * 3, max(1, int(image.height * ratio))),
+                Image.Resampling.LANCZOS,
+            )
+        buffer = BytesIO()
+        image.save(buffer, format="JPEG", quality=90, optimize=True)
+        payload = buffer.getvalue()
+        if not payload.startswith(JPEG_MAGIC):
+            return None
+        return payload, "image/jpeg"
+    except Exception:
+        return None
+    finally:
+        if document is not None:
+            try:
+                document.close()
+            except Exception:
+                pass
+
+
+def resolve_cover_image(
+    report: dict[str, Any] | None = None,
+    pdf_bytes: bytes | None = None,
+) -> tuple[bytes, str] | None:
+    report = report or {}
+    decoded = decode_cover_image(report.get("cover_image_base64"), report.get("cover_image_mime"))
+    if decoded:
+        payload, mime = decoded
+        if len(payload) <= portal_config.MAX_COVER_BYTES:
+            return payload, mime
+        return None
+    raw = report.get("cover_image_bytes")
+    if isinstance(raw, (bytes, bytearray)):
+        decoded = decode_cover_image(bytes(raw), report.get("cover_image_mime"))
+        if decoded and len(decoded[0]) <= portal_config.MAX_COVER_BYTES:
+            return decoded
+    return render_pdf_cover(pdf_bytes)
+
+
+def cover_filename(mime: str) -> str:
+    return "report-cover-p1.png" if mime == "image/png" else "report-cover-p1.jpg"
+
+
+def inline_email_assets(
+    report: dict[str, Any] | None = None,
+    cover: tuple[bytes, str] | None = None,
+) -> list[dict[str, str]]:
     region = str((report or {}).get("region") or "")
     logo = hero_logo_for(region)
     assets = [
@@ -313,6 +451,15 @@ def inline_email_assets(report: dict[str, Any] | None = None) -> list[dict[str, 
         _inline_file(EMAIL_ASSET_DIR / "icon-globe.png", "emerald-sig-globe"),
         _inline_file(EMAIL_ASSET_DIR / "social-icons.png", "emerald-sig-social"),
     ]
+    if cover:
+        payload, mime = cover
+        assets.append(
+            {
+                "filename": cover_filename(mime),
+                "content": base64.b64encode(payload).decode("ascii"),
+                "content_id": COVER_CID,
+            }
+        )
     return [item for item in assets if item]
 
 
@@ -479,6 +626,43 @@ def _movement_html(movement: str) -> str:
     )
 
 
+def _cover_html() -> str:
+    return (
+        '<div style="border:1px solid #16362b;border-radius:6px;overflow:hidden;margin:0 0 14px 0;">'
+        f'<img src="cid:{COVER_CID}" alt="Report cover" width="{COVER_DISPLAY_WIDTH}" '
+        f'style="display:block;width:100%;max-width:{COVER_DISPLAY_WIDTH}px;height:auto;border:0;" />'
+        "</div>"
+    )
+
+
+def _quick_context_html(risk: str, context: str, movement: str) -> str:
+    rows = [
+        '<div style="font-size: 11.5px; font-weight: 700; letter-spacing: 0.6px; color: #0E5A36; margin: 0 0 8px 0;">'
+        "QUICK CONTEXT</div>"
+    ]
+    if risk:
+        rows.append(
+            '<div style="font-size: 14px; line-height: 1.45; color: #111827;">'
+            f"<strong>Overall Country Risk - {_escape(risk)}</strong></div>"
+        )
+    if context:
+        margin = "margin-top: 4px;" if risk else ""
+        rows.append(
+            f'<div style="{margin}font-size: 14px; line-height: 1.45; color: #111827;">{_escape(context)}</div>'
+        )
+    if movement:
+        margin = "margin-top: 6px;" if risk or context else ""
+        rows.append(
+            f'<div style="{margin}font-size: 14px; line-height: 1.45; color: #111827;">'
+            f"<strong>Movement -</strong> {_escape(movement)}</div>"
+        )
+    return (
+        '<div style="border-left:3px solid #1f6f54;background:#f6faf8;padding:12px 15px;margin:0 0 14px 0;">'
+        + "".join(rows)
+        + "</div>"
+    )
+
+
 def _hero_img_html(logo: dict[str, Any]) -> str:
     size_attrs = f'width="{int(logo["width"])}"'
     if logo.get("height"):
@@ -523,12 +707,24 @@ def build_alert_email(
     subject = email_subject(region, tier, report_date)
     logo = hero_logo_for(region)
     title_html = f"{_escape(product)} &ndash; {_escape(long_date)}" if long_date else _escape(product)
+    cover = resolve_cover_image(report, pdf_bytes)
+    context = quick_context_copy(report, headlines)
+    card_width = 640 if cover else 580
+    body_pad = "16px 24px 10px 24px" if cover else "16px 26px 10px 26px"
+    masthead_pad = "14px 24px" if cover else "14px 26px"
 
     date_html = ""
     if masthead_date:
         date_html = (
             '<div style="margin-top: 4px; font-size: 13px; font-weight: 500; color: #6EE7B7; line-height: 1.3;">'
             f"{_escape(masthead_date)}</div>"
+        )
+
+    if cover:
+        briefing_html = _cover_html() + _quick_context_html(risk, context, movement)
+    else:
+        briefing_html = (
+            _summary_html(risk, line1, line2) + _key_points_html(headlines) + _movement_html(movement)
         )
 
     html_body = f"""<!doctype html>
@@ -542,11 +738,11 @@ def build_alert_email(
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F4F6F5; padding: 12px 6px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="580" cellpadding="0" cellspacing="0" border="0" style="max-width: 580px; width: 100%; background-color: #FFFFFF; border: 1px solid #D6DFDA; border-radius: 6px; overflow: hidden;">
+        <table role="presentation" width="{card_width}" cellpadding="0" cellspacing="0" border="0" style="max-width: {card_width}px; width: 100%; background-color: #FFFFFF; border: 1px solid #D6DFDA; border-radius: 6px; overflow: hidden;">
 
           <!-- Tight Dark-Emerald Masthead -->
           <tr>
-            <td style="background-color: #071A14; padding: 14px 26px; border-bottom: 3px solid #15803D;">
+            <td style="background-color: #071A14; padding: {masthead_pad}; border-bottom: 3px solid #15803D;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="vertical-align: middle;">
@@ -565,7 +761,7 @@ def build_alert_email(
 
           <!-- Tight Body -->
           <tr>
-            <td style="padding: 16px 26px 10px 26px;">
+            <td style="padding: {body_pad};">
 
               <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.45; color: #111827;">
                 {greeting_html(recipient_name)}
@@ -577,9 +773,7 @@ def build_alert_email(
                 {attached_html(label_html)}
               </p>
 
-              {_summary_html(risk, line1, line2)}
-              {_key_points_html(headlines)}
-              {_movement_html(movement)}
+              {briefing_html}
 
               <p style="margin: 0 0 12px 0; font-size: 14px; line-height: 1.45; color: #111827;">
                 Please don't hesitate to contact us for any support needed for your operations.
@@ -611,20 +805,30 @@ def build_alert_email(
         attached_text(label),
         "",
     ]
-    if line1:
-        text_lines.append(line1)
-    if line2:
-        text_lines.append(line2)
-    if line1 or line2:
+    if cover:
+        text_lines.append("QUICK CONTEXT")
+        if risk:
+            text_lines.append(f"Overall Country Risk - {risk}")
+        if context:
+            text_lines.append(context)
+        if movement:
+            text_lines.append(f"Movement - {movement}")
         text_lines.append("")
-    if headlines:
-        text_lines.append("KEY POINTS")
-        for line in headlines:
-            text_lines.append(f"- {_format_headline_text(line)}")
-        text_lines.append("")
-    if movement:
-        text_lines.append(f"Movement - {movement}")
-        text_lines.append("")
+    else:
+        if line1:
+            text_lines.append(line1)
+        if line2:
+            text_lines.append(line2)
+        if line1 or line2:
+            text_lines.append("")
+        if headlines:
+            text_lines.append("KEY POINTS")
+            for line in headlines:
+                text_lines.append(f"- {_format_headline_text(line)}")
+            text_lines.append("")
+        if movement:
+            text_lines.append(f"Movement - {movement}")
+            text_lines.append("")
     text_lines.extend(
         [
             "Please don't hesitate to contact us for any support needed for your operations.",
@@ -646,7 +850,7 @@ def build_alert_email(
         "subject": subject,
         "html": html_body,
         "text": "\n".join(text_lines),
-        "inline_assets": inline_email_assets(report),
+        "inline_assets": inline_email_assets(report, cover),
     }
     if bcc_email:
         payload["bcc"] = [bcc_email]

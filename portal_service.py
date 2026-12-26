@@ -155,6 +155,9 @@ BRIEFING_META_KEYS = (
     "movement",
     "watch_72h",
     "access",
+    "quick_context",
+    "summary",
+    "cover_image_mime",
 )
 
 
@@ -243,7 +246,41 @@ def clean_briefing_meta(metadata: dict[str, Any]) -> dict[str, Any]:
         text = _clean_text(metadata.get(key), 500)
         if text:
             meta[key] = text
+    for key in ("quick_context", "summary"):
+        text = _clean_text(metadata.get(key), 600)
+        if text:
+            meta[key] = text
     return meta
+
+
+def decode_cover_image(metadata: dict[str, Any]) -> tuple[bytes, str] | None:
+    raw = metadata.get("cover_image_base64")
+    if raw in (None, ""):
+        return None
+    decoded = portal_mail.decode_cover_image(raw, metadata.get("cover_image_mime"))
+    if decoded is None:
+        raise PortalError("cover_image_base64 must be a JPEG or PNG image.")
+    payload, mime = decoded
+    if len(payload) > portal_config.MAX_COVER_BYTES:
+        raise PortalError("The cover image is larger than 4 MB.")
+    declared = str(metadata.get("cover_image_mime") or "").strip().lower()
+    if declared in {"image/jpg"}:
+        declared = "image/jpeg"
+    if declared and declared not in {"image/jpeg", "image/png"}:
+        raise PortalError("cover_image_mime must be image/jpeg or image/png.")
+    if declared and declared != mime:
+        raise PortalError("cover_image_mime does not match the uploaded image.")
+    return payload, mime
+
+
+def resolve_report_cover(
+    metadata: dict[str, Any],
+    pdf_bytes: bytes,
+) -> tuple[bytes, str] | None:
+    provided = decode_cover_image(metadata)
+    if provided:
+        return provided
+    return portal_mail.render_pdf_cover(pdf_bytes)
 
 
 def public_report(report: dict[str, Any], request_origin: str = "") -> dict[str, Any]:
@@ -276,9 +313,15 @@ def notify_report(report: dict[str, Any], request_origin: str = "", http_post=No
     recipients = [item["email"] for item in matches]
     recipient_names = {item["email"]: item.get("name") or "" for item in matches}
     pdf_bytes = portal_store.read_pdf(report["id"])
+    report_for_mail = dict(report)
+    stored_cover = portal_store.read_cover(report["id"], str(report.get("cover_image_mime") or ""))
+    if stored_cover:
+        cover_bytes, cover_mime = stored_cover
+        report_for_mail["cover_image_base64"] = base64.b64encode(cover_bytes).decode("ascii")
+        report_for_mail["cover_image_mime"] = cover_mime
     payload = portal_mail.build_alert_email(
         tenant=tenant,
-        report=report,
+        report=report_for_mail,
         portal_url=portal_config.portal_link(report["tenant"], request_origin),
         pdf_bytes=pdf_bytes,
     )
@@ -365,6 +408,11 @@ def publish_report(
         pdf_url=metadata.get("pdf_url"),
     )
     briefing_meta = clean_briefing_meta(metadata)
+    cover = resolve_report_cover(metadata, pdf)
+    cover_bytes = cover[0] if cover else None
+    cover_mime = cover[1] if cover else ""
+    if cover_mime:
+        briefing_meta["cover_image_mime"] = cover_mime
     report = portal_store.create_report(
         {
             "tenant": tenant_slug,
@@ -380,6 +428,8 @@ def publish_report(
             "briefing_meta": briefing_meta,
         },
         pdf,
+        cover_bytes=cover_bytes,
+        cover_mime=cover_mime,
     )
     delivery = {"delivered": 0, "attempted": 0, "dry_run": True, "ok": True}
     if report["status"] == "published" and notify:

@@ -8,5 +8,6 @@ beautifulsoup4==4.12.3
 requests==2.34.2
 staticmap==0.5.7
 Pillow==13.0.0
+pypdfium2==5.16.1
 gunicorn==27.0.1
 Flask-BasicAuth==0.2.0

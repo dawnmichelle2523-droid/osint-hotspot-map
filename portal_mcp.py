@@ -90,6 +90,23 @@ TOOLS = [
                 "movement": {"type": "string", "description": "Optional movement advice for the operational strip."},
                 "watch_72h": {"type": "string", "description": "Optional 72-hour watch note."},
                 "access": {"type": "string", "description": "Optional access and route summary."},
+                "quick_context": {
+                    "type": "string",
+                    "description": "Optional 1-2 sentence operational context for the email Quick Context box.",
+                },
+                "summary": {
+                    "type": "string",
+                    "description": "Optional summary used for Quick Context when quick_context is absent.",
+                },
+                "cover_image_base64": {
+                    "type": "string",
+                    "description": "Optional JPEG or PNG of report Page 1 for the inline email cover. If omitted, Page 1 is rendered from the PDF when possible.",
+                },
+                "cover_image_mime": {
+                    "type": "string",
+                    "enum": ["image/jpeg", "image/png"],
+                    "description": "MIME type for cover_image_base64.",
+                },
             },
             "required": ["region", "tier", "title", "headlines"],
         },
