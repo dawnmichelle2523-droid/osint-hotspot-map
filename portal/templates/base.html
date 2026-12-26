@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}{{ tenant.short_name }} Portal{% endblock %}</title>
+  <link rel="icon" href="{{ tenant.logo_stacked }}">
+  <link rel="stylesheet" href="/static/portal/portal.css">
+  <style>
+    :root {
+      --bg: {{ tenant.theme_bg }};
+      --panel: {{ tenant.theme_panel }};
+      --accent: {{ tenant.theme_accent }};
+      --line: {{ tenant.theme_line }};
+    }
+  </style>
+</head>
+<body>
+  {% block body %}{% endblock %}
+</body>
+</html>

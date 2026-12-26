@@ -369,6 +369,13 @@ def install(app: Flask) -> None:
         # OIDC launch, callback, and logout stay open, as do mobile check-in links.
         if path in EXEMPT or path.startswith("/auth/okta/") or is_public_checkin_path(path):
             return None
+        try:
+            from portal.tenants import is_portal_path
+
+            if is_portal_path(path, request.host):
+                return None
+        except Exception:
+            pass
         if not lock_enabled():
             return None
         if _authorized():

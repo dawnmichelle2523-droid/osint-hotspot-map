@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Reports — {{ tenant.short_name }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="/portal/{{ tenant.slug }}/">
+    <img src="{{ tenant.logo_horizontal }}" alt="{{ tenant.name }}">
+  </a>
+  <div class="topbar-meta">
+    <span>{{ user.display_name or user.email }}</span>
+    {% if user.role == "admin" %}<a href="/portal/admin">Admin</a>{% endif %}
+    <a href="/portal/logout">Sign out</a>
+  </div>
+</header>
+<main class="page">
+  <p class="kicker">Intelligence library</p>
+  <h1>Published reports</h1>
+  <p class="lead">Daily, weekly, and monthly briefs, plus risk assessments, organised by region.</p>
+  <form class="filters" method="get" action="">
+    <label>Search
+      <input type="search" name="q" value="{{ filters.q }}" placeholder="Title or headline">
+    </label>
+    <label>Region
+      <select name="region">
+        <option value="">All regions</option>
+        {% for region in regions %}
+        <option value="{{ region }}" {% if filters.region == region %}selected{% endif %}>{{ region }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Tier
+      <select name="tier">
+        <option value="">All tiers</option>
+        {% for tier in tiers %}
+        <option value="{{ tier }}" {% if filters.tier == tier %}selected{% endif %}>{{ tier }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Filter</button>
+  </form>
+  {% if not reports %}
+  <p class="empty">No reports match this filter yet.</p>
+  {% endif %}
+  <section class="cards">
+    {% for report in reports %}
+    <article class="card">
+      <div class="card-top">
+        <span class="badge">{{ report.tier }}</span>
+        <span class="muted">{{ report.report_date }}</span>
+      </div>
+      <h2>{{ report.title }}</h2>
+      <p class="muted">{{ report.region }}{% if user.role == "admin" %} · {{ report.status }}{% endif %}</p>
+      <ol class="headlines">
+        {% for line in report.headlines %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ol>
+      <div class="actions">
+        <a class="btn" href="/portal/{{ tenant.slug }}/reports/{{ report.id }}/pdf" target="_blank" rel="noopener">View PDF</a>
+        <a class="btn ghost" href="/portal/{{ tenant.slug }}/reports/{{ report.id }}/download">Download PDF</a>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+</main>
+{% endblock %}

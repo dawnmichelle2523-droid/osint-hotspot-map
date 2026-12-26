@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ report.title }} — {{ tenant.short_name }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="/portal/{{ tenant.slug }}/">
+    <img src="{{ tenant.logo_horizontal }}" alt="{{ tenant.name }}">
+  </a>
+  <div class="topbar-meta">
+    <a href="/portal/{{ tenant.slug }}/">Library</a>
+    <a href="/portal/logout">Sign out</a>
+  </div>
+</header>
+<main class="page">
+  <p class="kicker">{{ report.tier }} · {{ report.region }}</p>
+  <h1>{{ report.title }}</h1>
+  <p class="muted">{{ report.report_date }}</p>
+  <ol class="headlines">
+    {% for line in report.headlines %}
+    <li>{{ line }}</li>
+    {% endfor %}
+  </ol>
+  <div class="actions">
+    <a class="btn" href="/portal/{{ tenant.slug }}/reports/{{ report.id }}/pdf" target="_blank" rel="noopener">View PDF</a>
+    <a class="btn ghost" href="/portal/{{ tenant.slug }}/reports/{{ report.id }}/download">Download PDF</a>
+  </div>
+  <iframe class="pdf-frame" title="{{ report.title }}" src="/portal/{{ tenant.slug }}/reports/{{ report.id }}/pdf"></iframe>
+</main>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Admin — {{ tenant.short_name }}{% endblock %}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="/portal/admin">
+    <img src="{{ tenant.logo_horizontal }}" alt="{{ tenant.name }}">
+  </a>
+  <div class="topbar-meta">
+    <a href="/portal/{{ tenant.slug }}/">Library</a>
+    <a href="/portal/logout">Sign out</a>
+  </div>
+</header>
+<main class="page">
+  <p class="kicker">Dawn admin</p>
+  <h1>Report desk</h1>
+  <p class="lead">Upload a finished Claude PDF, hold drafts for sign-off, and manage subscriber delivery.</p>
+  {% if message %}<p class="ok">{{ message }}</p>{% endif %}
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+  <section class="panel">
+    <h2>Upload PDF</h2>
+    <form method="post" action="/portal/admin/upload" enctype="multipart/form-data" class="stack">
+      <input type="hidden" name="tenant" value="{{ tenant.slug }}">
+      <label>Title <input name="title" required></label>
+      <label>Date <input type="date" name="report_date" required></label>
+      <label>Region
+        <select name="region">{% for region in regions %}<option>{{ region }}</option>{% endfor %}</select>
+      </label>
+      <label>Tier
+        <select name="tier">{% for tier in tiers %}<option>{{ tier }}</option>{% endfor %}</select>
+      </label>
+      <label>Headline 1 <input name="headline_1" required></label>
+      <label>Headline 2 <input name="headline_2" required></label>
+      <label>Headline 3 <input name="headline_3" required></label>
+      <label>PDF <input type="file" name="pdf" accept="application/pdf" required></label>
+      <label>Status
+        <select name="status">
+          <option value="draft">Draft — wait for sign-off</option>
+          <option value="published">Publish now</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="notify_subscribers" value="1" checked> Email subscribers on publish</label>
+      <button type="submit">Save report</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Drafts awaiting sign-off</h2>
+    {% if not drafts %}<p class="empty">No drafts.</p>{% endif %}
+    {% for report in drafts %}
+    <article class="card compact">
+      <div class="card-top"><span class="badge">{{ report.tier }}</span><span class="muted">{{ report.report_date }}</span></div>
+      <h3>{{ report.title }}</h3>
+      <p class="muted">{{ report.region }}</p>
+      <ol class="headlines">{% for line in report.headlines %}<li>{{ line }}</li>{% endfor %}</ol>
+      <div class="actions">
+        <form method="post" action="/portal/admin/reports/{{ report.id }}/publish"><button type="submit">Publish</button></form>
+        <form method="post" action="/portal/admin/reports/{{ report.id }}/hold"><button type="submit" class="ghost">Hold</button></form>
+        <a class="btn ghost" href="/portal/{{ tenant.slug }}/reports/{{ report.id }}/pdf" target="_blank" rel="noopener">View PDF</a>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <h2>Held</h2>
+    {% if not held %}<p class="empty">No held reports.</p>{% endif %}
+    {% for report in held %}
+    <article class="card compact">
+      <h3>{{ report.title }}</h3>
+      <p class="muted">{{ report.region }} · {{ report.tier }}</p>
+      <form method="post" action="/portal/admin/reports/{{ report.id }}/publish"><button type="submit">Publish</button></form>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <h2>Subscribers</h2>
+    <form method="post" action="/portal/admin/subscribers" class="stack">
+      <input type="hidden" name="tenant" value="{{ tenant.slug }}">
+      <label>Email <input type="email" name="email" required></label>
+      <fieldset>
+        <legend>Regions</legend>
+        {% for region in regions %}
+        <label class="check"><input type="checkbox" name="regions" value="{{ region }}"> {{ region }}</label>
+        {% endfor %}
+      </fieldset>
+      <fieldset>
+        <legend>Tiers</legend>
+        {% for tier in tiers %}
+        <label class="check"><input type="checkbox" name="tiers" value="{{ tier }}"> {{ tier }}</label>
+        {% endfor %}
+      </fieldset>
+      <p class="muted">Leave regions or tiers unchecked to receive every value in that group.</p>
+      <button type="submit">Save subscriber</button>
+    </form>
+    <ul class="plain">
+      {% for item in subscribers %}
+      <li>
+        <strong>{{ item.email }}</strong>
+        <span class="muted">{{ item.regions|join(", ") or "All regions" }} · {{ item.tiers|join(", ") or "All tiers" }}</span>
+        <form method="post" action="/portal/admin/subscribers/{{ item.id }}/delete"><button type="submit" class="ghost">Remove</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>Delivery logs</h2>
+    {% if not logs %}<p class="empty">No deliveries yet.</p>{% endif %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>When</th><th>Recipient</th><th>Status</th><th>Detail</th></tr></thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td>{{ log.created_at }}</td>
+            <td>{{ log.recipient or "—" }}</td>
+            <td>{{ log.status }}</td>
+            <td>{{ log.detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}

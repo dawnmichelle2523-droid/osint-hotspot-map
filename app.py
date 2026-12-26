@@ -249,6 +249,11 @@ def index() -> Response:
         if request.query_string:
             location += "?" + request.query_string.decode("utf-8", "replace")
         return redirect(location, code=302)
+    from portal.tenants import tenant_for_host
+
+    tenant = tenant_for_host(request.host)
+    if tenant is not None:
+        return redirect(f"/portal/{tenant.slug}/", code=302)
     return _page("home.html")
 
 
@@ -355,6 +360,8 @@ def api_travel_advisories() -> Response:
 
 from white_label import whitelabel_bp
 app.register_blueprint(whitelabel_bp)
+import portal
+portal.install(app)
 
 
 @app.get("/<path:filename>")
