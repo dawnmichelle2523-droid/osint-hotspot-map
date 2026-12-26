@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Report library — Emerald Solutions</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
+  <link rel="stylesheet" href="/static/portal/portal.css">
+</head>
+<body>
+  <a class="skip" href="#library">Skip to reports</a>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/portal/emerald">
+        <img src="/static/portal/emerald-solutions-group-logo-dark-horizontal.png" alt="Emerald Solutions Group">
+      </a>
+      <div class="top-actions">
+        <a class="btn ghost hidden" id="admin-link" href="/portal/admin">Admin</a>
+        <a class="btn" href="/portal/logout">Sign out</a>
+      </div>
+    </header>
+    <section class="hero">
+      <p class="kicker">EMERALD SOLUTIONS</p>
+      <h1>Intelligence library</h1>
+      <p class="muted">Daily, weekly, and monthly briefs, plus risk assessments, organised by region.</p>
+    </section>
+    <form class="filters" id="filters">
+      <input id="q" name="q" type="search" placeholder="Search title or headline" aria-label="Search reports">
+      <select id="region" name="region" aria-label="Filter by region"><option value="">All regions</option></select>
+      <select id="tier" name="tier" aria-label="Filter by tier"><option value="">All tiers</option></select>
+      <button class="btn primary" type="submit">Filter</button>
+    </form>
+    <main id="library" class="grid" aria-live="polite"></main>
+  </div>
+  <script src="/static/portal/library.js" defer></script>
+</body>
+</html>

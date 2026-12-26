@@ -1,0 +1,825 @@
+"""Persistent store for portal accounts, reports, subscribers, and PDFs.
+
+Local development and tests use SQLite plus files under the existing writable
+data directory. On Vercel, set BLOB_READ_WRITE_TOKEN so the SQLite snapshot and
+each PDF are copied to a private Vercel Blob store after every write and
+restored on a cold start. DATABASE_URL is reserved for a later Postgres/Turso
+backend; Stage 1 keeps SQLite as the query engine.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sqlite3
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import requests
+
+import analytics_store
+import portal_config
+
+ROOT = Path(__file__).resolve().parent
+_LOCK = threading.RLock()
+_HYDRATED = False
+_BLOB_API = "https://blob.vercel-storage.com"
+_BLOB_LIST = "https://vercel.com/api/blob"
+PDF_MAGIC = b"%PDF"
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def blob_token() -> str:
+    return (os.environ.get("BLOB_READ_WRITE_TOKEN") or "").strip()
+
+
+def blob_enabled() -> bool:
+    backend = (os.environ.get("PORTAL_STORAGE") or "").strip().lower()
+    if backend in {"local", "sqlite", "file"}:
+        return False
+    if backend in {"blob", "vercel-blob", "vercel_blob"}:
+        return bool(blob_token())
+    return bool(blob_token())
+
+
+def data_dir() -> Path:
+    override = (os.environ.get("PORTAL_DATA_DIR") or "").strip()
+    if override:
+        path = Path(override).expanduser()
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    folder = Path(analytics_store.resolve_data_dir()) / "portal"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def db_path() -> Path:
+    return data_dir() / "portal.db"
+
+
+def pdf_dir() -> Path:
+    folder = data_dir() / "pdfs"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(str(db_path()), timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    return conn
+
+
+def _blob_headers(content_type: str | None = None) -> dict[str, str]:
+    headers = {
+        "authorization": f"Bearer {blob_token()}",
+        "x-api-version": "11",
+        "x-vercel-blob-access": (os.environ.get("PORTAL_BLOB_ACCESS") or "private").strip() or "private",
+        "x-add-random-suffix": "0",
+        "x-allow-overwrite": "1",
+    }
+    if content_type:
+        headers["x-content-type"] = content_type
+    return headers
+
+
+def _blob_put(pathname: str, payload: bytes, content_type: str) -> None:
+    if not blob_enabled():
+        return
+    response = requests.put(
+        f"{_BLOB_API}/{quote(pathname, safe='/')}",
+        headers=_blob_headers(content_type),
+        data=payload,
+        timeout=30,
+    )
+    response.raise_for_status()
+
+
+def _blob_get(pathname: str) -> bytes | None:
+    if not blob_enabled():
+        return None
+    access = (os.environ.get("PORTAL_BLOB_ACCESS") or "private").strip() or "private"
+    store_id = ""
+    match = re.match(r"^vercel_blob_rw_([A-Za-z0-9]+)_", blob_token())
+    if match:
+        store_id = match.group(1).lower()
+    urls = []
+    if store_id:
+        urls.append(f"https://{store_id}.{access}.blob.vercel-storage.com/{quote(pathname, safe='/')}")
+        if access != "public":
+            urls.append(f"https://{store_id}.public.blob.vercel-storage.com/{quote(pathname, safe='/')}")
+    urls.append(f"{_BLOB_API}/{quote(pathname, safe='/')}")
+    headers = {"authorization": f"Bearer {blob_token()}"}
+    for url in urls:
+        try:
+            response = requests.get(url, headers=headers, timeout=30)
+        except requests.RequestException:
+            continue
+        if response.status_code == 404:
+            continue
+        if response.ok:
+            return response.content
+    try:
+        listed = requests.get(
+            _BLOB_LIST,
+            headers={"authorization": f"Bearer {blob_token()}", "x-api-version": "11"},
+            params={"prefix": pathname, "limit": 10},
+            timeout=30,
+        )
+        if listed.ok:
+            for blob in listed.json().get("blobs") or []:
+                if blob.get("pathname") == pathname and blob.get("url"):
+                    fetched = requests.get(blob["url"], headers=headers, timeout=30)
+                    if fetched.ok:
+                        return fetched.content
+    except (requests.RequestException, ValueError, TypeError):
+        return None
+    return None
+
+
+def persist_snapshot() -> None:
+    if not blob_enabled():
+        return
+    path = db_path()
+    if not path.is_file():
+        return
+    try:
+        _blob_put("portal/portal.db", path.read_bytes(), "application/vnd.sqlite3")
+    except Exception as exc:
+        print(f"Portal Blob snapshot was not saved: {exc.__class__.__name__}.")
+
+
+def persist_pdf(report_id: str, payload: bytes) -> None:
+    if not blob_enabled():
+        return
+    try:
+        _blob_put(f"portal/pdfs/{report_id}.pdf", payload, "application/pdf")
+    except Exception as exc:
+        print(f"Portal PDF was not copied to Blob: {exc.__class__.__name__}.")
+
+
+def hydrate_from_blob() -> None:
+    global _HYDRATED
+    if _HYDRATED or not blob_enabled():
+        _HYDRATED = True
+        return
+    with _LOCK:
+        if _HYDRATED:
+            return
+        path = db_path()
+        if not path.is_file() or path.stat().st_size == 0:
+            payload = _blob_get("portal/portal.db")
+            if payload:
+                path.write_bytes(payload)
+        _HYDRATED = True
+
+
+def init_db() -> None:
+    hydrate_from_blob()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS users (
+                    id TEXT PRIMARY KEY,
+                    tenant TEXT NOT NULL,
+                    email TEXT NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    display_name TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    UNIQUE(tenant, email)
+                );
+                CREATE TABLE IF NOT EXISTS reports (
+                    id TEXT PRIMARY KEY,
+                    tenant TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    region TEXT NOT NULL,
+                    tier TEXT NOT NULL,
+                    report_date TEXT NOT NULL,
+                    headlines TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    notify_subscribers INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    published_at TEXT,
+                    created_by TEXT NOT NULL DEFAULT ''
+                );
+                CREATE TABLE IF NOT EXISTS subscribers (
+                    id TEXT PRIMARY KEY,
+                    tenant TEXT NOT NULL,
+                    email TEXT NOT NULL,
+                    regions TEXT NOT NULL,
+                    tiers TEXT NOT NULL,
+                    active INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(tenant, email)
+                );
+                CREATE TABLE IF NOT EXISTS tenant_settings (
+                    tenant TEXT PRIMARY KEY,
+                    bcc_email TEXT NOT NULL DEFAULT '',
+                    reply_to_email TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS delivery_logs (
+                    id TEXT PRIMARY KEY,
+                    tenant TEXT NOT NULL,
+                    report_id TEXT NOT NULL,
+                    recipient TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    detail TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_reports_tenant_status
+                    ON reports(tenant, status, report_date);
+                CREATE INDEX IF NOT EXISTS idx_logs_tenant
+                    ON delivery_logs(tenant, created_at);
+                """
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def _row_to_user(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    return {
+        "id": row["id"],
+        "tenant": row["tenant"],
+        "email": row["email"],
+        "password_hash": row["password_hash"],
+        "role": row["role"],
+        "display_name": row["display_name"],
+        "created_at": row["created_at"],
+    }
+
+
+def _row_to_report(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    try:
+        headlines = json.loads(row["headlines"] or "[]")
+    except json.JSONDecodeError:
+        headlines = []
+    if not isinstance(headlines, list):
+        headlines = []
+    return {
+        "id": row["id"],
+        "tenant": row["tenant"],
+        "title": row["title"],
+        "region": row["region"],
+        "tier": row["tier"],
+        "report_date": row["report_date"],
+        "headlines": [str(item) for item in headlines][:3],
+        "filename": row["filename"],
+        "status": row["status"],
+        "notify_subscribers": bool(row["notify_subscribers"]),
+        "created_at": row["created_at"],
+        "published_at": row["published_at"],
+        "created_by": row["created_by"],
+    }
+
+
+def _row_to_subscriber(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    try:
+        regions = json.loads(row["regions"] or "[]")
+    except json.JSONDecodeError:
+        regions = []
+    try:
+        tiers = json.loads(row["tiers"] or "[]")
+    except json.JSONDecodeError:
+        tiers = []
+    return {
+        "id": row["id"],
+        "tenant": row["tenant"],
+        "email": row["email"],
+        "regions": regions if isinstance(regions, list) else [],
+        "tiers": tiers if isinstance(tiers, list) else [],
+        "active": bool(row["active"]),
+        "created_at": row["created_at"],
+    }
+
+
+def create_user(
+    *,
+    tenant: str,
+    email: str,
+    password_hash: str,
+    role: str,
+    display_name: str = "",
+) -> dict[str, Any]:
+    init_db()
+    user_id = uuid.uuid4().hex
+    now = utc_now()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO users (id, tenant, email, password_hash, role, display_name, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (user_id, tenant, email.strip().lower(), password_hash, role, display_name, now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    user = get_user_by_email(tenant, email)
+    assert user is not None
+    return user
+
+
+def upsert_user(
+    *,
+    tenant: str,
+    email: str,
+    password_hash: str,
+    role: str,
+    display_name: str = "",
+) -> dict[str, Any]:
+    existing = get_user_by_email(tenant, email)
+    if existing is None and role == "admin":
+        existing = get_admin_by_email(email)
+    if existing is None:
+        return create_user(
+            tenant=tenant,
+            email=email,
+            password_hash=password_hash,
+            role=role,
+            display_name=display_name,
+        )
+    init_db()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                UPDATE users
+                SET password_hash = ?, role = ?, display_name = ?, tenant = ?
+                WHERE id = ?
+                """,
+                (password_hash, role, display_name or existing["display_name"], tenant, existing["id"]),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    updated = get_user(existing["id"])
+    assert updated is not None
+    return updated
+
+
+def get_user(user_id: str) -> dict[str, Any] | None:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    finally:
+        conn.close()
+    return _row_to_user(row)
+
+
+def get_user_by_email(tenant: str, email: str) -> dict[str, Any] | None:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute(
+            "SELECT * FROM users WHERE tenant = ? AND email = ?",
+            (tenant, email.strip().lower()),
+        ).fetchone()
+    finally:
+        conn.close()
+    return _row_to_user(row)
+
+
+def get_admin_by_email(email: str) -> dict[str, Any] | None:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute(
+            "SELECT * FROM users WHERE role = 'admin' AND email = ? ORDER BY created_at LIMIT 1",
+            (email.strip().lower(),),
+        ).fetchone()
+    finally:
+        conn.close()
+    return _row_to_user(row)
+
+
+def list_users(tenant: str | None = None) -> list[dict[str, Any]]:
+    init_db()
+    conn = _connect()
+    try:
+        if tenant:
+            rows = conn.execute(
+                "SELECT * FROM users WHERE tenant = ? OR role = 'admin' ORDER BY email",
+                (tenant,),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM users ORDER BY tenant, email").fetchall()
+    finally:
+        conn.close()
+    users = []
+    for row in rows:
+        user = _row_to_user(row)
+        if user:
+            user.pop("password_hash", None)
+            users.append(user)
+    return users
+
+
+def save_pdf(report_id: str, payload: bytes) -> Path:
+    if not payload.startswith(PDF_MAGIC):
+        raise ValueError("The uploaded file is not a PDF.")
+    if len(payload) > portal_config.MAX_PDF_BYTES:
+        raise ValueError("The PDF is larger than 15 MB.")
+    path = pdf_dir() / f"{report_id}.pdf"
+    path.write_bytes(payload)
+    persist_pdf(report_id, payload)
+    return path
+
+
+def read_pdf(report_id: str) -> bytes | None:
+    path = pdf_dir() / f"{report_id}.pdf"
+    if path.is_file():
+        return path.read_bytes()
+    payload = _blob_get(f"portal/pdfs/{report_id}.pdf")
+    if payload:
+        path.write_bytes(payload)
+        return payload
+    return None
+
+
+def create_report(record: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
+    init_db()
+    report_id = record.get("id") or uuid.uuid4().hex
+    save_pdf(report_id, pdf_bytes)
+    now = utc_now()
+    status = record.get("status") or "draft"
+    published_at = now if status == "published" else None
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO reports (
+                    id, tenant, title, region, tier, report_date, headlines, filename,
+                    status, notify_subscribers, created_at, published_at, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    report_id,
+                    record["tenant"],
+                    record["title"],
+                    record["region"],
+                    record["tier"],
+                    record["report_date"],
+                    json.dumps(record.get("headlines") or [], ensure_ascii=False),
+                    record.get("filename") or f"{report_id}.pdf",
+                    status,
+                    1 if record.get("notify_subscribers") else 0,
+                    now,
+                    published_at,
+                    record.get("created_by") or "",
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    report = get_report(report_id)
+    assert report is not None
+    return report
+
+
+def get_report(report_id: str) -> dict[str, Any] | None:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute("SELECT * FROM reports WHERE id = ?", (report_id,)).fetchone()
+    finally:
+        conn.close()
+    return _row_to_report(row)
+
+
+def list_reports(
+    *,
+    tenant: str | None = None,
+    region: str | None = None,
+    tier: str | None = None,
+    status: str | None = None,
+    query: str | None = None,
+    include_unpublished: bool = False,
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    init_db()
+    clauses = []
+    params: list[Any] = []
+    if tenant:
+        clauses.append("tenant = ?")
+        params.append(tenant)
+    if region:
+        clauses.append("region = ?")
+        params.append(region)
+    if tier:
+        clauses.append("tier = ?")
+        params.append(tier)
+    if status:
+        clauses.append("status = ?")
+        params.append(status)
+    elif not include_unpublished:
+        clauses.append("status = 'published'")
+    if query:
+        clauses.append("(title LIKE ? OR headlines LIKE ? OR region LIKE ? OR tier LIKE ?)")
+        like = f"%{query.strip()}%"
+        params.extend([like, like, like, like])
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    sql = f"SELECT * FROM reports {where} ORDER BY report_date DESC, created_at DESC LIMIT ?"
+    params.append(max(1, min(int(limit), 500)))
+    conn = _connect()
+    try:
+        rows = conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+    reports = []
+    for row in rows:
+        item = _row_to_report(row)
+        if item:
+            reports.append(item)
+    return reports
+
+
+def set_report_status(report_id: str, status: str, notify_subscribers: bool | None = None) -> dict[str, Any] | None:
+    init_db()
+    report = get_report(report_id)
+    if report is None:
+        return None
+    published_at = report.get("published_at")
+    if status == "published" and not published_at:
+        published_at = utc_now()
+    notify_flag = report["notify_subscribers"] if notify_subscribers is None else bool(notify_subscribers)
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                UPDATE reports
+                SET status = ?, published_at = ?, notify_subscribers = ?
+                WHERE id = ?
+                """,
+                (status, published_at, 1 if notify_flag else 0, report_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return get_report(report_id)
+
+
+def upsert_subscriber(
+    *,
+    tenant: str,
+    email: str,
+    regions: list[str],
+    tiers: list[str],
+    active: bool = True,
+    subscriber_id: str | None = None,
+) -> dict[str, Any]:
+    init_db()
+    now = utc_now()
+    email_key = email.strip().lower()
+    with _LOCK:
+        conn = _connect()
+        try:
+            existing = None
+            if subscriber_id:
+                existing = conn.execute("SELECT * FROM subscribers WHERE id = ?", (subscriber_id,)).fetchone()
+            if existing is None:
+                existing = conn.execute(
+                    "SELECT * FROM subscribers WHERE tenant = ? AND email = ?",
+                    (tenant, email_key),
+                ).fetchone()
+            if existing is None:
+                subscriber_id = uuid.uuid4().hex
+                conn.execute(
+                    """
+                    INSERT INTO subscribers (id, tenant, email, regions, tiers, active, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        subscriber_id,
+                        tenant,
+                        email_key,
+                        json.dumps(regions, ensure_ascii=False),
+                        json.dumps(tiers, ensure_ascii=False),
+                        1 if active else 0,
+                        now,
+                    ),
+                )
+            else:
+                subscriber_id = existing["id"]
+                conn.execute(
+                    """
+                    UPDATE subscribers
+                    SET email = ?, regions = ?, tiers = ?, active = ?, tenant = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        email_key,
+                        json.dumps(regions, ensure_ascii=False),
+                        json.dumps(tiers, ensure_ascii=False),
+                        1 if active else 0,
+                        tenant,
+                        subscriber_id,
+                    ),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    item = get_subscriber(subscriber_id or "")
+    assert item is not None
+    return item
+
+
+def get_subscriber(subscriber_id: str) -> dict[str, Any] | None:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute("SELECT * FROM subscribers WHERE id = ?", (subscriber_id,)).fetchone()
+    finally:
+        conn.close()
+    return _row_to_subscriber(row)
+
+
+def list_subscribers(tenant: str | None = None) -> list[dict[str, Any]]:
+    init_db()
+    conn = _connect()
+    try:
+        if tenant:
+            rows = conn.execute(
+                "SELECT * FROM subscribers WHERE tenant = ? ORDER BY email",
+                (tenant,),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM subscribers ORDER BY tenant, email").fetchall()
+    finally:
+        conn.close()
+    items = []
+    for row in rows:
+        item = _row_to_subscriber(row)
+        if item:
+            items.append(item)
+    return items
+
+
+def delete_subscriber(subscriber_id: str) -> bool:
+    init_db()
+    with _LOCK:
+        conn = _connect()
+        try:
+            cursor = conn.execute("DELETE FROM subscribers WHERE id = ?", (subscriber_id,))
+            conn.commit()
+            deleted = cursor.rowcount > 0
+        finally:
+            conn.close()
+        persist_snapshot()
+    return deleted
+
+
+def matching_subscribers(tenant: str, region: str, tier: str) -> list[dict[str, Any]]:
+    matches = []
+    for item in list_subscribers(tenant):
+        if not item.get("active"):
+            continue
+        regions = item.get("regions") or []
+        tiers = item.get("tiers") or []
+        region_ok = not regions or region in regions
+        tier_ok = not tiers or tier in tiers
+        if region_ok and tier_ok:
+            matches.append(item)
+    return matches
+
+
+def get_tenant_settings(tenant: str) -> dict[str, Any]:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute(
+            "SELECT tenant, bcc_email, reply_to_email, updated_at FROM tenant_settings WHERE tenant = ?",
+            (tenant,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return {"tenant": tenant, "bcc_email": "", "reply_to_email": "", "updated_at": ""}
+    return {
+        "tenant": row["tenant"],
+        "bcc_email": row["bcc_email"] or "",
+        "reply_to_email": row["reply_to_email"] or "",
+        "updated_at": row["updated_at"] or "",
+    }
+
+
+def save_tenant_settings(tenant: str, *, bcc_email: str = "", reply_to_email: str = "") -> dict[str, Any]:
+    init_db()
+    now = utc_now()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO tenant_settings (tenant, bcc_email, reply_to_email, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(tenant) DO UPDATE SET
+                    bcc_email = excluded.bcc_email,
+                    reply_to_email = excluded.reply_to_email,
+                    updated_at = excluded.updated_at
+                """,
+                (tenant, (bcc_email or "").strip(), (reply_to_email or "").strip(), now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return get_tenant_settings(tenant)
+
+
+def add_delivery_log(
+    *,
+    tenant: str,
+    report_id: str,
+    recipient: str,
+    status: str,
+    detail: str = "",
+) -> None:
+    init_db()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO delivery_logs (id, tenant, report_id, recipient, status, detail, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (uuid.uuid4().hex, tenant, report_id, recipient, status, detail[:500], utc_now()),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+
+
+def list_delivery_logs(tenant: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
+    init_db()
+    conn = _connect()
+    try:
+        if tenant:
+            rows = conn.execute(
+                """
+                SELECT * FROM delivery_logs WHERE tenant = ?
+                ORDER BY created_at DESC LIMIT ?
+                """,
+                (tenant, max(1, min(int(limit), 500))),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM delivery_logs ORDER BY created_at DESC LIMIT ?",
+                (max(1, min(int(limit), 500)),),
+            ).fetchall()
+    finally:
+        conn.close()
+    return [dict(row) for row in rows]
+
+
+def reset_for_tests(folder: Path) -> None:
+    """Point the store at a temporary directory. Used by automated tests."""
+    global _HYDRATED
+    os.environ["PORTAL_DATA_DIR"] = str(folder)
+    os.environ["PORTAL_STORAGE"] = "local"
+    _HYDRATED = False
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("portal.db", "portal.db-wal", "portal.db-shm"):
+        path = folder / name
+        if path.exists():
+            path.unlink()
+    pdfs = folder / "pdfs"
+    if pdfs.is_dir():
+        for item in pdfs.iterdir():
+            if item.is_file():
+                item.unlink()
+    init_db()

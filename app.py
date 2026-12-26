@@ -244,6 +244,11 @@ def api_forward(endpoint: str) -> Response:
 
 @app.get("/")
 def index() -> Response:
+    import portal
+
+    portal_home = portal.emerald_root()
+    if portal_home is not None:
+        return portal_home
     if serve_map.home_url_opens_the_map(request.full_path):
         location = "/map"
         if request.query_string:
@@ -355,6 +360,8 @@ def api_travel_advisories() -> Response:
 
 from white_label import whitelabel_bp
 app.register_blueprint(whitelabel_bp)
+import portal
+portal.install(app)
 
 
 @app.get("/<path:filename>")

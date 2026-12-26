@@ -1,0 +1,89 @@
+# GeoRiskGlobal OSINT hotspot map
+
+Live OSINT map, briefings, and risk-assessment pages, plus the Stage 1 client intelligence portal.
+
+## Run locally
+
+```bash
+python3 -m pip install -r requirements.txt
+DISABLE_BACKGROUND=1 DISABLE_HISTORICAL_SYNC=1 python3 app.py
+```
+
+The map stays at `/` and `/map`. The Emerald portal is at `/portal/emerald`.
+
+## Client portal (Stage 1)
+
+The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071A14` theme and the approved Emerald Solutions Group logos.
+
+| Surface | URL |
+| --- | --- |
+| Emerald host | `https://emerald-georisk.com/` |
+| Path alias | `https://georiskglobal.com/portal/emerald` or `/emerald` |
+| Admin | `/portal/admin` or `/admin` |
+| Publish API | `POST /api/v1/reports` |
+| Claude connector | `https://emerald-georisk.com/mcp` |
+
+Attach `emerald-georisk.com` to the Vercel project when DNS is ready. Until then, use `/portal/emerald` on the existing host.
+
+### Bootstrap accounts
+
+Passwords are never stored in the repo. Seed hashed accounts from the environment:
+
+```bash
+export PORTAL_ADMIN_EMAIL="dawn@example.com"
+export PORTAL_ADMIN_PASSWORD="choose-a-long-password"
+export PORTAL_DEMO_EMAIL="client@example.com"
+export PORTAL_DEMO_PASSWORD="choose-a-client-password"
+python3 scripts/portal_seed.py
+```
+
+The same variables are read on process start, so a Vercel deploy can create the accounts automatically.
+
+### Publish from Claude.ai
+
+Dawn can publish a finished PDF directly from Claude Ultra:
+
+1. Open Claude.ai **Settings → Connectors → Add custom connector**.
+2. URL: `https://emerald-georisk.com/mcp`  
+   Until that domain is attached, use `https://georiskglobal.com/mcp`.
+3. Authentication: request header `Authorization` with value `Bearer <PORTAL_API_KEY>`.  
+   Claude.ai sends this header on every call. Do not put the key in the connector URL.
+4. After connecting, Claude can call `publish_report`, `list_reports`, and `approve_and_publish_report`.
+
+`publish_report` stores the PDF, creates the report, and if `status` is `published` and `notify_subscribers` is true, sends the Resend alert from `FROM_EMAIL` (default `riskdesk@emerald-georisk.com`) with `bcc` and `reply_to` set from Admin email settings or `BCC_EMAIL` / `REPLY_TO_EMAIL`. Each send is written to the Admin delivery log. Drafts stay hidden until Dawn clicks Publish in Admin or Claude calls `approve_and_publish_report`.
+
+The same workflow is available without Claude:
+
+```bash
+curl -X POST https://georiskglobal.com/api/v1/reports \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"tenant":"emerald","region":"Syria","tier":"Daily Brief","report_date":"2026-12-26","title":"Syria daily","headlines":["One","Two","Three"],"pdf_base64":"...","status":"draft","notify_subscribers":false}'
+```
+
+### Vercel environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `SESSION_SECRET` | Signs portal login cookies. Use a long random value. |
+| `PORTAL_API_KEY` | Bearer token for `POST /api/v1/reports` and `/mcp`. |
+| `PORTAL_ADMIN_EMAIL` / `PORTAL_ADMIN_PASSWORD` | Dawn's admin account. |
+| `PORTAL_DEMO_EMAIL` / `PORTAL_DEMO_PASSWORD` | Optional first client account. |
+| `RESEND_API_KEY` | Sends subscriber alerts. If unset, delivery is logged as a dry run. |
+| `FROM_EMAIL` | Defaults to `riskdesk@emerald-georisk.com`. |
+| `BCC_EMAIL` | Blind-copied on every client report email. Emerald defaults to `dmillyard@emerald-solutions.com`. |
+| `REPLY_TO_EMAIL` | Reply-To on every client report email. Emerald defaults to `dmillyard@emerald-solutions.com`. |
+| `BLOB_READ_WRITE_TOKEN` | Private Vercel Blob token. Required in production so PDFs and the portal database survive serverless cold starts. |
+| `PORTAL_STORAGE` | `local` (default without Blob) or `blob`. |
+| `PORTAL_EMAIL_ATTACH_PDF` | Set `true` to attach the PDF to alert emails. |
+| `PUBLIC_BASE_URL` | Fallback origin for portal links in email. |
+| `PORTAL_EMERALD_ORIGIN` | Optional Emerald origin override, default `https://emerald-georisk.com`. |
+
+Local development and tests use SQLite under the existing writable data directory. On Vercel the filesystem is ephemeral, so create a private Blob store, connect it to this project, and set `BLOB_READ_WRITE_TOKEN`.
+
+### Tests
+
+```bash
+python3 -m unittest tests.test_portal tests.test_portal_mcp
+python3 -m unittest discover -s tests -q
+```
