@@ -19,3 +19,7 @@ sentinel_zones.db
 slack_alerts.db
 slack_alerts.db-wal
 slack_alerts.db-shm
+portal.db
+portal.db-wal
+portal.db-shm
+data/portal/

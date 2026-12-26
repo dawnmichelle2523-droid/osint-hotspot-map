@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>View report — Emerald Solutions</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
+  <link rel="stylesheet" href="/static/portal/portal.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/portal/emerald">
+        <img src="/static/portal/emerald-solutions-group-logo-dark-horizontal.png" alt="Emerald Solutions Group">
+      </a>
+      <div class="top-actions">
+        <a class="btn" id="back-link" href="/portal/emerald">Library</a>
+        <a class="btn primary" id="download-link" href="#">Download PDF</a>
+      </div>
+    </header>
+    <section class="hero">
+      <p class="kicker">REPORT</p>
+      <h1 id="report-title">Loading report</h1>
+      <p class="muted" id="report-meta"></p>
+    </section>
+    <iframe class="viewer" id="pdf-frame" title="Report PDF"></iframe>
+  </div>
+  <script>
+    const parts = location.pathname.split("/").filter(Boolean);
+    const reportId = parts[2];
+    const pdfUrl = "/portal/reports/" + encodeURIComponent(reportId) + "/pdf";
+    document.getElementById("pdf-frame").src = pdfUrl;
+    document.getElementById("download-link").href = pdfUrl + "?download=1";
+    fetch("/portal/api/reports", { credentials: "same-origin" })
+      .then(function (response) { return response.json(); })
+      .then(function (payload) {
+        const report = (payload.reports || []).find(function (item) { return item.id === reportId; });
+        if (!report) return;
+        document.getElementById("report-title").textContent = report.title;
+        document.getElementById("report-meta").textContent = [report.tier, report.region, report.report_date].join(" · ");
+      })
+      .catch(function () {});
+  </script>
+</body>
+</html>

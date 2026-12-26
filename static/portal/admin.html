@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin — Emerald Solutions portal</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
+  <link rel="stylesheet" href="/static/portal/portal.css">
+</head>
+<body>
+  <a class="skip" href="#admin-main">Skip to admin</a>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/portal/admin">
+        <img src="/static/portal/emerald-solutions-group-logo-dark-horizontal.png" alt="Emerald Solutions Group">
+      </a>
+      <div class="top-actions">
+        <a class="btn ghost" href="/portal/emerald">Client library</a>
+        <a class="btn" href="/portal/logout">Sign out</a>
+      </div>
+    </header>
+    <section class="hero">
+      <p class="kicker">DAWN ADMIN</p>
+      <h1>Portal desk</h1>
+      <p class="muted">Upload a PDF, sign off drafts, manage subscribers, and review delivery logs.</p>
+    </section>
+    <div class="tabs" role="tablist">
+      <button class="btn" type="button" data-tab="drafts" aria-selected="true">Drafts</button>
+      <button class="btn" type="button" data-tab="upload" aria-selected="false">Upload</button>
+      <button class="btn" type="button" data-tab="subscribers" aria-selected="false">Subscribers</button>
+      <button class="btn" type="button" data-tab="logs" aria-selected="false">Delivery logs</button>
+      <button class="btn" type="button" data-tab="settings" aria-selected="false">Email settings</button>
+    </div>
+    <main id="admin-main">
+      <section id="tab-drafts" class="stack"></section>
+      <section id="tab-upload" class="panel hidden" style="padding:18px;">
+        <form id="upload-form" class="stack">
+          <label>Title <input name="title" required></label>
+          <label>Date <input name="report_date" type="date" required></label>
+          <label>Region <select name="region" id="upload-region" required></select></label>
+          <label>Tier <select name="tier" id="upload-tier" required></select></label>
+          <label>Headline 1 <input name="headline1" required></label>
+          <label>Headline 2 <input name="headline2"></label>
+          <label>Headline 3 <input name="headline3"></label>
+          <label>PDF <input name="pdf" type="file" accept="application/pdf" required></label>
+          <label>Status
+            <select name="status">
+              <option value="draft">Hold as draft</option>
+              <option value="published">Publish now</option>
+            </select>
+          </label>
+          <label class="checks"><input type="checkbox" name="notify_subscribers" checked> Email subscribers on publish</label>
+          <button class="btn primary" type="submit">Save report</button>
+          <p id="upload-status" class="muted"></p>
+        </form>
+      </section>
+      <section id="tab-subscribers" class="hidden">
+        <form id="subscriber-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
+          <label>Email <input name="email" type="email" required></label>
+          <fieldset>
+            <legend>Regions</legend>
+            <div class="checks" id="subscriber-regions"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Tiers</legend>
+            <div class="checks" id="subscriber-tiers"></div>
+          </fieldset>
+          <button class="btn primary" type="submit">Save subscriber</button>
+        </form>
+        <div class="table-wrap panel" style="padding:12px;">
+          <table>
+            <thead><tr><th>Email</th><th>Regions</th><th>Tiers</th><th></th></tr></thead>
+            <tbody id="subscriber-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="tab-logs" class="hidden">
+        <div class="table-wrap panel" style="padding:12px;">
+          <table>
+            <thead><tr><th>When</th><th>Recipient</th><th>Status</th><th>Detail</th></tr></thead>
+            <tbody id="log-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="tab-settings" class="panel hidden" style="padding:18px;">
+        <form id="settings-form" class="stack">
+          <p class="muted">Leave a field blank to use the environment default. Emerald defaults to <code>dmillyard@emerald-solutions.com</code> for both BCC and Reply-To.</p>
+          <label>From <input id="settings-from" readonly></label>
+          <label>BCC email <input name="bcc_email" id="settings-bcc" type="email" placeholder="dmillyard@emerald-solutions.com"></label>
+          <label>Reply-To email <input name="reply_to_email" id="settings-reply" type="email" placeholder="dmillyard@emerald-solutions.com"></label>
+          <p class="muted" id="settings-effective"></p>
+          <button class="btn primary" type="submit">Save email settings</button>
+          <p id="settings-status" class="muted"></p>
+        </form>
+      </section>
+    </main>
+  </div>
+  <script src="/static/portal/admin.js" defer></script>
+</body>
+</html>
