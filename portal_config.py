@@ -32,6 +32,7 @@ DEFAULT_FROM_EMAIL = "riskdesk@emerald-georisk.com"
 DEFAULT_EMERALD_OPS_EMAIL = "dmillyard@emerald-solutions.com"
 DEFAULT_TENANT = "emerald"
 MAX_PDF_BYTES = 15 * 1024 * 1024
+MAX_COVER_BYTES = 4 * 1024 * 1024
 MAX_HEADLINES = 3
 
 TENANTS: dict[str, dict[str, Any]] = {

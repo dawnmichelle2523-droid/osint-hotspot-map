@@ -72,6 +72,12 @@ def pdf_dir() -> Path:
     return folder
 
 
+def cover_dir() -> Path:
+    folder = data_dir() / "covers"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 def _connect() -> sqlite3.Connection:
     conn = sqlite3.connect(str(db_path()), timeout=30)
     conn.row_factory = sqlite3.Row
@@ -166,6 +172,16 @@ def persist_pdf(report_id: str, payload: bytes) -> None:
         _blob_put(f"portal/pdfs/{report_id}.pdf", payload, "application/pdf")
     except Exception as exc:
         print(f"Portal PDF was not copied to Blob: {exc.__class__.__name__}.")
+
+
+def persist_cover(report_id: str, payload: bytes, mime: str) -> None:
+    if not blob_enabled():
+        return
+    suffix = "png" if mime == "image/png" else "jpg"
+    try:
+        _blob_put(f"portal/covers/{report_id}.{suffix}", payload, mime)
+    except Exception as exc:
+        print(f"Portal cover image was not copied to Blob: {exc.__class__.__name__}.")
 
 
 def hydrate_from_blob() -> None:
@@ -316,6 +332,9 @@ def _row_to_report(row: sqlite3.Row | None) -> dict[str, Any] | None:
             "movement",
             "watch_72h",
             "access",
+            "quick_context",
+            "summary",
+            "cover_image_mime",
         ):
             if key in meta and meta[key] not in (None, "", [], {}):
                 report[key] = meta[key]
@@ -500,10 +519,48 @@ def read_pdf(report_id: str) -> bytes | None:
     return None
 
 
-def create_report(record: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
+def _cover_suffix(mime: str) -> str:
+    return "png" if str(mime or "").strip().lower() == "image/png" else "jpg"
+
+
+def save_cover(report_id: str, payload: bytes, mime: str) -> Path:
+    suffix = _cover_suffix(mime)
+    path = cover_dir() / f"{report_id}.{suffix}"
+    path.write_bytes(payload)
+    persist_cover(report_id, payload, "image/png" if suffix == "png" else "image/jpeg")
+    return path
+
+
+def read_cover(report_id: str, mime: str = "") -> tuple[bytes, str] | None:
+    preferred = _cover_suffix(mime) if mime else ""
+    suffixes = [preferred] if preferred else []
+    for suffix in ("png", "jpg", "jpeg"):
+        if suffix not in suffixes:
+            suffixes.append(suffix)
+    for suffix in suffixes:
+        path = cover_dir() / f"{report_id}.{suffix}"
+        if path.is_file():
+            detected = "image/png" if suffix == "png" else "image/jpeg"
+            return path.read_bytes(), detected
+        blob_mime = "image/png" if suffix == "png" else "image/jpeg"
+        payload = _blob_get(f"portal/covers/{report_id}.{suffix}")
+        if payload:
+            path.write_bytes(payload)
+            return payload, blob_mime
+    return None
+
+
+def create_report(
+    record: dict[str, Any],
+    pdf_bytes: bytes,
+    cover_bytes: bytes | None = None,
+    cover_mime: str = "",
+) -> dict[str, Any]:
     init_db()
     report_id = record.get("id") or uuid.uuid4().hex
     save_pdf(report_id, pdf_bytes)
+    if cover_bytes:
+        save_cover(report_id, cover_bytes, cover_mime or "image/jpeg")
     now = utc_now()
     status = record.get("status") or "draft"
     published_at = now if status == "published" else None
@@ -870,6 +927,11 @@ def reset_for_tests(folder: Path) -> None:
     pdfs = folder / "pdfs"
     if pdfs.is_dir():
         for item in pdfs.iterdir():
+            if item.is_file():
+                item.unlink()
+    covers = folder / "covers"
+    if covers.is_dir():
+        for item in covers.iterdir():
             if item.is_file():
                 item.unlink()
     init_db()
