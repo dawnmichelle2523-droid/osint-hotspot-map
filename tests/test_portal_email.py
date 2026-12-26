@@ -82,8 +82,12 @@ class PortalEmailTests(unittest.TestCase):
         self.assertNotIn("Syria Daily Brief ·", html)
         self.assertNotIn("A new report has been published", html)
         self.assertNotIn("client portal", html)
-        self.assertIn("We hope you and the team are keeping well.", html)
+        self.assertIn("Dear Subscriber,", html)
+        self.assertIn("We hope you and the team are all keeping well.", html)
         self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", html)
+        self.assertNotIn("Dear Subscriber, we hope", html)
+        self.assertIn("border-bottom: 3px solid #15803D", html)
+        self.assertIn("padding: 14px 26px", html)
         self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", html)
         self.assertIn(">Dawn</p>", html)
 
@@ -95,9 +99,15 @@ class PortalEmailTests(unittest.TestCase):
         )
         self.assertIn('src="cid:emerald-hero-logo"', syria["html"])
         self.assertIn('alt="Emerald Solutions Syria"', syria["html"])
-        self.assertIn('width="136"', syria["html"])
+        self.assertIn('height="64"', syria["html"])
+        self.assertIn('width="67"', syria["html"])
+        self.assertIn('style="display:block;height:64px;width:67px;border:0;"', syria["html"])
         syria_assets = {item["content_id"]: item["filename"] for item in syria["inline_assets"]}
         self.assertEqual(syria_assets["emerald-hero-logo"], "emerald-solutions-syria-logo-dark.png")
+        syria_logo = next(item for item in syria["inline_assets"] if item["content_id"] == "emerald-hero-logo")
+        syria_png = base64.b64decode(syria_logo["content"])
+        self.assertEqual(syria_png, Path("static/portal/email/emerald-solutions-syria-logo-dark.png").read_bytes())
+        self.assertEqual(syria_png[16:24], (379).to_bytes(4, "big") + (360).to_bytes(4, "big"))
 
         iraq = portal_mail.build_alert_email(
             tenant=TENANT,
@@ -178,6 +188,7 @@ class PortalEmailTests(unittest.TestCase):
         )
         html = bare["html"]
         self.assertNotIn("HIGH RISK", html)
+        self.assertNotIn("Overall Country Risk", html)
         self.assertNotIn("Incidents", html)
         self.assertNotIn(">MOVEMENT</span>", html)
         self.assertNotIn(">72H WATCH</span>", html)
@@ -186,8 +197,15 @@ class PortalEmailTests(unittest.TestCase):
         self.assertNotIn("client portal", html)
         self.assertNotIn("You can also read or download past briefs", html)
         self.assertNotIn("You can also read or download past briefs", bare["text"])
-        self.assertIn("<strong>Southern incursions continue:</strong>", html)
-        self.assertIn("<strong>Senior arrest in Damascus—</strong>", html)
+        self.assertIn("KEY POINTS", html)
+        self.assertIn("<ul", html)
+        self.assertIn("<strong>Southern incursions continue -</strong>", html)
+        self.assertIn("<strong>Senior arrest in Damascus -</strong>", html)
+        self.assertNotIn("<strong>Southern incursions continue:</strong>", html)
+        self.assertNotIn("Movement:", html)
+        self.assertIn("KEY POINTS", bare["text"])
+        self.assertIn("- Southern incursions continue - Israeli armour escorted bulldozers at Jubata al-Khashab.", bare["text"])
+        self.assertIn("- Senior arrest in Damascus - Internal Security detained a former official.", bare["text"])
 
         rich = portal_mail.build_alert_email(
             tenant=TENANT,
@@ -212,17 +230,25 @@ class PortalEmailTests(unittest.TestCase):
             portal_url="https://emerald-georisk.com/",
         )
         rich_html = rich["html"]
-        self.assertIn("HIGH RISK", rich_html)
-        self.assertIn("1 SEVERE", rich_html)
-        self.assertIn("10 HIGH", rich_html)
-        self.assertIn("3 MODERATE", rich_html)
-        self.assertIn("Incidents (↓32%)", rich_html)
-        self.assertIn("Violent Deaths", rich_html)
-        self.assertIn(">MOVEMENT</span>", rich_html)
-        self.assertIn(">72H WATCH</span>", rich_html)
-        self.assertIn(">ACCESS</span>", rich_html)
-        self.assertIn("#F8FAF9", rich_html)
-        self.assertIn("Daylight-only. Avoid Quneitra.", rich_html)
+        self.assertIn("Overall Country Risk - High", rich_html)
+        self.assertIn("1 Severe, 10 High, 3 Moderate", rich_html)
+        self.assertIn("14 incidents logged | 0 violent deaths | 4 injured | 4 israeli entries | 09:30–09:30 Damascus", rich_html)
+        self.assertIn("border-left: 3px solid #B91C1C", rich_html)
+        self.assertIn("background: #fafafa; padding: 10px 14px;", rich_html)
+        self.assertIn("<strong>Movement -</strong> Daylight-only. Avoid Quneitra.", rich_html)
+        self.assertNotIn("HIGH RISK", rich_html)
+        self.assertNotIn("1 SEVERE", rich_html)
+        self.assertNotIn("Incidents (↓32%)", rich_html)
+        self.assertNotIn(">MOVEMENT</span>", rich_html)
+        self.assertNotIn(">72H WATCH</span>", rich_html)
+        self.assertNotIn(">ACCESS</span>", rich_html)
+        self.assertNotIn("South tripwire.", rich_html)
+        self.assertNotIn("Routes: 1 Open / 5 Caution / 2 Avoid", rich_html)
+        self.assertNotIn("Movement:", rich_html)
+        self.assertIn("Overall Country Risk - High | 1 Severe, 10 High, 3 Moderate", rich["text"])
+        self.assertIn("14 incidents logged | 0 violent deaths | 4 injured | 4 israeli entries | 09:30–09:30 Damascus", rich["text"])
+        self.assertIn("Movement - Daylight-only. Avoid Quneitra.", rich["text"])
+        self.assertNotIn("Movement:", rich["text"])
 
 
 class PortalEmailPublishTests(unittest.TestCase):
@@ -281,8 +307,9 @@ class PortalEmailPublishTests(unittest.TestCase):
             report=stored,
             portal_url="https://emerald-georisk.com/",
         )
-        self.assertIn("HIGH RISK", payload["html"])
-        self.assertIn("Daylight-only.", payload["html"])
+        self.assertIn("Overall Country Risk - High", payload["html"])
+        self.assertIn("<strong>Movement -</strong> Daylight-only.", payload["html"])
+        self.assertNotIn("HIGH RISK", payload["html"])
 
         plain = self.client.post(
             "/api/v1/reports",
@@ -314,7 +341,9 @@ class PortalEmailPublishTests(unittest.TestCase):
         )
         self.assertEqual(plain_payload["subject"], "Emerald Solutions Iraq Weekly Brief – 26 December 2026")
         self.assertNotIn("HIGH RISK", plain_payload["html"])
+        self.assertNotIn("Overall Country Risk", plain_payload["html"])
         self.assertNotIn(">MOVEMENT</span>", plain_payload["html"])
+        self.assertNotIn("Movement -", plain_payload["html"])
 
     def test_personalised_greeting_and_blank_name_fallback(self):
         named = portal_mail.build_alert_email(
@@ -323,10 +352,12 @@ class PortalEmailPublishTests(unittest.TestCase):
             portal_url="https://emerald-georisk.com/",
             recipient_name="Dawn",
         )
-        self.assertIn("Dear Dawn, we hope you and the team are keeping well.", named["html"])
+        self.assertIn("Dear Dawn,", named["html"])
+        self.assertIn("We hope you and the team are all keeping well.", named["html"])
         self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", named["html"])
-        self.assertIn("Dear Dawn, we hope you and the team are keeping well.", named["text"])
-        self.assertIn("Please kindly find attached Syria Daily Brief – 26 December 2026.", named["text"])
+        self.assertIn("Dear Dawn,\n\nWe hope you and the team are all keeping well.\n\nPlease kindly find attached Syria Daily Brief – 26 December 2026.", named["text"])
+        self.assertNotIn("Dear Dawn, we hope", named["html"])
+        self.assertNotIn("Dear Dawn, we hope", named["text"])
         self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", named["html"])
         self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", named["text"])
         self.assertNotIn("client portal", named["html"])
@@ -346,11 +377,10 @@ class PortalEmailPublishTests(unittest.TestCase):
             portal_url="https://emerald-georisk.com/",
             recipient_name="  ",
         )
-        self.assertIn("We hope you and the team are keeping well.", blank["html"])
+        self.assertIn("Dear Subscriber,", blank["html"])
+        self.assertIn("We hope you and the team are all keeping well.", blank["html"])
         self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", blank["html"])
-        self.assertNotIn("Dear ", blank["html"])
-        self.assertIn("We hope you and the team are keeping well.", blank["text"])
-        self.assertNotIn("Dear ", blank["text"])
+        self.assertIn("Dear Subscriber,\n\nWe hope you and the team are all keeping well.\n\nPlease kindly find attached Syria Daily Brief – 26 December 2026.", blank["text"])
 
         escaped = portal_mail.build_alert_email(
             tenant=TENANT,
@@ -358,7 +388,8 @@ class PortalEmailPublishTests(unittest.TestCase):
             portal_url="https://emerald-georisk.com/",
             recipient_name='Dawn <script>alert(1)</script>',
         )
-        self.assertIn("Dear Dawn &lt;script&gt;alert(1)&lt;/script&gt;, we hope you and the team are keeping well.", escaped["html"])
+        self.assertIn("Dear Dawn &lt;script&gt;alert(1)&lt;/script&gt;,", escaped["html"])
+        self.assertIn("We hope you and the team are all keeping well.", escaped["html"])
         self.assertNotIn("<script>alert(1)</script>", escaped["html"])
 
     def test_subscriber_name_is_stored_updated_and_used_in_send(self):
@@ -411,9 +442,11 @@ class PortalEmailPublishTests(unittest.TestCase):
             )
         self.assertEqual(result["delivered"], 2)
         by_to = {item["to"][0]: item for item in captured}
-        self.assertIn("Dear Dawn, we hope you and the team are keeping well.", by_to["dawn@example.test"]["html"])
-        self.assertIn("We hope you and the team are keeping well.", by_to["desk@example.test"]["html"])
-        self.assertNotIn("Dear ", by_to["desk@example.test"]["html"])
+        self.assertIn("Dear Dawn,", by_to["dawn@example.test"]["html"])
+        self.assertIn("We hope you and the team are all keeping well.", by_to["dawn@example.test"]["html"])
+        self.assertIn("Dear Subscriber,", by_to["desk@example.test"]["html"])
+        self.assertIn("We hope you and the team are all keeping well.", by_to["desk@example.test"]["html"])
+        self.assertNotIn("Dear Dawn, we hope", by_to["dawn@example.test"]["html"])
         self.assertIn("Please kindly find attached <strong>Syria Daily Brief", by_to["desk@example.test"]["html"])
         self.assertNotIn("client portal", by_to["dawn@example.test"]["html"])
 

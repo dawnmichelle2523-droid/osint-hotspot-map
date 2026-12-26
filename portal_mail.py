@@ -23,14 +23,12 @@ HttpPost = Callable[..., Any]
 ROOT = Path(__file__).resolve().parent
 PORTAL_ASSET_DIR = ROOT / "static" / "portal"
 EMAIL_ASSET_DIR = PORTAL_ASSET_DIR / "email"
-HEADLINE_BADGES = (("A", "#DC2626"), ("B", "#0E5A36"), ("C", "#D97706"))
-OPS_BADGES = {
-    "MOVEMENT": ("#071A14", "#6EE7B7"),
-    "72H WATCH": ("#D97706", "#FFFFFF"),
-    "ACCESS": ("#0E5A36", "#FFFFFF"),
+RISK_ACCENTS = {
+    "Severe": ("#111827", "#111827"),
+    "High": ("#B91C1C", "#991B1B"),
+    "Moderate": ("#D97706", "#B45309"),
+    "Low": ("#16A34A", "#166534"),
 }
-DEFAULT_KPI_VALUE_COLORS = ("#071A14", "#15803D", "#B45309", "#B91C1C")
-DEFAULT_KPI_LABEL_COLORS = ("#0E5A36", "#4B5563", "#4B5563", "#4B5563")
 DISCLAIMER = (
     "Disclaimer:  This message contains information that may be privileged or confidential "
     "and is the property of Emerald Solutions. It is intended only for the person to whom it "
@@ -157,13 +155,17 @@ def hero_logo_for(region: str) -> dict[str, Any]:
             "path": EMAIL_ASSET_DIR / "emerald-solutions-syria-logo-dark.png",
             "filename": "emerald-solutions-syria-logo-dark.png",
             "alt": "Emerald Solutions Syria",
-            "width": 136,
+            "width": 67,
+            "height": 64,
+            "style": "display:block;height:64px;width:67px;border:0;",
         }
     return {
         "path": PORTAL_ASSET_DIR / "emerald-solutions-group-logo-dark-horizontal.png",
         "filename": "emerald-solutions-group-logo-dark-horizontal.png",
         "alt": "Emerald Solutions Group",
         "width": 168,
+        "height": None,
+        "style": "display:block;height:auto;border:0;",
     }
 
 
@@ -171,20 +173,30 @@ def _risk_rating(report: dict[str, Any]) -> str:
     return str(report.get("risk_rating") or "").strip()
 
 
-def _risk_badge_color(label: str) -> str:
-    text = label.upper()
-    if "SEVERE" in text:
-        return "#111827"
-    if "HIGH" in text:
-        return "#DC2626"
-    if "MODERATE" in text or "MEDIUM" in text:
-        return "#D97706"
-    if "LOW" in text:
-        return "#16A34A"
-    return "#DC2626"
+def _normalize_risk(label: str) -> str:
+    text = " ".join(str(label or "").split())
+    if not text:
+        return ""
+    upper = text.upper().replace("_", " ")
+    if upper.endswith(" RISK"):
+        upper = upper[: -len(" RISK")].strip()
+    aliases = {"MED": "MODERATE", "MEDIUM": "MODERATE", "EXTREME": "SEVERE"}
+    key = aliases.get(upper, upper)
+    mapping = {"SEVERE": "Severe", "HIGH": "High", "MODERATE": "Moderate", "LOW": "Low"}
+    return mapping.get(key, text[:1].upper() + text[1:].lower() if text else "")
 
 
-def _rating_badges(report: dict[str, Any]) -> list[dict[str, str]]:
+def _title_badge(label: str) -> str:
+    parts = []
+    for word in str(label or "").split():
+        if word.isdigit():
+            parts.append(word)
+        elif word:
+            parts.append(word[:1].upper() + word[1:].lower())
+    return " ".join(parts)
+
+
+def _rating_badges(report: dict[str, Any]) -> list[str]:
     raw = report.get("rating_badges") or []
     if isinstance(raw, str):
         try:
@@ -197,20 +209,11 @@ def _rating_badges(report: dict[str, Any]) -> list[dict[str, str]]:
     for item in raw:
         if isinstance(item, dict):
             label = str(item.get("label") or item.get("name") or "").strip()
-            if not label:
-                continue
-            badges.append(
-                {
-                    "label": label,
-                    "bg": str(item.get("bg") or item.get("background") or "#111827").strip() or "#111827",
-                    "border": str(item.get("border") or "").strip(),
-                    "color": str(item.get("color") or "#FFFFFF").strip() or "#FFFFFF",
-                }
-            )
         else:
             label = str(item or "").strip()
-            if label:
-                badges.append({"label": label, "bg": "#111827", "border": "", "color": "#FFFFFF"})
+        titled = _title_badge(label)
+        if titled:
+            badges.append(titled)
     return badges
 
 
@@ -226,46 +229,68 @@ def _kpis(report: dict[str, Any]) -> list[dict[str, str]]:
         raw = [{"label": key, "value": value} for key, value in raw.items()]
     if not isinstance(raw, list):
         return []
-    for index, item in enumerate(raw[:4]):
+    for item in raw[:4]:
         if isinstance(item, dict):
             label = str(item.get("label") or item.get("name") or "").strip()
             value = str(item.get("value") or item.get("count") or "").strip()
-            color = str(item.get("color") or DEFAULT_KPI_VALUE_COLORS[index % 4]).strip()
-            label_color = str(item.get("label_color") or DEFAULT_KPI_LABEL_COLORS[index % 4]).strip()
         else:
             label, value = "", str(item).strip()
-            color = DEFAULT_KPI_VALUE_COLORS[index % 4]
-            label_color = DEFAULT_KPI_LABEL_COLORS[index % 4]
         if label or value:
-            items.append(
-                {
-                    "label": label,
-                    "value": value,
-                    "color": color or DEFAULT_KPI_VALUE_COLORS[index % 4],
-                    "label_color": label_color or DEFAULT_KPI_LABEL_COLORS[index % 4],
-                }
-            )
+            items.append({"label": label, "value": value})
     return items
 
 
-def _ops_strip(report: dict[str, Any]) -> list[tuple[str, str]]:
-    mapping = (
-        ("MOVEMENT", report.get("movement")),
-        ("72H WATCH", report.get("watch_72h") or report.get("watch")),
-        ("ACCESS", report.get("access")),
-    )
-    return [(label, str(value).strip()) for label, value in mapping if str(value or "").strip()]
+def _kpi_total_phrase(item: dict[str, str]) -> str:
+    value = str(item.get("value") or "").strip()
+    label = str(item.get("label") or "").strip()
+    if "(" in label:
+        label = label.split("(", 1)[0].strip()
+    label_l = " ".join(label.lower().split())
+    if "incident" in label_l:
+        phrase = "incidents logged"
+    else:
+        phrase = label_l
+    return " ".join(part for part in (value, phrase) if part)
 
 
-def _format_headline(line: str) -> str:
+def _window_total(window_label: str) -> str:
+    text = " ".join(str(window_label or "").split())
+    if " · " in text:
+        text = text.split(" · ", 1)[0].strip()
+    return text
+
+
+def _split_headline(line: str) -> tuple[str, str] | None:
     text = str(line or "").strip()
-    for separator in (" — ", ": "):
-        if separator in text:
-            lead, rest = text.split(separator, 1)
-            if lead.strip() and rest.strip():
-                marker = separator.strip()
-                return f"<strong>{_escape(lead.strip())}{_escape(marker)}</strong> {_escape(rest.strip())}"
-    return _escape(text)
+    best: tuple[int, str] | None = None
+    for separator in (": ", " — ", " – ", " - ", ":"):
+        index = text.find(separator)
+        if index > 0 and (best is None or index < best[0]):
+            best = (index, separator)
+    if best is None:
+        return None
+    index, separator = best
+    lead = text[:index].strip()
+    rest = text[index + len(separator) :].strip()
+    if lead and rest:
+        return lead, rest
+    return None
+
+
+def _format_headline_html(line: str) -> str:
+    split = _split_headline(line)
+    if not split:
+        return _escape(line)
+    lead, rest = split
+    return f"<strong>{_escape(lead)} -</strong> {_escape(rest)}"
+
+
+def _format_headline_text(line: str) -> str:
+    split = _split_headline(line)
+    if not split:
+        return str(line or "").strip()
+    lead, rest = split
+    return f"{lead} - {rest}"
 
 
 def _inline_file(path: Path, cid: str) -> dict[str, str] | None:
@@ -332,18 +357,19 @@ def report_label(report: dict[str, Any]) -> str:
     return constructed or title or "Intelligence report"
 
 
+WELLBEING_LINE = "We hope you and the team are all keeping well."
+
+
 def greeting_html(name: str) -> str:
     cleaned = clean_recipient_name(name)
-    if cleaned:
-        return f"Dear {_escape(cleaned)}, we hope you and the team are keeping well."
-    return "We hope you and the team are keeping well."
+    display = _escape(cleaned) if cleaned else "Subscriber"
+    return f"Dear {display},"
 
 
 def greeting_text(name: str) -> str:
     cleaned = clean_recipient_name(name)
-    if cleaned:
-        return f"Dear {cleaned}, we hope you and the team are keeping well."
-    return "We hope you and the team are keeping well."
+    display = cleaned if cleaned else "Subscriber"
+    return f"Dear {display},"
 
 
 def attached_html(label_html: str) -> str:
@@ -373,97 +399,93 @@ def personalize_text(payload: dict[str, Any], recipient: str, name: str = "") ->
     return text_body.replace(greeting_text(""), greeting_text(name), 1)
 
 
-def _badge_html(badges: list[dict[str, str]], window_label: str) -> str:
-    if not badges and not window_label:
+def _summary_lines(
+    risk: str,
+    badges: list[str],
+    kpis: list[dict[str, str]],
+    window_label: str,
+) -> tuple[str, str]:
+    line1_parts = []
+    if risk:
+        line1_parts.append(f"Overall Country Risk - {risk}")
+    badge_text = ", ".join(badges)
+    if badge_text:
+        if line1_parts:
+            line1_parts.append(badge_text)
+            line1 = " | ".join(line1_parts)
+        else:
+            line1 = badge_text
+    else:
+        line1 = line1_parts[0] if line1_parts else ""
+    totals = [_kpi_total_phrase(item) for item in kpis]
+    window = _window_total(window_label)
+    if window:
+        totals.append(window)
+    line2 = " | ".join(part for part in totals if part)
+    return line1, line2
+
+
+def _summary_html(risk: str, line1: str, line2: str) -> str:
+    if not line1 and not line2:
         return ""
-    parts = []
-    for index, badge in enumerate(badges):
-        border = f"border: 1px solid {badge['border']}; " if badge.get("border") else ""
-        margin = "margin-right: 6px;" if index == len(badges) - 1 and window_label else "margin-right: 4px;"
-        parts.append(
-            f'<span style="display: inline-block; background-color: {_escape(badge["bg"])}; {border}'
-            f'color: {_escape(badge["color"])}; font-weight: 700; padding: 2px 7px; border-radius: 3px; {margin}">'
-            f'{_escape(badge["label"])}</span>'
+    border, text_color = RISK_ACCENTS.get(risk, ("#B91C1C", "#991B1B"))
+    rows = []
+    if line1:
+        if risk and line1.startswith(f"Overall Country Risk - {risk}"):
+            rest = line1[len(f"Overall Country Risk - {risk}") :]
+            heading = (
+                f'<strong style="color: {text_color};">Overall Country Risk - {_escape(risk)}</strong>'
+                f"{_escape(rest)}"
+            )
+        else:
+            heading = _escape(line1)
+        rows.append(
+            f'<div style="font-size: 14px; line-height: 1.45; color: #111827;">{heading}</div>'
         )
-    if window_label:
-        parts.append(
-            f'<span style="color: #9CA3AF; font-size: 10.5px;">{_escape(window_label)}</span>'
+    if line2:
+        margin = "margin-top: 2px;" if line1 else ""
+        rows.append(
+            f'<div style="{margin}font-size: 13px; line-height: 1.45; color: #4B5563;">{_escape(line2)}</div>'
         )
     return (
-        '<div style="margin-top: 8px; font-size: 10px; line-height: 1.6;">'
-        + "".join(parts)
+        f'<div style="border-left: 3px solid {border}; background: #fafafa; padding: 10px 14px; margin: 0 0 14px 0;">'
+        + "".join(rows)
         + "</div>"
     )
 
 
-def _kpi_html(kpis: list[dict[str, str]]) -> str:
-    if not kpis:
-        return ""
-    cells = []
-    width = f"{100 // max(len(kpis), 1)}%"
-    for index, item in enumerate(kpis):
-        border = "" if index == len(kpis) - 1 else "border-right: 1px solid #E2E8F0; "
-        cells.append(
-            f'<td width="{width}" align="center" style="{border}padding: 0 4px;">'
-            f'<div style="font-size: 18px; font-weight: 800; color: {_escape(item["color"])}; line-height: 1.1;">'
-            f'{_escape(item["value"])}</div>'
-            f'<div style="font-size: 9.5px; font-weight: 700; color: {_escape(item["label_color"])}; '
-            f'text-transform: uppercase;">{_escape(item["label"])}</div></td>'
-        )
-    return (
-        "<tr>"
-        '<td style="background-color: #F8FAF9; border-bottom: 1px solid #E2E8F0; padding: 10px 14px;">'
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
-        + "".join(cells)
-        + "</tr></table></td></tr>"
-    )
-
-
-def _headline_html(headlines: list[str]) -> str:
+def _key_points_html(headlines: list[str]) -> str:
     if not headlines:
         return ""
-    rows = []
-    last = len(headlines) - 1
-    for index, line in enumerate(headlines):
-        letter, color = HEADLINE_BADGES[index]
-        badge_pad = "padding: 0;" if index == last else "padding: 0 0 7px 0;"
-        text_pad = "padding: 0 0 0 6px;" if index == last else "padding: 0 0 7px 6px;"
-        rows.append(
-            "<tr>"
-            f'<td width="24" style="{badge_pad} vertical-align: top;">'
-            f'<span style="display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; '
-            f'background-color: {color}; color: #FFFFFF; font-size: 10px; font-weight: 800; border-radius: 3px;">'
-            f"{letter}</span></td>"
-            f'<td style="{text_pad} font-size: 13px; line-height: 1.4; color: #1F2937;">'
-            f"{_format_headline(line)}</td></tr>"
-        )
+    items = "".join(
+        f'<li style="margin: 0 0 6px 0;">{_format_headline_html(line)}</li>' for line in headlines
+    )
     return (
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 14px;">'
-        + "".join(rows)
-        + "</table>"
+        '<div style="font-size: 11.5px; font-weight: 700; letter-spacing: 0.6px; color: #0E5A36; margin: 0 0 8px 0;">'
+        "KEY POINTS</div>"
+        '<ul style="margin: 0 0 14px 18px; padding: 0; font-size: 14px; line-height: 1.45; color: #111827;">'
+        + items
+        + "</ul>"
     )
 
 
-def _ops_html(ops: list[tuple[str, str]]) -> str:
-    if not ops:
+def _movement_html(movement: str) -> str:
+    text = str(movement or "").strip()
+    if not text:
         return ""
-    rows = []
-    last = len(ops) - 1
-    for index, (label, text) in enumerate(ops):
-        bg, fg = OPS_BADGES.get(label, ("#0E5A36", "#FFFFFF"))
-        margin = "" if index == last else "margin-bottom: 5px;"
-        rows.append(
-            f'<div style="{margin}">'
-            f'<span style="display: inline-block; background-color: {bg}; color: {fg}; font-size: 9.5px; '
-            f'font-weight: 800; padding: 1px 6px; border-radius: 3px; text-transform: uppercase; margin-right: 6px;">'
-            f"{_escape(label)}</span>{_escape(text)}</div>"
-        )
     return (
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
-        'style="border-top: 1px solid #E5E7EB; border-bottom: 1px solid #E5E7EB; margin-bottom: 14px;">'
-        '<tr><td style="padding: 9px 0; font-size: 12.5px; line-height: 1.45; color: #1F2937;">'
-        + "".join(rows)
-        + "</td></tr></table>"
+        '<p style="margin: 0 0 12px 0; font-size: 14px; line-height: 1.45; color: #111827;">'
+        f"<strong>Movement -</strong> {_escape(text)}</p>"
+    )
+
+
+def _hero_img_html(logo: dict[str, Any]) -> str:
+    size_attrs = f'width="{int(logo["width"])}"'
+    if logo.get("height"):
+        size_attrs = f'height="{int(logo["height"])}" width="{int(logo["width"])}"'
+    return (
+        f'<img src="cid:emerald-hero-logo" alt="{_escape(logo["alt"])}" {size_attrs} '
+        f'style="{_escape(logo["style"])}" />'
     )
 
 
@@ -492,22 +514,15 @@ def build_alert_email(
     from_email = portal_config.from_email_for(tenant)
     bcc_email = portal_config.bcc_email_for(tenant)
     reply_to = portal_config.reply_to_email_for(tenant)
-    risk_rating = _risk_rating(report)
+    risk = _normalize_risk(_risk_rating(report))
     badges = _rating_badges(report)
     window_label = str(report.get("window_label") or "").strip()
     kpis = _kpis(report)
-    ops = _ops_strip(report)
+    movement = str(report.get("movement") or "").strip()
+    line1, line2 = _summary_lines(risk, badges, kpis, window_label)
     subject = email_subject(region, tier, report_date)
     logo = hero_logo_for(region)
     title_html = f"{_escape(product)} &ndash; {_escape(long_date)}" if long_date else _escape(product)
-
-    risk_html = ""
-    if risk_rating:
-        risk_html = (
-            f'<span style="display: inline-block; background-color: {_risk_badge_color(risk_rating)}; '
-            f'color: #FFFFFF; font-size: 10.5px; font-weight: 800; letter-spacing: 0.9px; '
-            f'padding: 4px 10px; border-radius: 3px;">{_escape(risk_rating)}</span>'
-        )
 
     date_html = ""
     if masthead_date:
@@ -529,48 +544,42 @@ def build_alert_email(
       <td align="center">
         <table role="presentation" width="580" cellpadding="0" cellspacing="0" border="0" style="max-width: 580px; width: 100%; background-color: #FFFFFF; border: 1px solid #D6DFDA; border-radius: 6px; overflow: hidden;">
 
-          <!-- Top Accent -->
-          <tr>
-            <td style="height: 3px; background-color: #10B981; font-size: 0; line-height: 0;">&nbsp;</td>
-          </tr>
-
           <!-- Tight Dark-Emerald Masthead -->
           <tr>
-            <td style="background-color: #071A14; padding: 16px 20px;">
+            <td style="background-color: #071A14; padding: 14px 26px; border-bottom: 3px solid #15803D;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="vertical-align: middle;">
-                    <img src="cid:emerald-hero-logo" alt="{_escape(logo["alt"])}" width="{int(logo["width"])}" style="display: block; height: auto; border: 0;" />
+                    {_hero_img_html(logo)}
                   </td>
                   <td align="right" style="vertical-align: middle;">
-                    {risk_html}
+                    <div style="font-size: 16px; font-weight: 700; color: #FFFFFF; line-height: 1.25;">
+                      {_escape(heading)}
+                    </div>
+                    {date_html}
                   </td>
                 </tr>
               </table>
-
-              <div style="margin-top: 10px; font-size: 20px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.3px; line-height: 1.2;">
-                {_escape(heading)}
-              </div>
-              {date_html}
-              {_badge_html(badges, window_label)}
             </td>
           </tr>
 
-          {_kpi_html(kpis)}
-
           <!-- Tight Body -->
           <tr>
-            <td style="padding: 16px 20px 10px 20px;">
+            <td style="padding: 16px 26px 10px 26px;">
 
-              <p style="margin: 0 0 8px 0; font-size: 14px; line-height: 1.45; color: #111827;">
+              <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.45; color: #111827;">
                 {greeting_html(recipient_name)}
               </p>
-              <p style="margin: 0 0 12px 0; font-size: 14px; line-height: 1.45; color: #111827;">
+              <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.45; color: #111827;">
+                {WELLBEING_LINE}
+              </p>
+              <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.45; color: #111827;">
                 {attached_html(label_html)}
               </p>
 
-              {_headline_html(headlines)}
-              {_ops_html(ops)}
+              {_summary_html(risk, line1, line2)}
+              {_key_points_html(headlines)}
+              {_movement_html(movement)}
 
               <p style="margin: 0 0 12px 0; font-size: 14px; line-height: 1.45; color: #111827;">
                 Please don't hesitate to contact us for any support needed for your operations.
@@ -595,20 +604,29 @@ def build_alert_email(
 </html>
 """
     text_lines = [
-        subject,
         greeting_text(recipient_name),
+        "",
+        WELLBEING_LINE,
+        "",
         attached_text(label),
         "",
     ]
-    for index, line in enumerate(headlines):
-        text_lines.append(f"{HEADLINE_BADGES[index][0]}. {line}")
-    if ops:
+    if line1:
+        text_lines.append(line1)
+    if line2:
+        text_lines.append(line2)
+    if line1 or line2:
         text_lines.append("")
-        for ops_label, text in ops:
-            text_lines.append(f"{ops_label}: {text}")
+    if headlines:
+        text_lines.append("KEY POINTS")
+        for line in headlines:
+            text_lines.append(f"- {_format_headline_text(line)}")
+        text_lines.append("")
+    if movement:
+        text_lines.append(f"Movement - {movement}")
+        text_lines.append("")
     text_lines.extend(
         [
-            "",
             "Please don't hesitate to contact us for any support needed for your operations.",
             "Kind regards,",
             "Dawn",
