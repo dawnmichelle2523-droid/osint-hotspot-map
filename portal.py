@@ -328,6 +328,13 @@ def _metadata_from_request() -> tuple[dict, bytes | None]:
         meta["headlines"] = headlines
         if "notify_subscribers" in request.form:
             meta["notify_subscribers"] = request.form.get("notify_subscribers")
+        for key in ("kpis", "rating_badges"):
+            raw = meta.get(key)
+            if isinstance(raw, str) and raw.strip():
+                try:
+                    meta[key] = json.loads(raw)
+                except json.JSONDecodeError:
+                    pass
         return meta, pdf_bytes
     payload = request.get_json(silent=True) or {}
     return payload, None
@@ -466,6 +473,7 @@ def admin_save_subscriber() -> Response:
         return jsonify({"ok": False, "message": "A valid email is required."}), 400
     regions = [portal_config.normalize_region(item) for item in (payload.get("regions") or [])]
     tiers = [portal_config.normalize_tier(item) for item in (payload.get("tiers") or [])]
+    name = payload.get("name")
     item = portal_store.upsert_subscriber(
         tenant=tenant,
         email=email,
@@ -473,6 +481,7 @@ def admin_save_subscriber() -> Response:
         tiers=[item for item in tiers if item],
         active=bool(payload.get("active", True)),
         subscriber_id=payload.get("id"),
+        name=None if name is None else str(name),
     )
     return jsonify({"ok": True, "subscriber": item})
 

@@ -214,7 +214,8 @@ def init_db() -> None:
                     notify_subscribers INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     published_at TEXT,
-                    created_by TEXT NOT NULL DEFAULT ''
+                    created_by TEXT NOT NULL DEFAULT '',
+                    briefing_meta TEXT NOT NULL DEFAULT '{}'
                 );
                 CREATE TABLE IF NOT EXISTS subscribers (
                     id TEXT PRIMARY KEY,
@@ -224,6 +225,7 @@ def init_db() -> None:
                     tiers TEXT NOT NULL,
                     active INTEGER NOT NULL DEFAULT 1,
                     created_at TEXT NOT NULL,
+                    name TEXT NOT NULL DEFAULT '',
                     UNIQUE(tenant, email)
                 );
                 CREATE TABLE IF NOT EXISTS tenant_settings (
@@ -247,6 +249,12 @@ def init_db() -> None:
                     ON delivery_logs(tenant, created_at);
                 """
             )
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(reports)").fetchall()}
+            if "briefing_meta" not in columns:
+                conn.execute("ALTER TABLE reports ADD COLUMN briefing_meta TEXT NOT NULL DEFAULT '{}'")
+            subscriber_columns = {row[1] for row in conn.execute("PRAGMA table_info(subscribers)").fetchall()}
+            if "name" not in subscriber_columns:
+                conn.execute("ALTER TABLE subscribers ADD COLUMN name TEXT NOT NULL DEFAULT ''")
             conn.commit()
         finally:
             conn.close()
@@ -275,7 +283,7 @@ def _row_to_report(row: sqlite3.Row | None) -> dict[str, Any] | None:
         headlines = []
     if not isinstance(headlines, list):
         headlines = []
-    return {
+    report = {
         "id": row["id"],
         "tenant": row["tenant"],
         "title": row["title"],
@@ -290,6 +298,28 @@ def _row_to_report(row: sqlite3.Row | None) -> dict[str, Any] | None:
         "published_at": row["published_at"],
         "created_by": row["created_by"],
     }
+    raw_meta = ""
+    try:
+        raw_meta = row["briefing_meta"] or "{}"
+    except (IndexError, KeyError):
+        raw_meta = "{}"
+    try:
+        meta = json.loads(raw_meta)
+    except json.JSONDecodeError:
+        meta = {}
+    if isinstance(meta, dict):
+        for key in (
+            "risk_rating",
+            "rating_badges",
+            "window_label",
+            "kpis",
+            "movement",
+            "watch_72h",
+            "access",
+        ):
+            if key in meta and meta[key] not in (None, "", [], {}):
+                report[key] = meta[key]
+    return report
 
 
 def _row_to_subscriber(row: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -303,10 +333,16 @@ def _row_to_subscriber(row: sqlite3.Row | None) -> dict[str, Any] | None:
         tiers = json.loads(row["tiers"] or "[]")
     except json.JSONDecodeError:
         tiers = []
+    name = ""
+    try:
+        name = str(row["name"] or "").strip()
+    except (IndexError, KeyError):
+        name = ""
     return {
         "id": row["id"],
         "tenant": row["tenant"],
         "email": row["email"],
+        "name": name,
         "regions": regions if isinstance(regions, list) else [],
         "tiers": tiers if isinstance(tiers, list) else [],
         "active": bool(row["active"]),
@@ -478,8 +514,8 @@ def create_report(record: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
                 """
                 INSERT INTO reports (
                     id, tenant, title, region, tier, report_date, headlines, filename,
-                    status, notify_subscribers, created_at, published_at, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    status, notify_subscribers, created_at, published_at, created_by, briefing_meta
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     report_id,
@@ -495,6 +531,7 @@ def create_report(record: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
                     now,
                     published_at,
                     record.get("created_by") or "",
+                    json.dumps(record.get("briefing_meta") or {}, ensure_ascii=False),
                 ),
             )
             conn.commit()
@@ -590,6 +627,10 @@ def set_report_status(report_id: str, status: str, notify_subscribers: bool | No
     return get_report(report_id)
 
 
+def clean_subscriber_name(value: object) -> str:
+    return " ".join(str(value or "").split())[:80]
+
+
 def upsert_subscriber(
     *,
     tenant: str,
@@ -598,6 +639,7 @@ def upsert_subscriber(
     tiers: list[str],
     active: bool = True,
     subscriber_id: str | None = None,
+    name: str | None = None,
 ) -> dict[str, Any]:
     init_db()
     now = utc_now()
@@ -617,8 +659,8 @@ def upsert_subscriber(
                 subscriber_id = uuid.uuid4().hex
                 conn.execute(
                     """
-                    INSERT INTO subscribers (id, tenant, email, regions, tiers, active, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO subscribers (id, tenant, email, regions, tiers, active, created_at, name)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         subscriber_id,
@@ -628,14 +670,21 @@ def upsert_subscriber(
                         json.dumps(tiers, ensure_ascii=False),
                         1 if active else 0,
                         now,
+                        clean_subscriber_name(name),
                     ),
                 )
             else:
                 subscriber_id = existing["id"]
+                existing_name = ""
+                try:
+                    existing_name = str(existing["name"] or "")
+                except (IndexError, KeyError):
+                    existing_name = ""
+                next_name = existing_name if name is None else clean_subscriber_name(name)
                 conn.execute(
                     """
                     UPDATE subscribers
-                    SET email = ?, regions = ?, tiers = ?, active = ?, tenant = ?
+                    SET email = ?, regions = ?, tiers = ?, active = ?, tenant = ?, name = ?
                     WHERE id = ?
                     """,
                     (
@@ -644,6 +693,7 @@ def upsert_subscriber(
                         json.dumps(tiers, ensure_ascii=False),
                         1 if active else 0,
                         tenant,
+                        next_name,
                         subscriber_id,
                     ),
                 )

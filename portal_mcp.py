@@ -70,6 +70,26 @@ TOOLS = [
                     "type": "boolean",
                     "description": "Send subscriber emails when the report is published.",
                 },
+                "risk_rating": {
+                    "type": "string",
+                    "description": "Optional masthead risk label, for example HIGH RISK.",
+                },
+                "rating_badges": {
+                    "type": "array",
+                    "description": "Optional rating pills. Each item may be a string or {label, bg, border}.",
+                },
+                "window_label": {
+                    "type": "string",
+                    "description": "Optional coverage window label shown under the masthead heading.",
+                },
+                "kpis": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "description": "Optional KPI strip items: {value, label, color, label_color}.",
+                },
+                "movement": {"type": "string", "description": "Optional movement advice for the operational strip."},
+                "watch_72h": {"type": "string", "description": "Optional 72-hour watch note."},
+                "access": {"type": "string", "description": "Optional access and route summary."},
             },
             "required": ["region", "tier", "title", "headlines"],
         },

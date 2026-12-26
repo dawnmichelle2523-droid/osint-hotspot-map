@@ -1,0 +1,456 @@
+"""Emerald briefing email subject, layout, logos, CID attachments, and optional metadata."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+os.environ["DISABLE_BACKGROUND"] = "1"
+os.environ["DISABLE_HISTORICAL_SYNC"] = "1"
+os.environ["SESSION_SECRET"] = "portal-test-session-secret"
+os.environ["PORTAL_API_KEY"] = "portal-test-api-key"
+os.environ["PORTAL_ADMIN_EMAIL"] = "dawn@example.test"
+os.environ["PORTAL_ADMIN_PASSWORD"] = "admin-test-password"
+os.environ["PORTAL_STORAGE"] = "local"
+for _name in ("PREVIEW_PASSWORD", "PREVIEW_USER", "BASIC_AUTH_PASSWORD", "BASIC_AUTH_USERNAME", "RESEND_API_KEY"):
+    os.environ.pop(_name, None)
+
+import app as app_module
+import portal_auth
+import portal_mail
+import portal_store
+
+MINIMAL_PDF = b"%PDF-1.1\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+TENANT = {
+    "slug": "emerald",
+    "name": "Emerald Solutions",
+    "from_email": "riskdesk@emerald-georisk.com",
+    "bcc_email": "dmillyard@emerald-solutions.com",
+    "reply_to_email": "dmillyard@emerald-solutions.com",
+}
+
+
+def _report(**overrides):
+    payload = {
+        "title": "Syria morning brief",
+        "region": "Syria",
+        "tier": "Daily Brief",
+        "report_date": "2026-12-26",
+        "headlines": [
+            "Southern incursions continue: Israeli armour escorted bulldozers at Jubata al-Khashab.",
+            "Senior arrest in Damascus — Internal Security detained a former official.",
+            "Local disputes drive violence",
+        ],
+        "filename": "syria.pdf",
+    }
+    payload.update(overrides)
+    return payload
+
+
+class PortalEmailTests(unittest.TestCase):
+    def test_subject_never_duplicates_brief(self):
+        cases = (
+            ("Syria", "Daily Brief", "Emerald Solutions Syria Daily Brief – 26 December 2026"),
+            ("Middle East", "Daily Brief", "Emerald Solutions Middle East Daily Brief – 26 December 2026"),
+            ("Syria", "Risk Assessment", "Emerald Solutions Syria Risk Assessment – 26 December 2026"),
+        )
+        for region, tier, expected in cases:
+            payload = portal_mail.build_alert_email(
+                tenant=TENANT,
+                report=_report(region=region, tier=tier),
+                portal_url="https://emerald-georisk.com/",
+            )
+            self.assertEqual(payload["subject"], expected)
+            self.assertNotIn("Brief Brief", payload["subject"])
+            self.assertNotIn(" · ", payload["subject"])
+
+    def test_masthead_heading_is_plain_uk_desk_style(self):
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+        )
+        html = payload["html"]
+        self.assertIn("Syria Daily Brief", html)
+        self.assertIn("Saturday 26 December 2026", html)
+        self.assertNotIn("Sat 26 Dec 2026", html)
+        self.assertNotIn("Syria Daily Brief ·", html)
+        self.assertNotIn("A new report has been published", html)
+        self.assertNotIn("client portal", html)
+        self.assertIn("We hope you and the team are keeping well.", html)
+        self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", html)
+        self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", html)
+        self.assertIn(">Dawn</p>", html)
+
+    def test_syria_and_group_masthead_logos(self):
+        syria = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(region="Syria"),
+            portal_url="https://emerald-georisk.com/",
+        )
+        self.assertIn('src="cid:emerald-hero-logo"', syria["html"])
+        self.assertIn('alt="Emerald Solutions Syria"', syria["html"])
+        self.assertIn('width="136"', syria["html"])
+        syria_assets = {item["content_id"]: item["filename"] for item in syria["inline_assets"]}
+        self.assertEqual(syria_assets["emerald-hero-logo"], "emerald-solutions-syria-logo-dark.png")
+
+        iraq = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(region="Iraq", tier="Weekly Brief"),
+            portal_url="https://emerald-georisk.com/",
+        )
+        self.assertIn('alt="Emerald Solutions Group"', iraq["html"])
+        iraq_assets = {item["content_id"]: item["filename"] for item in iraq["inline_assets"]}
+        self.assertEqual(iraq_assets["emerald-hero-logo"], "emerald-solutions-group-logo-dark-horizontal.png")
+
+    def test_inline_cid_attachments_include_masthead_and_signature(self):
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+            pdf_bytes=MINIMAL_PDF,
+        )
+        assets = {item["content_id"]: item for item in payload["inline_assets"]}
+        self.assertEqual(
+            set(assets),
+            {
+                "emerald-hero-logo",
+                "emerald-sig-logo",
+                "emerald-sig-mail",
+                "emerald-sig-globe",
+                "emerald-sig-social",
+            },
+        )
+        for item in assets.values():
+            raw = base64.b64decode(item["content"])
+            self.assertTrue(raw.startswith(b"\x89PNG"))
+            self.assertGreater(len(raw), 1000)
+        html = payload["html"]
+        for cid in assets:
+            self.assertIn(f"cid:{cid}", html)
+        self.assertIn('width="165"', html)
+        self.assertIn("Dawn</strong> Millyard", html)
+        self.assertIn("cid:emerald-sig-social", html)
+        self.assertTrue(payload["attachments"])
+
+        captured = {}
+
+        def fake_post(url, headers=None, data=None, timeout=None):
+            captured["body"] = json.loads(data)
+
+            class Result:
+                status_code = 200
+                text = '{"id":"email_123"}'
+
+            return Result()
+
+        with patch.dict(os.environ, {"RESEND_API_KEY": "re_test_key"}):
+            result = portal_mail.send_alert(
+                recipients=["desk@example.test"],
+                payload=payload,
+                http_post=fake_post,
+            )
+        self.assertEqual(result["delivered"], 1)
+        sent = captured["body"]["attachments"]
+        cids = {item.get("content_id") for item in sent if item.get("content_id")}
+        self.assertEqual(
+            cids,
+            {
+                "emerald-hero-logo",
+                "emerald-sig-logo",
+                "emerald-sig-mail",
+                "emerald-sig-globe",
+                "emerald-sig-social",
+            },
+        )
+        self.assertTrue(any(item.get("filename") == "syria.pdf" and not item.get("content_id") for item in sent))
+
+    def test_optional_sections_render_or_omit_cleanly(self):
+        bare = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+        )
+        html = bare["html"]
+        self.assertNotIn("HIGH RISK", html)
+        self.assertNotIn("Incidents", html)
+        self.assertNotIn(">MOVEMENT</span>", html)
+        self.assertNotIn(">72H WATCH</span>", html)
+        self.assertNotIn(">ACCESS</span>", html)
+        self.assertNotIn("F8FAF9", html)
+        self.assertNotIn("client portal", html)
+        self.assertNotIn("You can also read or download past briefs", html)
+        self.assertNotIn("You can also read or download past briefs", bare["text"])
+        self.assertIn("<strong>Southern incursions continue:</strong>", html)
+        self.assertIn("<strong>Senior arrest in Damascus—</strong>", html)
+
+        rich = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(
+                risk_rating="HIGH RISK",
+                rating_badges=[
+                    {"label": "1 SEVERE", "bg": "#111827", "border": "#4B5563"},
+                    {"label": "10 HIGH", "bg": "#B91C1C"},
+                    "3 MODERATE",
+                ],
+                window_label="09:30–09:30 Damascus · Unchanged",
+                kpis=[
+                    {"value": "14", "label": "Incidents (↓32%)", "color": "#071A14", "label_color": "#0E5A36"},
+                    {"value": "0", "label": "Violent Deaths", "color": "#15803D", "label_color": "#4B5563"},
+                    {"value": "4", "label": "Injured", "color": "#B45309", "label_color": "#4B5563"},
+                    {"value": "4", "label": "Israeli Entries", "color": "#B91C1C", "label_color": "#4B5563"},
+                ],
+                movement="Daylight-only. Avoid Quneitra.",
+                watch_72h="South tripwire.",
+                access="Routes: 1 Open / 5 Caution / 2 Avoid",
+            ),
+            portal_url="https://emerald-georisk.com/",
+        )
+        rich_html = rich["html"]
+        self.assertIn("HIGH RISK", rich_html)
+        self.assertIn("1 SEVERE", rich_html)
+        self.assertIn("10 HIGH", rich_html)
+        self.assertIn("3 MODERATE", rich_html)
+        self.assertIn("Incidents (↓32%)", rich_html)
+        self.assertIn("Violent Deaths", rich_html)
+        self.assertIn(">MOVEMENT</span>", rich_html)
+        self.assertIn(">72H WATCH</span>", rich_html)
+        self.assertIn(">ACCESS</span>", rich_html)
+        self.assertIn("#F8FAF9", rich_html)
+        self.assertIn("Daylight-only. Avoid Quneitra.", rich_html)
+
+
+class PortalEmailPublishTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmpdir = tempfile.TemporaryDirectory()
+        portal_store.reset_for_tests(Path(cls._tmpdir.name))
+        portal_auth.seed_accounts()
+        app_module.app.testing = True
+        app_module.app.secret_key = "portal-test-session-secret"
+        cls.client = app_module.app.test_client()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmpdir.cleanup()
+
+    def setUp(self):
+        portal_store.reset_for_tests(Path(self._tmpdir.name))
+        portal_auth.seed_accounts()
+        self.client = app_module.app.test_client()
+
+    def test_optional_metadata_is_stored_and_omitted_when_absent(self):
+        created = self.client.post(
+            "/api/v1/reports",
+            data=json.dumps(
+                {
+                    "tenant": "emerald",
+                    "region": "Syria",
+                    "tier": "Daily Brief",
+                    "report_date": "2026-12-26",
+                    "title": "Syria daily",
+                    "headlines": ["One", "Two", "Three"],
+                    "status": "draft",
+                    "notify_subscribers": False,
+                    "filename": "syria-daily.pdf",
+                    "pdf_base64": base64.b64encode(MINIMAL_PDF).decode("ascii"),
+                    "risk_rating": "HIGH RISK",
+                    "kpis": [{"value": "14", "label": "Incidents"}],
+                    "movement": "Daylight-only.",
+                    "watch_72h": "South.",
+                    "access": "Routes open.",
+                    "window_label": "09:30–09:30 Damascus",
+                    "rating_badges": [{"label": "1 SEVERE", "bg": "#111827", "border": "#4B5563"}],
+                }
+            ),
+            content_type="application/json",
+            headers={"Authorization": "Bearer portal-test-api-key"},
+        )
+        self.assertEqual(created.status_code, 201, created.get_data(as_text=True))
+        stored = portal_store.get_report(created.get_json()["report_id"])
+        self.assertEqual(stored["risk_rating"], "HIGH RISK")
+        self.assertEqual(stored["kpis"][0]["value"], "14")
+        self.assertEqual(stored["movement"], "Daylight-only.")
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=stored,
+            portal_url="https://emerald-georisk.com/",
+        )
+        self.assertIn("HIGH RISK", payload["html"])
+        self.assertIn("Daylight-only.", payload["html"])
+
+        plain = self.client.post(
+            "/api/v1/reports",
+            data=json.dumps(
+                {
+                    "tenant": "emerald",
+                    "region": "Iraq",
+                    "tier": "Weekly Brief",
+                    "report_date": "2026-12-26",
+                    "title": "Iraq weekly",
+                    "headlines": ["One"],
+                    "status": "draft",
+                    "notify_subscribers": False,
+                    "filename": "iraq.pdf",
+                    "pdf_base64": base64.b64encode(MINIMAL_PDF).decode("ascii"),
+                }
+            ),
+            content_type="application/json",
+            headers={"Authorization": "Bearer portal-test-api-key"},
+        )
+        self.assertEqual(plain.status_code, 201, plain.get_data(as_text=True))
+        plain_report = portal_store.get_report(plain.get_json()["report_id"])
+        self.assertNotIn("risk_rating", plain_report)
+        self.assertNotIn("kpis", plain_report)
+        plain_payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=plain_report,
+            portal_url="https://emerald-georisk.com/",
+        )
+        self.assertEqual(plain_payload["subject"], "Emerald Solutions Iraq Weekly Brief – 26 December 2026")
+        self.assertNotIn("HIGH RISK", plain_payload["html"])
+        self.assertNotIn(">MOVEMENT</span>", plain_payload["html"])
+
+    def test_personalised_greeting_and_blank_name_fallback(self):
+        named = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+            recipient_name="Dawn",
+        )
+        self.assertIn("Dear Dawn, we hope you and the team are keeping well.", named["html"])
+        self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", named["html"])
+        self.assertIn("Dear Dawn, we hope you and the team are keeping well.", named["text"])
+        self.assertIn("Please kindly find attached Syria Daily Brief – 26 December 2026.", named["text"])
+        self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", named["html"])
+        self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", named["text"])
+        self.assertNotIn("client portal", named["html"])
+        self.assertNotIn("client portal", named["text"])
+        self.assertNotIn("Brief Brief", named["html"])
+
+        titled = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(title="Syria Daily Brief – 26 December 2026"),
+            portal_url="https://emerald-georisk.com/",
+        )
+        self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", titled["html"])
+
+        blank = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+            recipient_name="  ",
+        )
+        self.assertIn("We hope you and the team are keeping well.", blank["html"])
+        self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", blank["html"])
+        self.assertNotIn("Dear ", blank["html"])
+        self.assertIn("We hope you and the team are keeping well.", blank["text"])
+        self.assertNotIn("Dear ", blank["text"])
+
+        escaped = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+            recipient_name='Dawn <script>alert(1)</script>',
+        )
+        self.assertIn("Dear Dawn &lt;script&gt;alert(1)&lt;/script&gt;, we hope you and the team are keeping well.", escaped["html"])
+        self.assertNotIn("<script>alert(1)</script>", escaped["html"])
+
+    def test_subscriber_name_is_stored_updated_and_used_in_send(self):
+        created = portal_store.upsert_subscriber(
+            tenant="emerald",
+            email="dawn@example.test",
+            regions=["Syria"],
+            tiers=["Daily Brief"],
+            name="Dawn",
+        )
+        self.assertEqual(created["name"], "Dawn")
+        updated = portal_store.upsert_subscriber(
+            tenant="emerald",
+            email="dawn@example.test",
+            regions=["Syria"],
+            tiers=["Daily Brief"],
+            name="Dawn M",
+        )
+        self.assertEqual(updated["name"], "Dawn M")
+        unnamed = portal_store.upsert_subscriber(
+            tenant="emerald",
+            email="desk@example.test",
+            regions=["Syria"],
+            tiers=["Daily Brief"],
+        )
+        self.assertEqual(unnamed.get("name") or "", "")
+
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(),
+            portal_url="https://emerald-georisk.com/",
+        )
+        captured = []
+
+        def fake_post(url, headers=None, data=None, timeout=None):
+            captured.append(json.loads(data))
+
+            class Result:
+                status_code = 200
+                text = '{"id":"email_123"}'
+
+            return Result()
+
+        with patch.dict(os.environ, {"RESEND_API_KEY": "re_test_key"}):
+            result = portal_mail.send_alert(
+                recipients=["dawn@example.test", "desk@example.test"],
+                payload=payload,
+                http_post=fake_post,
+                recipient_names={"dawn@example.test": "Dawn", "desk@example.test": ""},
+            )
+        self.assertEqual(result["delivered"], 2)
+        by_to = {item["to"][0]: item for item in captured}
+        self.assertIn("Dear Dawn, we hope you and the team are keeping well.", by_to["dawn@example.test"]["html"])
+        self.assertIn("We hope you and the team are keeping well.", by_to["desk@example.test"]["html"])
+        self.assertNotIn("Dear ", by_to["desk@example.test"]["html"])
+        self.assertIn("Please kindly find attached <strong>Syria Daily Brief", by_to["desk@example.test"]["html"])
+        self.assertNotIn("client portal", by_to["dawn@example.test"]["html"])
+
+    def test_admin_can_save_subscriber_name(self):
+        login = self.client.post(
+            "/portal/login",
+            data={"email": "dawn@example.test", "password": "admin-test-password", "tenant": "emerald", "next": "/portal/admin"},
+            follow_redirects=False,
+        )
+        self.assertEqual(login.status_code, 302)
+        saved = self.client.post(
+            "/portal/api/admin/subscribers",
+            data=json.dumps({
+                "tenant": "emerald",
+                "name": "Dawn",
+                "email": "client@example.test",
+                "regions": ["Syria"],
+                "tiers": ["Daily Brief"],
+                "active": True,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(saved.status_code, 200, saved.get_data(as_text=True))
+        self.assertEqual(saved.get_json()["subscriber"]["name"], "Dawn")
+        resaved = self.client.post(
+            "/portal/api/admin/subscribers",
+            data=json.dumps({
+                "tenant": "emerald",
+                "name": "Dawn M",
+                "email": "client@example.test",
+                "regions": ["Syria"],
+                "tiers": ["Daily Brief"],
+                "active": True,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(resaved.get_json()["subscriber"]["name"], "Dawn M")
+        admin = self.client.get("/portal/admin")
+        self.assertIn('name="name"', admin.get_data(as_text=True))
+        self.assertIn("<th>Name</th>", admin.get_data(as_text=True))
