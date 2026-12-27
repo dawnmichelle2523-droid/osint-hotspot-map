@@ -22,7 +22,7 @@ html, body { margin: 0; height: 100%; }
     #071A14;
   color: var(--ink);
   font: 16px/1.3 "Segoe UI", system-ui, sans-serif;
-  overflow: hidden;
+  overflow: auto;
 }
 .skip {
   position: absolute; left: 8px; top: -48px; background: var(--accent); color: var(--bg);
@@ -30,9 +30,10 @@ html, body { margin: 0; height: 100%; }
 }
 .skip:focus { top: 8px; }
 .ops-shell {
-  height: 100vh;
+  min-height: 100vh;
+  height: auto;
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1.55fr) minmax(148px, 0.5fr) 48px;
+  grid-template-rows: auto auto auto minmax(420px, 52vh) auto auto 48px;
   gap: 8px;
   padding: 10px 12px 8px;
 }
@@ -108,6 +109,7 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
 .panel-risk, .panel-side, .panel-map, .panel-desks, .panel-schedule {
   min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 10px;
 }
+.panel-desks, .panel-schedule { overflow: visible; }
 .panel-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 6px; }
 .panel-head p, .mini-label { margin: 0; color: var(--muted); font-size: 13px; }
 .panel-head.tight { margin-top: 0; }
@@ -139,8 +141,11 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
 .side-block { min-height: 0; display: flex; flex-direction: column; }
 .headlines-block { flex: 1.35; }
 .side-block:not(.headlines-block) { flex: 0.9; }
-.headline-list, .trigger-list, .air-list, .schedule-list, .platform-list {
+.headline-list, .trigger-list, .air-list, .platform-list {
   list-style: none; margin: 0; padding: 0; overflow: hidden; min-height: 0;
+}
+.schedule-list {
+  list-style: none; margin: 0; padding: 0; overflow: visible; min-height: 0;
 }
 .headline-list li, .trigger-list li, .air-list li, .schedule-list li, .platform-list li {
   padding: 4px 0; border-bottom: 1px solid rgba(61, 220, 151, 0.12);
@@ -159,7 +164,7 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   display: grid; grid-template-columns: 1.55fr 1fr; gap: 8px; min-height: 0;
 }
 .desk-grid {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; min-height: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 0; overflow: visible;
 }
 .desk-card {
   background: rgba(4, 18, 14, 0.45); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px;
@@ -168,7 +173,26 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
 .desk-card .outcome { margin: 1px 0; font-size: 16px; font-weight: 800; color: var(--accent); }
 .desk-card .outcome.is-hold, .desk-card .outcome.is-none { color: var(--warn); }
 .desk-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.2; }
-.schedule-split { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 10px; min-height: 0; }
+.desk-card .desk-recipients { margin-top: 4px; color: #D7FBEA; font-weight: 700; }
+.ops-records {
+  display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; min-height: 0;
+}
+.panel-records {
+  min-height: 0; overflow: visible;
+  display: flex; flex-direction: column; padding: 10px;
+}
+.record-grid { display: grid; gap: 8px; }
+.record-card {
+  background: rgba(4, 18, 14, 0.45); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px;
+}
+.record-card .name { margin: 0; font-weight: 800; font-size: 15px; }
+.record-card p { margin: 2px 0; color: var(--muted); font-size: 13px; line-height: 1.3; }
+.record-tag { color: var(--warn) !important; font-weight: 800; }
+.record-line span { color: #D7FBEA; font-weight: 700; }
+.recipient-list { margin: 2px 0 6px; padding: 0 0 0 16px; color: var(--ink); font-size: 13px; }
+.desk-card .recipient-list { margin-top: 4px; }
+.schedule-split { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 10px; min-height: 0; overflow: visible; }
+.panel-schedule { overflow: visible; }
 .ticker {
   display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center;
   min-height: 48px; padding: 0 12px; overflow: hidden;
@@ -218,9 +242,27 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   .ops-body { overflow: auto; }
   .ops-shell { height: auto; min-height: 100vh; grid-template-rows: none; }
   .ops-top { grid-template-columns: 1fr 1fr; }
-  .ops-grid, .ops-bottom, .schedule-split { grid-template-columns: 1fr; }
+  .ops-grid, .ops-bottom, .schedule-split, .ops-records { grid-template-columns: 1fr; }
   .desk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel-records, .panel-schedule { overflow: visible; }
   #ops-map { min-height: 360px; }
+}
+@media (max-width: 720px) {
+  .ops-body { overflow: auto; }
+  .ops-shell { height: auto; min-height: 100vh; padding: 8px; gap: 10px; }
+  .ops-top { grid-template-columns: 1fr; }
+  .ops-brand { flex-wrap: wrap; }
+  .ops-brand img, .ops-brand .logo-georisk, .ops-brand .logo-emerald { height: 32px; }
+  h1 { font-size: 22px; }
+  .ops-clocks { width: 100%; justify-content: space-between; }
+  .clock-value { font-size: 22px; }
+  .ops-meta { justify-self: start; text-align: left; }
+  .ops-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .desk-grid, .gauge-grid, .count-row { grid-template-columns: 1fr; }
+  .panel-records, .panel-desks, .panel-schedule { overflow: visible; }
+  .record-card, .desk-card { padding: 10px; }
+  .recipient-list { padding-left: 18px; }
+  #ops-map { min-height: 280px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ops-live[data-state="live"] .live-dot,

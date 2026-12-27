@@ -12,6 +12,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import portal_config
+import portal_records
 import portal_store
 
 UK = ZoneInfo("Europe/London")
@@ -640,6 +641,29 @@ def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:
         desk_stale = _now() - as_of > DESK_STALE_AFTER
     live = live_reported_events()
     now = _now()
+    records = portal_records.display_payload(slug)
+    desks = []
+    source_desks = (snapshot.get("desks") if has_desk else []) or []
+    for desk in source_desks:
+        row = dict(desk)
+        matched = portal_records.match_sent_item(desk.get("desk"), records)
+        if matched:
+            row["record_only"] = True
+            row["sent_item"] = matched.get("item") or ""
+            row["document"] = matched.get("document") or ""
+            row["sender"] = matched.get("sender") or ""
+            row["sends"] = matched.get("sends") or []
+            latest = None
+            dated = [item for item in (matched.get("sends") or []) if item.get("sent_at")]
+            if dated:
+                latest = max(dated, key=lambda item: item.get("sent_at") or "")
+            elif matched.get("sends"):
+                latest = matched["sends"][-1]
+            row["latest_send"] = latest or {}
+        desks.append(row)
+    display_snapshot = dict(snapshot if has_desk else empty_snapshot())
+    if has_desk:
+        display_snapshot["desks"] = desks
     return {
         "ok": True,
         "tenant": slug,
@@ -655,8 +679,9 @@ def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:
         "desk_stale": desk_stale if has_desk else False,
         "live_stale": bool(live.get("stale")),
         "stale": (desk_stale if has_desk else False) or bool(live.get("stale")),
-        "snapshot": snapshot if has_desk else empty_snapshot(),
+        "snapshot": display_snapshot,
         "areas": [{"id": area_id, "name": name} for area_id, name in AREAS],
         "live": live,
+        "records": records,
         "refresh_seconds": 30,
     }

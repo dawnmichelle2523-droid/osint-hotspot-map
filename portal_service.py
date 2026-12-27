@@ -16,6 +16,7 @@ import requests
 
 import portal_config
 import portal_mail
+import portal_records
 import portal_store
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -725,6 +726,13 @@ def dispatch_dashboard(tenant: str = "emerald", request_origin: str = "") -> dic
             region_entry["tiers"].append({"tier": tier, "subscribers": matches, "count": len(matches)})
         distribution.append(region_entry)
 
+    records = portal_records.display_payload(tenant)
+    recorded = records.get("summary") or {}
+    recorded_items_today = int(recorded.get("sent_items_today") or 0)
+    recorded_recipient_sends_today = int(recorded.get("recipient_sends_today") or 0)
+    recorded_items = int(recorded.get("sent_items") or 0)
+    recorded_lists = int(recorded.get("distribution_lists") or 0)
+    recorded_members = int(recorded.get("list_members") or 0)
     refreshed_at = portal_store.utc_now()
     return {
         "ok": True,
@@ -733,15 +741,23 @@ def dispatch_dashboard(tenant: str = "emerald", request_origin: str = "") -> dic
         "refreshed_at_uk": format_uk_time(refreshed_at),
         "today": today,
         "kpis": {
-            "reports_today": reports_today,
-            "emails_sent_today": emails_sent_today,
+            "reports_today": reports_today + recorded_items_today,
+            "portal_reports_today": reports_today,
+            "emails_sent_today": emails_sent_today + recorded_recipient_sends_today,
+            "portal_emails_sent_today": emails_sent_today,
             "emails_failed_today": emails_failed_today,
             "emails_pending_today": emails_pending_today,
             "active_subscribers": len(active_subscribers),
+            "recorded_list_members": recorded_members,
+            "recorded_sent_items": recorded_items,
+            "recorded_sends": int(recorded.get("sends") or 0),
+            "recorded_lists": recorded_lists,
+            "headline_subscribers": len(active_subscribers) + recorded_members,
             "delivery_rate": delivery_rate,
             "failed": failed_total,
             "sent": sent_total,
         },
+        "records": records,
         "regions": list(portal_config.REGIONS),
         "tiers": list(portal_config.TIERS),
         "reports": report_rows,

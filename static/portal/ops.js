@@ -49,6 +49,8 @@
     triggers: document.getElementById("trigger-list"),
     air: document.getElementById("air-list"),
     desks: document.getElementById("desk-grid"),
+    recordedSends: document.getElementById("recorded-sends"),
+    recordedLists: document.getElementById("recorded-lists"),
     schedule: document.getElementById("schedule-list"),
     platform: document.getElementById("platform-list"),
     ticker: document.getElementById("ticker-track"),
@@ -268,6 +270,87 @@
     ));
   }
 
+  function personLabel(person) {
+    const parts = [];
+    if (person && person.name) parts.push(person.name);
+    if (person && person.email) parts.push(person.email);
+    if (person && person.organisation) parts.push(person.organisation);
+    if (person && person.note) parts.push(person.note);
+    return parts.join(" · ") || "Unnamed recipient";
+  }
+
+  function recipientLines(label, people) {
+    const rows = people || [];
+    if (!rows.length) {
+      return '<p class="record-line"><span>' + escapeHtml(label) + ":</span> None recorded</p>";
+    }
+    return (
+      '<p class="record-line"><span>' + escapeHtml(label) + ":</span></p><ul class=\"recipient-list\">" +
+      rows.map((person) => "<li>" + escapeHtml(personLabel(person)) + "</li>").join("") +
+      "</ul>"
+    );
+  }
+
+  function sendBlocks(sends) {
+    const rows = sends || [];
+    if (!rows.length) return '<p class="record-line">No recipients recorded for this send.</p>';
+    return rows.map((send, index) => (
+      '<div class="record-send"><p class="record-line"><span>UK send time:</span> ' +
+      escapeHtml(send.sent_at_uk || send.sent_at || "—") +
+      (rows.length > 1 ? " · Send " + (index + 1) : "") + "</p>" +
+      recipientLines("To", send.to) + recipientLines("Cc", send.cc) + "</div>"
+    )).join("");
+  }
+
+  function deskRecipientSummary(item) {
+    const people = [];
+    const seen = {};
+    (item.sends || []).forEach((send) => {
+      [].concat(send.to || [], send.cc || [], send.bcc || []).forEach((person) => {
+        const key = String((person && (person.email || person.name)) || "").toLowerCase();
+        if (!key || seen[key]) return;
+        seen[key] = true;
+        people.push(person.name || person.email || "Recipient");
+      });
+    });
+    if (!people.length) return "";
+    const shown = people.slice(0, 2).map((name) => escapeHtml(name)).join(", ");
+    const extra = people.length > 2 ? " +" + (people.length - 2) : "";
+    return people.length + " recipient" + (people.length === 1 ? "" : "s") + " · " + shown + extra;
+  }
+
+  function recordsPayload() {
+    return (state.payload && state.payload.records) || { sent_items: [], distribution_lists: [] };
+  }
+
+  function renderRecords() {
+    const records = recordsPayload();
+    const items = records.sent_items || [];
+    if (!items.length) {
+      els.recordedSends.innerHTML = '<article class="record-card"><p>No recorded sent items are stored.</p></article>';
+    } else {
+      els.recordedSends.innerHTML = items.map((item) => (
+        '<article class="record-card"><p class="name">' + escapeHtml(item.item || item.document || "Recorded send") +
+        '</p><p class="record-tag">Records only</p><p>' + escapeHtml(item.document || "No document") +
+        "</p><p>Sender: " + escapeHtml(item.sender || "—") + "</p>" +
+        sendBlocks(item.sends) + "</article>"
+      )).join("");
+    }
+    const lists = records.distribution_lists || [];
+    if (!lists.length) {
+      els.recordedLists.innerHTML = '<article class="record-card"><p>No recorded distribution lists are stored.</p></article>';
+    } else {
+      els.recordedLists.innerHTML = lists.map((item) => (
+        '<article class="record-card"><p class="name">' + escapeHtml(item.list || "Recorded list") +
+        '</p><p class="record-tag">Records only · ' + escapeHtml(item.status || "No status") +
+        "</p><p>Sender: " + escapeHtml(item.sender || "—") + "</p><p>Rule: " +
+        escapeHtml(item.rule || "—") + "</p>" +
+        recipientLines("To", item.to) + recipientLines("Cc", item.cc) + recipientLines("Bcc", item.bcc) +
+        "</article>"
+      )).join("");
+    }
+  }
+
   function renderOps() {
     const desks = snapshot().desks || [];
     if (!desks.length) {
@@ -276,15 +359,18 @@
       els.desks.innerHTML = desks.map((item) => {
         const outcome = item.outcome || "—";
         const klass = /hold|none|archiv/i.test(outcome) ? " is-hold" : "";
+        const summary = deskRecipientSummary(item);
         return (
           '<article class="desk-card"><p class="name">' + escapeHtml(item.desk) +
           '</p><p class="outcome' + klass + '">' + escapeHtml(outcome) +
-          "</p><p>" + escapeHtml(item.produced) + "</p><p>" + escapeHtml(item.hold) + "</p></article>"
+          "</p><p>" + escapeHtml(item.produced) + "</p><p>" + escapeHtml(item.hold) +
+          "</p>" + (summary ? '<p class="desk-recipients">' + summary + "</p>" : "") +
+          "</article>"
         );
       }).join("");
     }
     const schedule = snapshot().schedule || [];
-    fillList(els.schedule, schedule.slice(0, 3), "No schedule rows in this snapshot.", (item) => (
+    fillList(els.schedule, schedule, "No schedule rows in this snapshot.", (item) => (
       "<li><strong>" + escapeHtml(item.run) + "</strong><span>" +
       escapeHtml(item.when) + " · " + escapeHtml(item.today) + "</span></li>"
     ));
@@ -434,6 +520,7 @@
     renderCounts();
     renderSide();
     renderOps();
+    renderRecords();
     renderMap();
     renderTicker();
   }
