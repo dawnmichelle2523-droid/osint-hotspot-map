@@ -90,24 +90,119 @@ class PortalEmailTests(unittest.TestCase):
     def test_masthead_heading_is_plain_uk_desk_style(self):
         payload = portal_mail.build_alert_email(
             tenant=TENANT,
-            report=_report(),
+            report=_report(region="Iraq", tier="Weekly Brief"),
             portal_url="https://emerald-georisk.com/",
         )
         html = payload["html"]
-        self.assertIn("Syria Daily Brief", html)
+        self.assertIn("Iraq Weekly Brief", html)
         self.assertIn("Saturday 26 December 2026", html)
         self.assertNotIn("Sat 26 Dec 2026", html)
-        self.assertNotIn("Syria Daily Brief ·", html)
+        self.assertNotIn("Iraq Weekly Brief ·", html)
         self.assertNotIn("A new report has been published", html)
         self.assertNotIn("client portal", html)
         self.assertIn("Dear Subscriber,", html)
         self.assertIn("We hope you and the team are all keeping well.", html)
-        self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", html)
+        self.assertIn("Please kindly find attached <strong>Iraq Weekly Brief &ndash; 26 December 2026</strong>.", html)
         self.assertNotIn("Dear Subscriber, we hope", html)
         self.assertIn("border-bottom: 3px solid #15803D", html)
         self.assertIn("padding: 14px 26px", html)
         self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", html)
         self.assertIn(">Dawn</p>", html)
+
+    def test_syria_report_email_omits_masthead_banner_and_logo(self):
+        jpeg = _tiny_jpeg()
+        payload = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(
+                risk_rating="HIGH RISK",
+                movement="Daylight-only. Avoid Quneitra.",
+                cover_image_base64=base64.b64encode(jpeg).decode("ascii"),
+                cover_image_mime="image/jpeg",
+                quick_context="Southern pressure continues: keep routes under review.",
+            ),
+            portal_url="https://emerald-georisk.com/",
+            pdf_bytes=MINIMAL_PDF,
+            recipient_name="Dawn",
+        )
+        html = payload["html"]
+        self.assertNotIn("#071A14", html)
+        self.assertNotIn("border-bottom: 3px solid #15803D", html)
+        self.assertNotIn("Tight Dark-Emerald Masthead", html)
+        self.assertNotIn('src="cid:emerald-hero-logo"', html)
+        self.assertNotIn("cid:emerald-hero-logo", html)
+        self.assertNotIn('alt="Emerald Solutions Syria"', html)
+        self.assertNotIn("Saturday 26 December 2026", html)
+        self.assertIn("Dear Dawn,", html)
+        self.assertIn("We hope you and the team are all keeping well.", html)
+        self.assertIn("Please kindly find attached <strong>Syria Daily Brief &ndash; 26 December 2026</strong>.", html)
+        greeting_at = html.find("Dear Dawn,")
+        cover_at = html.find('src="cid:report-cover-p1"')
+        context_at = html.find("QUICK CONTEXT")
+        self.assertGreater(greeting_at, 0)
+        self.assertGreater(cover_at, greeting_at)
+        self.assertGreater(context_at, cover_at)
+        self.assertIn('src="cid:report-cover-p1"', html)
+        self.assertIn("QUICK CONTEXT", html)
+        self.assertIn("border-left:3px solid #1f6f54;background:#f6faf8;padding:12px 15px;", html)
+        self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", html)
+        self.assertIn("Kind regards,", html)
+        self.assertIn(">Dawn</p>", html)
+        self.assertIn("cid:emerald-sig-logo", html)
+        self.assertIn("cid:emerald-sig-mail", html)
+        self.assertIn("cid:emerald-sig-globe", html)
+        self.assertIn("cid:emerald-sig-social", html)
+        self.assertIn("Dawn</strong> Millyard", html)
+        self.assertIn("riskdesk@emerald-georisk.com", html)
+        self.assertIn("dmillyard@emerald-solutions.com", html)
+        assets = {item["content_id"]: item for item in payload["inline_assets"]}
+        self.assertEqual(
+            set(assets),
+            {
+                "emerald-sig-logo",
+                "emerald-sig-mail",
+                "emerald-sig-globe",
+                "emerald-sig-social",
+                "report-cover-p1",
+            },
+        )
+        self.assertNotIn("emerald-hero-logo", assets)
+        self.assertFalse(
+            any(item.get("filename") == "emerald-solutions-syria-logo-dark.png" for item in payload["inline_assets"])
+        )
+
+        captured = {}
+
+        def fake_post(url, headers=None, data=None, timeout=None):
+            captured["body"] = json.loads(data)
+
+            class Result:
+                status_code = 200
+                text = '{"id":"email_123"}'
+
+            return Result()
+
+        with patch.dict(os.environ, {"RESEND_API_KEY": "re_test_key"}):
+            result = portal_mail.send_alert(
+                recipients=["desk@example.test"],
+                payload=payload,
+                http_post=fake_post,
+            )
+        self.assertEqual(result["delivered"], 1)
+        sent = captured["body"]["attachments"]
+        cids = {item.get("content_id") for item in sent if item.get("content_id")}
+        self.assertEqual(
+            cids,
+            {
+                "emerald-sig-logo",
+                "emerald-sig-mail",
+                "emerald-sig-globe",
+                "emerald-sig-social",
+                "report-cover-p1",
+            },
+        )
+        self.assertFalse(any(item.get("filename") == "emerald-solutions-syria-logo-dark.png" for item in sent))
+        self.assertNotIn("cid:emerald-hero-logo", captured["body"]["html"])
+        self.assertNotIn("#071A14", captured["body"]["html"])
 
     def test_syria_and_group_masthead_logos(self):
         syria = portal_mail.build_alert_email(
@@ -115,26 +210,24 @@ class PortalEmailTests(unittest.TestCase):
             report=_report(region="Syria"),
             portal_url="https://emerald-georisk.com/",
         )
-        self.assertIn('src="cid:emerald-hero-logo"', syria["html"])
-        self.assertIn('alt="Emerald Solutions Syria"', syria["html"])
-        self.assertIn('height="78"', syria["html"])
-        self.assertIn('width="82"', syria["html"])
-        self.assertIn('style="display:block;height:78px;width:82px;border:0;"', syria["html"])
-        syria_assets = {item["content_id"]: item["filename"] for item in syria["inline_assets"]}
-        self.assertEqual(syria_assets["emerald-hero-logo"], "emerald-solutions-syria-logo-dark.png")
-        syria_logo = next(item for item in syria["inline_assets"] if item["content_id"] == "emerald-hero-logo")
-        syria_png = base64.b64decode(syria_logo["content"])
-        self.assertEqual(syria_png, Path("static/portal/email/emerald-solutions-syria-logo-dark.png").read_bytes())
-        self.assertEqual(syria_png[16:24], (377).to_bytes(4, "big") + (360).to_bytes(4, "big"))
+        self.assertNotIn('src="cid:emerald-hero-logo"', syria["html"])
+        self.assertNotIn('alt="Emerald Solutions Syria"', syria["html"])
+        syria_cids = {item["content_id"] for item in syria["inline_assets"]}
+        self.assertNotIn("emerald-hero-logo", syria_cids)
+        self.assertEqual(syria.get("_hero_logo"), "")
 
         iraq = portal_mail.build_alert_email(
             tenant=TENANT,
             report=_report(region="Iraq", tier="Weekly Brief"),
             portal_url="https://emerald-georisk.com/",
         )
+        self.assertIn('src="cid:emerald-hero-logo"', iraq["html"])
         self.assertIn('alt="Emerald Solutions Group"', iraq["html"])
+        self.assertIn("#071A14", iraq["html"])
+        self.assertIn("Saturday 26 December 2026", iraq["html"])
         iraq_assets = {item["content_id"]: item["filename"] for item in iraq["inline_assets"]}
         self.assertEqual(iraq_assets["emerald-hero-logo"], "emerald-solutions-group-logo-dark-horizontal.png")
+        self.assertEqual(iraq.get("_hero_logo"), "emerald-solutions-group-logo-dark-horizontal.png")
 
     def test_inline_cid_attachments_include_masthead_and_signature(self):
         payload = portal_mail.build_alert_email(
@@ -147,7 +240,6 @@ class PortalEmailTests(unittest.TestCase):
         self.assertEqual(
             set(assets),
             {
-                "emerald-hero-logo",
                 "emerald-sig-logo",
                 "emerald-sig-mail",
                 "emerald-sig-globe",
@@ -161,6 +253,7 @@ class PortalEmailTests(unittest.TestCase):
         html = payload["html"]
         for cid in assets:
             self.assertIn(f"cid:{cid}", html)
+        self.assertNotIn("cid:emerald-hero-logo", html)
         self.assertIn('width="165"', html)
         self.assertIn("Dawn</strong> Millyard", html)
         self.assertIn("cid:emerald-sig-social", html)
@@ -189,7 +282,6 @@ class PortalEmailTests(unittest.TestCase):
         self.assertEqual(
             cids,
             {
-                "emerald-hero-logo",
                 "emerald-sig-logo",
                 "emerald-sig-mail",
                 "emerald-sig-globe",
@@ -197,6 +289,26 @@ class PortalEmailTests(unittest.TestCase):
             },
         )
         self.assertTrue(any(item.get("filename") == "syria.pdf" and not item.get("content_id") for item in sent))
+
+        group = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(region="Iraq", tier="Weekly Brief", filename="iraq.pdf"),
+            portal_url="https://emerald-georisk.com/",
+            pdf_bytes=MINIMAL_PDF,
+        )
+        group_assets = {item["content_id"]: item for item in group["inline_assets"]}
+        self.assertEqual(
+            set(group_assets),
+            {
+                "emerald-hero-logo",
+                "emerald-sig-logo",
+                "emerald-sig-mail",
+                "emerald-sig-globe",
+                "emerald-sig-social",
+            },
+        )
+        self.assertIn("cid:emerald-hero-logo", group["html"])
+        self.assertIn("#071A14", group["html"])
 
     def test_optional_sections_render_or_omit_cleanly(self):
         bare = portal_mail.build_alert_email(
@@ -307,11 +419,14 @@ class PortalEmailTests(unittest.TestCase):
         self.assertIn("Please don't hesitate to contact us for any support needed for your operations.", html)
         self.assertIn(">Dawn</p>", html)
         self.assertIn("cid:emerald-sig-logo", html)
+        self.assertNotIn("cid:emerald-hero-logo", html)
+        self.assertNotIn("#071A14", html)
         self.assertNotIn("client portal", html)
         self.assertEqual(payload["bcc"], ["dmillyard@emerald-solutions.com"])
         self.assertEqual(payload["reply_to"], "dmillyard@emerald-solutions.com")
         assets = {item["content_id"]: item for item in payload["inline_assets"]}
         self.assertIn("report-cover-p1", assets)
+        self.assertNotIn("emerald-hero-logo", assets)
         self.assertEqual(assets["report-cover-p1"]["filename"], "report-cover-p1.jpg")
         self.assertEqual(base64.b64decode(assets["report-cover-p1"]["content"]), jpeg)
         self.assertIn("QUICK CONTEXT", payload["text"])
