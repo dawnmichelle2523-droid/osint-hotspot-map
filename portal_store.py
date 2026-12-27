@@ -160,6 +160,12 @@ def persist_snapshot() -> None:
     if not path.is_file():
         return
     try:
+        with _LOCK:
+            conn = _connect()
+            try:
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            finally:
+                conn.close()
         _blob_put("portal/portal.db", path.read_bytes(), "application/vnd.sqlite3")
     except Exception as exc:
         print(f"Portal Blob snapshot was not saved: {exc.__class__.__name__}.")
@@ -217,6 +223,14 @@ def read_dispatch(report_id: str) -> dict[str, Any] | None:
     return payload if isinstance(payload, dict) else None
 
 
+def _drop_local_db_files() -> None:
+    folder = data_dir()
+    for name in ("portal.db", "portal.db-wal", "portal.db-shm"):
+        path = folder / name
+        if path.exists():
+            path.unlink()
+
+
 def hydrate_from_blob() -> None:
     global _HYDRATED
     if _HYDRATED or not blob_enabled():
@@ -230,6 +244,21 @@ def hydrate_from_blob() -> None:
             payload = _blob_get("portal/portal.db")
             if payload:
                 path.write_bytes(payload)
+        _HYDRATED = True
+
+
+def refresh_from_blob() -> None:
+    """Reload the SQLite snapshot so another serverless instance can see writes."""
+    global _HYDRATED
+    if not blob_enabled():
+        return
+    with _LOCK:
+        payload = _blob_get("portal/portal.db")
+        if not payload:
+            _HYDRATED = True
+            return
+        _drop_local_db_files()
+        db_path().write_bytes(payload)
         _HYDRATED = True
 
 
@@ -305,6 +334,24 @@ def init_db() -> None:
                     payload TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS password_reset_tokens (
+                    id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    expires_at TEXT NOT NULL,
+                    used_at TEXT,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS password_reset_events (
+                    id TEXT PRIMARY KEY,
+                    ip TEXT NOT NULL,
+                    email TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_reset_tokens_user
+                    ON password_reset_tokens(user_id, created_at);
+                CREATE INDEX IF NOT EXISTS idx_reset_events_created
+                    ON password_reset_events(created_at);
                 """
             )
             columns = {row[1] for row in conn.execute("PRAGMA table_info(reports)").fetchall()}
@@ -454,6 +501,7 @@ def upsert_user(
     password_hash: str,
     role: str,
     display_name: str = "",
+    overwrite_password: bool = True,
 ) -> dict[str, Any]:
     existing = get_user_by_email(tenant, email)
     if existing is None and role == "admin":
@@ -467,6 +515,7 @@ def upsert_user(
             display_name=display_name,
         )
     init_db()
+    next_hash = password_hash if overwrite_password else existing["password_hash"]
     with _LOCK:
         conn = _connect()
         try:
@@ -476,7 +525,7 @@ def upsert_user(
                 SET password_hash = ?, role = ?, display_name = ?, tenant = ?
                 WHERE id = ?
                 """,
-                (password_hash, role, display_name or existing["display_name"], tenant, existing["id"]),
+                (next_hash, role, display_name or existing["display_name"], tenant, existing["id"]),
             )
             conn.commit()
         finally:
@@ -485,6 +534,22 @@ def upsert_user(
     updated = get_user(existing["id"])
     assert updated is not None
     return updated
+
+
+def set_user_password(user_id: str, password_hash: str) -> dict[str, Any] | None:
+    init_db()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                "UPDATE users SET password_hash = ? WHERE id = ?",
+                (password_hash, user_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return get_user(user_id)
 
 
 def get_user(user_id: str) -> dict[str, Any] | None:
@@ -1085,6 +1150,160 @@ def save_ops_snapshot(tenant: str, payload: dict[str, Any]) -> dict[str, Any]:
             conn.close()
         persist_snapshot()
     return stored
+
+
+def create_password_reset_token(*, user_id: str, token_hash: str, expires_at: str) -> dict[str, Any]:
+    init_db()
+    token_id = uuid.uuid4().hex
+    now = utc_now()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                UPDATE password_reset_tokens
+                SET used_at = ?
+                WHERE user_id = ? AND used_at IS NULL
+                """,
+                (now, user_id),
+            )
+            conn.execute(
+                """
+                INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, used_at, created_at)
+                VALUES (?, ?, ?, ?, NULL, ?)
+                """,
+                (token_id, user_id, token_hash, expires_at, now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return {
+        "id": token_id,
+        "user_id": user_id,
+        "token_hash": token_hash,
+        "expires_at": expires_at,
+        "used_at": None,
+        "created_at": now,
+    }
+
+
+def get_password_reset_token(token_hash: str) -> dict[str, Any] | None:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute(
+            "SELECT * FROM password_reset_tokens WHERE token_hash = ?",
+            (token_hash,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    return {
+        "id": row["id"],
+        "user_id": row["user_id"],
+        "token_hash": row["token_hash"],
+        "expires_at": row["expires_at"],
+        "used_at": row["used_at"],
+        "created_at": row["created_at"],
+    }
+
+
+def consume_password_reset_token(token_hash: str, now: str | None = None) -> dict[str, Any] | None:
+    """Mark a valid unused token as used. Returns the token row, or None."""
+    init_db()
+    stamp = now or utc_now()
+    with _LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                """
+                SELECT * FROM password_reset_tokens
+                WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+                """,
+                (token_hash, stamp),
+            ).fetchone()
+            if row is None:
+                return None
+            cursor = conn.execute(
+                """
+                UPDATE password_reset_tokens
+                SET used_at = ?
+                WHERE id = ? AND used_at IS NULL AND expires_at > ?
+                """,
+                (stamp, row["id"], stamp),
+            )
+            if cursor.rowcount != 1:
+                conn.rollback()
+                return None
+            conn.execute(
+                """
+                UPDATE password_reset_tokens
+                SET used_at = ?
+                WHERE user_id = ? AND used_at IS NULL
+                """,
+                (stamp, row["user_id"]),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return {
+        "id": row["id"],
+        "user_id": row["user_id"],
+        "token_hash": row["token_hash"],
+        "expires_at": row["expires_at"],
+        "used_at": stamp,
+        "created_at": row["created_at"],
+    }
+
+
+def record_password_reset_event(*, ip: str, email: str) -> None:
+    init_db()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO password_reset_events (id, ip, email, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (uuid.uuid4().hex, (ip or "")[:80], (email or "").strip().lower()[:200], utc_now()),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+
+
+def count_password_reset_events(*, ip: str = "", email: str = "", since: str) -> int:
+    init_db()
+    conn = _connect()
+    try:
+        if ip and email:
+            row = conn.execute(
+                """
+                SELECT COUNT(*) AS n FROM password_reset_events
+                WHERE created_at >= ? AND (ip = ? OR email = ?)
+                """,
+                (since, ip[:80], email.strip().lower()[:200]),
+            ).fetchone()
+        elif ip:
+            row = conn.execute(
+                "SELECT COUNT(*) AS n FROM password_reset_events WHERE created_at >= ? AND ip = ?",
+                (since, ip[:80]),
+            ).fetchone()
+        elif email:
+            row = conn.execute(
+                "SELECT COUNT(*) AS n FROM password_reset_events WHERE created_at >= ? AND email = ?",
+                (since, email.strip().lower()[:200]),
+            ).fetchone()
+        else:
+            return 0
+    finally:
+        conn.close()
+    return int(row["n"] if row is not None else 0)
 
 
 def reset_for_tests(folder: Path) -> None:

@@ -157,6 +157,15 @@ def normalize_status(value: str | None, default: str = "draft") -> str:
     return default
 
 
+def configured_emerald_origin() -> str:
+    """Trusted Emerald origin for emailed links. Never derived from Host."""
+    emerald = (os.environ.get("PORTAL_EMERALD_ORIGIN") or "").strip().rstrip("/")
+    if emerald:
+        return emerald
+    tenant = get_tenant(DEFAULT_TENANT) or {}
+    return str(tenant.get("public_origin") or "https://emerald-georisk.com").rstrip("/")
+
+
 def public_origin_for(tenant: dict[str, Any] | None, request_origin: str = "") -> str:
     configured = (os.environ.get("PUBLIC_BASE_URL") or os.environ.get("PORTAL_PUBLIC_ORIGIN") or "").strip().rstrip("/")
     if tenant and tenant.get("slug") == "emerald":

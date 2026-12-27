@@ -40,7 +40,11 @@ export PORTAL_DEMO_PASSWORD="choose-a-client-password"
 python3 scripts/portal_seed.py
 ```
 
-The same variables are read on process start, so a Vercel deploy can create the accounts automatically.
+The same variables are read on process start, so a Vercel deploy can create the accounts automatically. After an account exists, `PORTAL_ADMIN_PASSWORD` is not written over a password that was saved later.
+
+### Administrator password reset
+
+The portal sign-in page links to **Forgot or set password**. A request for the administrator login email sends a one-time link to `PORTAL_ADMIN_RECOVERY_EMAIL`. The login email itself stays `PORTAL_ADMIN_EMAIL`. If the recovery address is unset, administrator reset is unavailable. The link is built from `PORTAL_EMERALD_ORIGIN` (default `https://emerald-georisk.com`) and opens `/portal/reset-password`, where the administrator chooses a password of at least 12 characters.
 
 ### Operations centre
 
@@ -85,7 +89,8 @@ curl -X POST https://georiskglobal.com/api/v1/reports \
 | --- | --- |
 | `SESSION_SECRET` | Signs portal login cookies. Use a long random value. |
 | `PORTAL_API_KEY` | Bearer token for `POST /api/v1/reports` and `/mcp`. |
-| `PORTAL_ADMIN_EMAIL` / `PORTAL_ADMIN_PASSWORD` | Dawn's admin account. |
+| `PORTAL_ADMIN_EMAIL` / `PORTAL_ADMIN_PASSWORD` | Dawn's admin account. The password seeds the account only when it does not already exist. |
+| `PORTAL_ADMIN_RECOVERY_EMAIL` | Separate recovery mailbox for the administrator password link. Leave unset to disable administrator reset. Do not reuse a public address in this repository. |
 | `PORTAL_DEMO_EMAIL` / `PORTAL_DEMO_PASSWORD` | Optional first client account. |
 | `RESEND_API_KEY` | Sends subscriber alerts. If unset, delivery is logged as a dry run. |
 | `FROM_EMAIL` | Mailbox for subscriber alerts. Defaults to `riskdesk@emerald-georisk.com`. Syria briefs send as `Emerald Solutions Syria Risk Desk`, Middle East briefs as `Emerald Solutions Middle East Risk Desk`, and other reports as `Emerald Solutions Risk Desk`. Pass `fromName` to override the display name. |
@@ -95,13 +100,13 @@ curl -X POST https://georiskglobal.com/api/v1/reports \
 | `PORTAL_STORAGE` | `local` (default without Blob) or `blob`. |
 | `PORTAL_EMAIL_ATTACH_PDF` | Defaults to attaching the PDF. Set `false` to omit the attachment. |
 | `PUBLIC_BASE_URL` | Fallback origin for portal links in email. |
-| `PORTAL_EMERALD_ORIGIN` | Optional Emerald origin override, default `https://emerald-georisk.com`. |
+| `PORTAL_EMERALD_ORIGIN` | Optional Emerald origin override, default `https://emerald-georisk.com`. Password-reset links use this origin and ignore the request Host header. |
 
 Local development and tests use SQLite under the existing writable data directory. On Vercel the filesystem is ephemeral, so create a private Blob store, connect it to this project, and set `BLOB_READ_WRITE_TOKEN`.
 
 ### Tests
 
 ```bash
-python3 -m unittest tests.test_portal tests.test_portal_mcp
+python3 -m unittest tests.test_portal tests.test_portal_mcp tests.test_portal_password_reset
 python3 -m unittest discover -s tests -q
 ```

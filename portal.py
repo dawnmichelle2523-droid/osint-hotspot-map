@@ -7,6 +7,7 @@ The existing OSINT map routes are unchanged.
 
 from __future__ import annotations
 
+import html
 import json
 import os
 from pathlib import Path
@@ -28,6 +29,7 @@ import portal_auth
 import portal_config
 import portal_mcp
 import portal_ops
+import portal_reset
 import portal_service
 import portal_store
 
@@ -42,6 +44,27 @@ def _html(name: str) -> Response:
         abort(404)
     response = Response(path.read_bytes(), mimetype="text/html; charset=utf-8")
     response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _render_page(name: str, *, notice: str = "", error: str = "") -> Response:
+    path = PAGES / name
+    if not path.is_file():
+        abort(404)
+    markup = path.read_text(encoding="utf-8")
+    replacements = {
+        "__CSRF_TOKEN__": html.escape(portal_reset.csrf_token(), quote=True),
+        "__NOTICE__": html.escape(notice or ""),
+        "__ERROR__": html.escape(error or ""),
+        "__NOTICE_CLASS__": "" if notice else "hidden",
+        "__ERROR_CLASS__": "" if error else "hidden",
+        "__COPY_CLASS__": "hidden" if notice else "",
+    }
+    for key, value in replacements.items():
+        markup = markup.replace(key, value)
+    response = Response(markup, mimetype="text/html; charset=utf-8")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
@@ -156,6 +179,61 @@ def portal_login() -> Response:
     if wants_json:
         return jsonify({"ok": True, "role": user["role"], "tenant": user["tenant"], "next": nxt})
     return redirect(nxt)
+
+
+@portal_bp.get("/portal/forgot-password")
+def portal_forgot_password_page() -> Response:
+    return _render_page("forgot-password.html")
+
+
+@portal_bp.post("/portal/forgot-password")
+def portal_forgot_password() -> Response:
+    if not portal_reset.csrf_ok(request.form.get("csrf_token")):
+        return _render_page(
+            "forgot-password.html",
+            error="The form could not be verified. Refresh the page and try again.",
+        ), 400
+    portal_reset.request_reset(
+        request.form.get("email") or "",
+        ip=portal_reset.client_ip(request),
+    )
+    return _render_page("forgot-password.html", notice=portal_reset.GENERIC_REQUEST_MESSAGE)
+
+
+@portal_bp.get("/portal/reset-password")
+def portal_reset_password_page() -> Response:
+    token = (request.args.get("token") or "").strip()
+    if token:
+        if portal_reset.remember_reset_token(token):
+            return redirect("/portal/reset-password")
+        portal_reset.clear_reset_token()
+        return redirect("/portal/reset-password?error=1")
+    error = ""
+    if request.args.get("error") or not portal_reset.token_is_usable(portal_reset.session_reset_token()):
+        if request.args.get("error") or not portal_reset.session_reset_token():
+            error = portal_reset.GENERIC_TOKEN_MESSAGE
+        elif not portal_reset.token_is_usable(portal_reset.session_reset_token()):
+            portal_reset.clear_reset_token()
+            error = portal_reset.GENERIC_TOKEN_MESSAGE
+    if error:
+        return _render_page("reset-password.html", error=error)
+    return _render_page("reset-password.html")
+
+
+@portal_bp.post("/portal/reset-password")
+def portal_reset_password() -> Response:
+    if not portal_reset.csrf_ok(request.form.get("csrf_token")):
+        return _render_page(
+            "reset-password.html",
+            error="The form could not be verified. Refresh the page and try again.",
+        ), 400
+    result = portal_reset.complete_reset(
+        request.form.get("password") or "",
+        request.form.get("confirm") or "",
+    )
+    if result.get("ok"):
+        return redirect("/portal/login?reset=1")
+    return _render_page("reset-password.html", error=str(result.get("message") or portal_reset.GENERIC_TOKEN_MESSAGE))
 
 
 @portal_bp.route("/portal/logout", methods=["GET", "POST"])

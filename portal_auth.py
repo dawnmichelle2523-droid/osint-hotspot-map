@@ -2,6 +2,8 @@
 
 Passwords are stored as Werkzeug hashes. Bootstrap accounts are created only
 when PORTAL_ADMIN_PASSWORD or PORTAL_DEMO_PASSWORD is set in the environment.
+An existing password is never overwritten from those variables, so a password
+chosen through the reset flow survives later logins and redeployments.
 """
 
 from __future__ import annotations
@@ -61,7 +63,12 @@ def request_has_api_key(req: Request | None = None) -> bool:
 
 
 def seed_accounts() -> dict[str, Any]:
-    """Create or refresh bootstrap admin and demo accounts from env vars."""
+    """Create bootstrap admin and demo accounts from env vars.
+
+    Existing accounts keep the password already stored. Environment passwords
+    are used only when the account does not yet exist.
+    """
+    portal_store.refresh_from_blob()
     created = {"admin": None, "demo": None}
     admin_email = (os.environ.get("PORTAL_ADMIN_EMAIL") or "").strip().lower()
     admin_password = os.environ.get("PORTAL_ADMIN_PASSWORD") or ""
@@ -72,6 +79,7 @@ def seed_accounts() -> dict[str, Any]:
             password_hash=hash_password(admin_password),
             role="admin",
             display_name=(os.environ.get("PORTAL_ADMIN_NAME") or "Dawn").strip() or "Dawn",
+            overwrite_password=False,
         )
         created["admin"].pop("password_hash", None)
     demo_email = (os.environ.get("PORTAL_DEMO_EMAIL") or "").strip().lower()
@@ -84,6 +92,7 @@ def seed_accounts() -> dict[str, Any]:
             password_hash=hash_password(demo_password),
             role="client",
             display_name=(os.environ.get("PORTAL_DEMO_NAME") or "Emerald Client").strip(),
+            overwrite_password=False,
         )
         created["demo"].pop("password_hash", None)
     return created
@@ -114,6 +123,7 @@ def current_user() -> dict[str, Any] | None:
 
 
 def authenticate(email: str, password: str, tenant: str | None = None) -> dict[str, Any] | None:
+    portal_store.refresh_from_blob()
     email_key = (email or "").strip().lower()
     if not email_key or not password:
         return None
