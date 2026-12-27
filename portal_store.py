@@ -1,4 +1,4 @@
-"""Persistent store for portal accounts, reports, subscribers, and PDFs.
+"""Persistent store for portal accounts, reports, subscribers, PDFs, and records.
 
 Local development and tests use SQLite plus files under the existing writable
 data directory. On Vercel, set BLOB_READ_WRITE_TOKEN so the SQLite snapshot and
@@ -474,6 +474,11 @@ def init_db() -> None:
                 CREATE INDEX IF NOT EXISTS idx_logs_report
                     ON delivery_logs(report_id, created_at);
                 CREATE TABLE IF NOT EXISTS ops_snapshots (
+                    tenant TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS portal_records (
                     tenant TEXT PRIMARY KEY,
                     payload TEXT NOT NULL,
                     updated_at TEXT NOT NULL
@@ -1275,6 +1280,61 @@ def get_ops_snapshot(tenant: str) -> dict[str, Any] | None:
         return None
     payload["updated_at"] = payload.get("updated_at") or row["updated_at"]
     return payload
+
+
+def get_portal_records(tenant: str) -> dict[str, Any] | None:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    if not slug:
+        return None
+    with _LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT payload, updated_at FROM portal_records WHERE tenant = ?",
+                (slug,),
+            ).fetchone()
+        finally:
+            conn.close()
+    if row is None:
+        return None
+    try:
+        payload = json.loads(row["payload"] or "{}")
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    payload["updated_at"] = payload.get("updated_at") or row["updated_at"]
+    return payload
+
+
+def save_portal_records(tenant: str, payload: dict[str, Any]) -> dict[str, Any]:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    if not slug:
+        raise ValueError("A tenant is required.")
+    now = utc_now()
+    stored = dict(payload)
+    stored["tenant"] = slug
+    stored["updated_at"] = now
+    stored["record_only"] = True
+    raw = json.dumps(stored, ensure_ascii=False)
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO portal_records (tenant, payload, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(tenant) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
+                """,
+                (slug, raw, stored["updated_at"]),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return stored
 
 
 def save_ops_snapshot(tenant: str, payload: dict[str, Any]) -> dict[str, Any]:

@@ -24,6 +24,7 @@ The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071
 | Operations centre | `/admin/ops` or `/admin/dashboard` |
 | Publish API | `POST /api/v1/reports` |
 | Desk snapshot ingest | `POST /api/v1/ops-snapshot` |
+| Records-only sent items and lists | `POST /api/v1/portal-records` and `GET /api/v1/portal-records` |
 | Claude connector | `https://emerald-georisk.com/mcp` |
 
 Attach `emerald-georisk.com` to the Vercel project when DNS is ready. Until then, use `/portal/emerald` on the existing host.
@@ -60,6 +61,21 @@ curl -X POST https://emerald-georisk.com/api/v1/ops-snapshot \
 ```
 
 `mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored snapshot. Partial updates may include any of `as_of`, `snapshot_label`, `callout`, `desks`, `schedule`, `platform`, or `areas`. Area ids are `syria`, `dez`, `me`, `iraq`, `sudan`, `mali` and `saudi`. Inside an area, send only the fields that changed: `rating`, `rating_note`, `ratings`, `headlines`, `counts`, `trend`, `pins`, `triggers`, `air`. A shorthand form also accepts `"area": "syria"` plus those fields at the top level.
+
+### Records-only sent items and distribution lists
+
+`/admin/reports` and `/admin/ops` can show sends and distribution lists that happened outside the portal. Those rows are display records only. Writing them never sends email, never creates portal subscribers or portal reports, and never feeds a mailing or publishing path. They are stored beside the ops snapshot in the portal database, and an ops-snapshot replace does not delete them.
+
+Write or replace the records with the portal API key:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/portal-records \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"tenant":"emerald","sent_items":[{"item":"Syria Daily Brief","document":"Example Brief 1 Jan 2027.pdf","region":"Syria","tier":"Daily Brief","sender":"Example Desk <desk@example.com>","subject":"","note":"Optional note","sends":[{"sent_at":"2027-01-01T06:30:00Z","to":[{"name":"Alex Example","email":"alex@example.com","organisation":"Example Org"}],"cc":[]}]}],"distribution_lists":[{"list":"Syria Daily Brief","status":"Active","rule":"Daily, each recipient in a separate email","sender":"Example Desk <desk@example.com>","bcc":"copy@example.com","to":[{"name":"Alex Example","email":"alex@example.com","organisation":"Example Org"}],"cc":[]}]}'
+```
+
+`PUT /api/v1/portal-records` accepts the same body and also replaces the stored records. Optional fields may be empty or omitted. Read the records back with `GET /api/v1/portal-records` and the same bearer token, or while signed in as the portal administrator. Client library routes do not return these records.
 
 ### Publish from Claude.ai
 
@@ -110,6 +126,6 @@ Local development and tests use SQLite under the existing writable data director
 ### Tests
 
 ```bash
-python3 -m unittest tests.test_portal tests.test_portal_mcp tests.test_portal_password_reset tests.test_portal_blob_store
+python3 -m unittest tests.test_portal tests.test_portal_mcp tests.test_portal_password_reset tests.test_portal_blob_store tests.test_portal_records
 python3 -m unittest discover -s tests -q
 ```

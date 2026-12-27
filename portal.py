@@ -29,6 +29,7 @@ import portal_auth
 import portal_config
 import portal_mcp
 import portal_ops
+import portal_records
 import portal_reset
 import portal_service
 import portal_store
@@ -452,6 +453,67 @@ def _ops_dashboard_payload() -> Response:
 @portal_bp.get("/admin/api/ops")
 def admin_ops_dashboard() -> Response:
     return _ops_dashboard_payload()
+
+
+def _records_read_payload() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    if portal_config.get_tenant(tenant) is None:
+        return jsonify({"ok": False, "message": "Unknown tenant."}), 400
+    payload = portal_records.display_payload(tenant)
+    payload["ok"] = True
+    payload["tenant"] = tenant
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _records_write_payload() -> Response:
+    if not portal_auth.request_has_api_key():
+        user = portal_auth.current_user()
+        if user is None:
+            return jsonify({"ok": False, "message": "PORTAL_API_KEY is required."}), 401
+        if user.get("role") != "admin":
+            return jsonify({"ok": False, "message": "Administrator access is required."}), 403
+        return jsonify({"ok": False, "message": "PORTAL_API_KEY is required."}), 401
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "message": "The records body must be a JSON object."}), 400
+    tenant = (payload.get("tenant") or request.args.get("tenant") or "emerald").strip().lower()
+    try:
+        stored = portal_records.replace_records(payload, tenant)
+    except portal_records.RecordsError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    display = portal_records.display_payload(tenant)
+    return jsonify(
+        {
+            "ok": True,
+            "record_only": True,
+            "tenant": tenant,
+            "updated_at": stored.get("updated_at"),
+            "sent_items": display.get("sent_items") or [],
+            "distribution_lists": display.get("distribution_lists") or [],
+            "summary": display.get("summary") or {},
+        }
+    )
+
+
+@portal_bp.get("/api/v1/portal-records")
+@portal_bp.get("/api/v1/records")
+@portal_bp.get("/portal/api/admin/records")
+@portal_bp.get("/admin/api/records")
+def api_get_portal_records() -> Response:
+    return _records_read_payload()
+
+
+@portal_bp.post("/api/v1/portal-records")
+@portal_bp.put("/api/v1/portal-records")
+@portal_bp.post("/api/v1/records")
+@portal_bp.put("/api/v1/records")
+def api_replace_portal_records() -> Response:
+    return _records_write_payload()
 
 
 @portal_bp.post("/api/v1/ops-snapshot")

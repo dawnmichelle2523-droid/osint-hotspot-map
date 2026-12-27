@@ -11,7 +11,7 @@
 }
 .dispatch-toolbar .muted { margin: 0; }
 .kpi-strip {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px;
 }
 .kpi-card {
   background: rgba(12, 42, 32, 0.94);
@@ -24,6 +24,31 @@
   letter-spacing: 0.08em; text-transform: uppercase;
 }
 .kpi-value { margin: 0; font-size: clamp(26px, 4vw, 34px); font-weight: 800; color: #F4FFF9; }
+.kpi-note { margin: 6px 0 0; color: #A7C4B8; font-size: 12px; }
+.records-banner {
+  margin: 0 0 16px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid #E6C36A; color: #F8E7B0; background: rgba(12, 42, 32, 0.94);
+}
+.records-section {
+  background: rgba(12, 42, 32, 0.94);
+  border: 1px solid #1f6f54;
+  border-radius: 18px;
+  padding: 16px 18px;
+  margin: 0 0 16px;
+}
+.records-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.records-head h2, .drawer-records h2 { margin: 4px 0 8px; font-size: 22px; }
+.record-list { display: grid; gap: 12px; margin-top: 12px; }
+.record-card {
+  border: 1px solid #1F4A3A; border-radius: 14px; padding: 12px 14px; background: rgba(8, 32, 24, 0.7);
+}
+.record-card h3 { margin: 0 0 8px; font-size: 18px; }
+.record-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.record-line { margin: 0 0 6px; color: #F4FFF9; }
+.record-line span { color: #A7C4B8; }
+.recipient-list { margin: 6px 0 0; padding: 0; list-style: none; }
+.recipient-list li { margin: 0 0 4px; color: #F4FFF9; }
+.drawer-records { margin-top: 22px; }
 .dispatch-filters { padding: 16px 18px; margin-bottom: 16px; display: grid; gap: 14px; }
 .filter-label {
   margin: 0 0 8px; color: #A7C4B8; font-size: 12px; font-weight: 800;
@@ -90,6 +115,7 @@
   .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .report-toggle { grid-template-columns: 1fr; }
   .report-side { text-align: left; }
+  .records-head { flex-direction: column; }
 }
 @media (max-width: 640px) {
   .dispatch-shell { width: min(1180px, calc(100% - 20px)); }

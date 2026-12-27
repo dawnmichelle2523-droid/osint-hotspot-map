@@ -27,7 +27,7 @@
     <section class="hero dispatch-hero">
       <p class="kicker">DAWN ADMIN · LIVE DISPATCH</p>
       <h1>Reports dispatch</h1>
-      <p class="muted">Every report produced, published, and emailed, with per-recipient delivery outcomes.</p>
+      <p class="muted">Portal reports and delivery outcomes, plus records-only sent items and distribution lists from sends made outside the portal.</p>
       <div class="dispatch-toolbar">
         <button class="btn primary" type="button" id="refresh-btn">Refresh</button>
         <button class="btn" type="button" id="lists-btn" aria-expanded="false" aria-controls="distribution-drawer">Active distribution lists</button>
@@ -39,20 +39,34 @@
       <article class="kpi-card">
         <p class="kpi-label">Reports Today</p>
         <p class="kpi-value" id="kpi-reports">—</p>
+        <p class="kpi-note" id="kpi-reports-note">Portal reports and recorded sends</p>
       </article>
       <article class="kpi-card">
         <p class="kpi-label">Emails Sent Today</p>
         <p class="kpi-value" id="kpi-emails">—</p>
+        <p class="kpi-note" id="kpi-emails-note">Includes records-only recipient sends</p>
       </article>
       <article class="kpi-card">
         <p class="kpi-label">Active Subscribers</p>
         <p class="kpi-value" id="kpi-subscribers">—</p>
+        <p class="kpi-note" id="kpi-subscribers-note">Portal subscribers</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Recorded list members</p>
+        <p class="kpi-value" id="kpi-recorded-members">—</p>
+        <p class="kpi-note">Records only · not portal subscribers</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Recorded sent items</p>
+        <p class="kpi-value" id="kpi-recorded-items">—</p>
+        <p class="kpi-note">Records only</p>
       </article>
       <article class="kpi-card">
         <p class="kpi-label">Delivery Rate / Failed</p>
         <p class="kpi-value" id="kpi-rate">—</p>
       </article>
     </section>
+    <p class="records-banner" id="records-banner">Sent items and distribution lists below are records only. They do not send email or create portal subscribers.</p>
 
     <section class="panel dispatch-filters" aria-label="Report filters">
       <div class="filter-group">
@@ -81,6 +95,30 @@
     </section>
 
     <main id="dispatch-main">
+      <section class="records-section" aria-labelledby="recorded-sends-heading">
+        <div class="records-head">
+          <div>
+            <p class="kicker">RECORDS ONLY</p>
+            <h2 id="recorded-sends-heading">Sent items</h2>
+          </div>
+          <p class="muted" id="recorded-sends-status">Loading recorded sends…</p>
+        </div>
+        <p class="muted">Document, sender, UK send time, and To / Cc recipients from sends made outside the portal.</p>
+        <div id="recorded-sends" class="record-list" aria-live="polite"></div>
+      </section>
+
+      <section class="records-section" aria-labelledby="recorded-lists-heading">
+        <div class="records-head">
+          <div>
+            <p class="kicker">RECORDS ONLY</p>
+            <h2 id="recorded-lists-heading">Distribution lists</h2>
+          </div>
+          <p class="muted" id="recorded-lists-status">Loading recorded lists…</p>
+        </div>
+        <p class="muted">List name, status, sender, To, Cc, Bcc, and rule. These lists are display records and are not used to send email.</p>
+        <div id="recorded-lists" class="record-list" aria-live="polite"></div>
+      </section>
+
       <p class="muted" id="dispatch-status">Loading live reports…</p>
       <section id="report-list" class="report-list" aria-live="polite"></section>
     </main>
@@ -95,8 +133,14 @@
         </div>
         <button class="btn" type="button" id="lists-close">Close</button>
       </div>
-      <p class="muted">Subscribers grouped by region and briefing tier. Empty region or tier lists mean the subscriber receives every matching report.</p>
+      <p class="muted">Portal subscribers grouped by region and briefing tier. Empty region or tier lists mean the subscriber receives every matching report.</p>
       <div id="distribution-body" class="distribution-body"></div>
+      <section class="records-section drawer-records">
+        <p class="kicker">RECORDS ONLY</p>
+        <h2>Recorded distribution lists</h2>
+        <p class="muted">These lists are stored for display. They do not create portal subscribers or send email.</p>
+        <div id="recorded-lists-drawer" class="record-list"></div>
+      </section>
     </div>
   </aside>
 
