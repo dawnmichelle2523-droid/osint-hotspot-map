@@ -130,12 +130,15 @@ async function loadDocuments() {
   renderDocuments(state.documents);
 }
 
-async function fetchDocumentBlob(documentId, sizeBytes) {
-  const path = "/api/v1/library/" + encodeURIComponent(documentId) + "/file";
+async function fetchDocumentBlob(item) {
+  const path = "/api/v1/library/" + encodeURIComponent(item.id) + "/file";
+  const sizeBytes = Number(item.size_bytes) || 0;
+  const mime = item.content_type || "application/octet-stream";
   if (!sizeBytes || sizeBytes <= RANGE_BYTES) {
     const response = await api(path);
     if (!response.ok) throw new Error("The document could not be opened.");
-    return response.blob();
+    const buffer = await response.arrayBuffer();
+    return new Blob([buffer], { type: mime });
   }
   const parts = [];
   for (let start = 0; start < sizeBytes; start += RANGE_BYTES) {
@@ -144,13 +147,13 @@ async function fetchDocumentBlob(documentId, sizeBytes) {
     if (!response.ok && response.status !== 206) throw new Error("The document could not be opened.");
     parts.push(await response.arrayBuffer());
   }
-  return new Blob(parts);
+  return new Blob(parts, { type: mime });
 }
 
 async function openDocument(documentId, download) {
   const item = state.documents.find((entry) => entry.id === documentId);
   if (!item) return;
-  const blob = await fetchDocumentBlob(documentId, item.size_bytes);
+  const blob = await fetchDocumentBlob(item);
   const url = URL.createObjectURL(blob);
   if (download || !String(item.content_type || "").includes("pdf")) {
     const link = document.createElement("a");
@@ -259,6 +262,7 @@ document.getElementById("library-upload-form").addEventListener("submit", async 
     status.textContent = payload.replaced ? "Document replaced." : "Document stored.";
     form.reset();
     await loadDocuments();
+    document.getElementById("library-main").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     status.textContent = error.message;
   }
