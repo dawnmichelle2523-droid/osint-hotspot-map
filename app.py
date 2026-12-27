@@ -10,6 +10,7 @@ from pathlib import Path
 from flask import Flask, Response, abort, redirect, request, send_from_directory
 
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("application/javascript", ".mjs")
 
 def _pin_live_database() -> None:
     """Keep the live feed database off the read-only bundle before serve_map reads DB_PATH."""

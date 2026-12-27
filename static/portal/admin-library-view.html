@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>View document — Emerald Solutions</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
+  <link rel="stylesheet" href="/static/portal/portal.css">
+  <link rel="stylesheet" href="/static/portal/admin-library.css">
+</head>
+<body class="library-admin-body">
+  <a class="skip" href="#library-viewer">Skip to document</a>
+  <div class="shell library-admin-shell">
+    <header class="topbar">
+      <a class="brand" href="/admin/library">
+        <img src="/static/portal/emerald-solutions-group-logo-dark-horizontal.png" alt="Emerald Solutions Group">
+      </a>
+      <div class="top-actions">
+        <a class="btn ghost" href="/admin/library">Back to library</a>
+        <a class="btn" id="viewer-download" href="#">Download</a>
+        <a class="btn" href="/portal/logout">Sign out</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <p class="kicker">DAWN ADMIN · PRIVATE LIBRARY</p>
+      <h1 id="viewer-title">Loading document</h1>
+      <p class="muted" id="viewer-meta"></p>
+    </section>
+
+    <main id="library-viewer" class="panel library-viewer">
+      <p class="muted" id="viewer-status">Opening document…</p>
+      <div id="viewer-pages" class="library-viewer-pages"></div>
+    </main>
+  </div>
+  <script type="module" src="/static/portal/admin-library-view.js"></script>
+</body>
+</html>
