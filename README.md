@@ -123,6 +123,8 @@ curl -X POST "https://emerald-georisk.com/api/v1/library/uploads/$UPLOAD_ID/comp
 
 List documents with `GET /api/v1/library`. Optional query fields are `q`, `region`, `doc_type`, `from`, `to`, and `date`. Results are newest first. Download with `GET /api/v1/library/<id>/file`. Files larger than 3 MB should be read with `Range` requests of at most 3 MB, because a non-streamed Function response is limited to 4.5 MB. The admin page does that automatically.
 
+On `/admin/library`, **Open** stays in the same tab and loads `/admin/library/<id>`. That viewer fetches the PDF with the admin session, using 3 MB range requests when the file is larger than 3 MB, then draws the pages in the page. It does not open a new window.
+
 ### Publish from Claude.ai
 
 Dawn can publish a finished PDF directly from Claude Ultra:

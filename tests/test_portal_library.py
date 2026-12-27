@@ -346,7 +346,51 @@ class PortalLibraryTests(unittest.TestCase):
         js_response.close()
         self.assertIn("Range", js)
         self.assertIn("chunk_count", js)
+        self.assertIn('/admin/library/', js)
+        self.assertNotIn("window.open", js)
         self.assertNotIn("blob.vercel-storage.com", js)
+
+    def test_pdf_open_uses_same_tab_viewer_and_stays_admin_only(self):
+        uploaded = self._upload()
+        self.assertEqual(uploaded.status_code, 201, uploaded.get_data(as_text=True))
+        document_id = uploaded.get_json()["document"]["id"]
+        viewer_path = f"/admin/library/{document_id}"
+
+        anonymous = self.client.get(viewer_path)
+        self.assertEqual(anonymous.status_code, 302)
+        self.assertIn("/portal/login", anonymous.headers.get("Location", ""))
+
+        self._login("client@example.test", "client-test-password")
+        self.assertEqual(self.client.get(viewer_path).status_code, 403)
+        self.client.get("/portal/logout")
+
+        self._login("dawn@example.test", "admin-test-password")
+        viewer = self.client.get(viewer_path)
+        self.assertEqual(viewer.status_code, 200)
+        html = viewer.get_data(as_text=True)
+        self.assertIn("admin-library-view.js", html)
+        self.assertIn("Back to library", html)
+        self.assertIn("Content-Security-Policy", viewer.headers)
+        policy = viewer.headers["Content-Security-Policy"]
+        self.assertIn("worker-src 'self'", policy)
+        self.assertIn("script-src 'self'", policy)
+        self.assertNotIn("blob:", policy.split("script-src", 1)[0])
+
+        view_js = self.client.get("/static/portal/admin-library-view.js")
+        script = view_js.get_data(as_text=True)
+        view_js.close()
+        self.assertIn("pdf.worker.min.mjs", script)
+        self.assertIn("Range", script)
+        self.assertNotIn("window.open", script)
+
+        worker = self.client.get("/static/portal/pdfjs/pdf.worker.min.mjs")
+        self.assertEqual(worker.status_code, 200)
+        self.assertIn("javascript", (worker.content_type or "").lower())
+        worker.close()
+        library = self.client.get("/static/portal/pdfjs/pdf.min.mjs")
+        self.assertEqual(library.status_code, 200)
+        self.assertIn("javascript", (library.content_type or "").lower())
+        library.close()
 
 
 if __name__ == "__main__":

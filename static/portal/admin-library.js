@@ -104,7 +104,9 @@ function renderDocuments(documents) {
       "</div>" +
       note +
       '<div class="library-actions">' +
-        '<button class="btn primary" type="button" data-open="' + escapeHtml(item.id) + '">Open</button>' +
+        (String(item.content_type || "").includes("pdf")
+          ? '<a class="btn primary" href="/admin/library/' + encodeURIComponent(item.id) + '">Open</a>'
+          : '<button class="btn primary" type="button" data-download="' + escapeHtml(item.id) + '">Open</button>') +
         '<button class="btn" type="button" data-download="' + escapeHtml(item.id) + '">Download</button>' +
       "</div>";
     list.appendChild(card);
@@ -150,21 +152,17 @@ async function fetchDocumentBlob(item) {
   return new Blob(parts, { type: mime });
 }
 
-async function openDocument(documentId, download) {
+async function downloadDocument(documentId) {
   const item = state.documents.find((entry) => entry.id === documentId);
   if (!item) return;
   const blob = await fetchDocumentBlob(item);
   const url = URL.createObjectURL(blob);
-  if (download || !String(item.content_type || "").includes("pdf")) {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = item.filename || "document";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } else {
-    window.open(url, "_blank", "noopener");
-  }
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = item.filename || "document";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
@@ -239,11 +237,9 @@ document.getElementById("filter-q").addEventListener("keydown", (event) => {
   }
 });
 document.getElementById("document-list").addEventListener("click", (event) => {
-  const openId = event.target.getAttribute("data-open");
   const downloadId = event.target.getAttribute("data-download");
-  const documentId = openId || downloadId;
-  if (!documentId) return;
-  openDocument(documentId, Boolean(downloadId)).catch((error) => {
+  if (!downloadId) return;
+  downloadDocument(downloadId).catch((error) => {
     document.getElementById("library-status").textContent = error.message;
   });
 });

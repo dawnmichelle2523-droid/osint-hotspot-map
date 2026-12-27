@@ -314,6 +314,14 @@ def portal_admin_library() -> Response:
     return _admin_page_or_login(request.path, "admin-library.html")
 
 
+@portal_bp.get("/admin/library/<document_id>")
+@portal_bp.get("/portal/admin/library/<document_id>")
+def portal_admin_library_view(document_id: str) -> Response:
+    if document_id in {"file", "uploads", "documents"}:
+        abort(404)
+    return _admin_page_or_login(request.path, "admin-library-view.html")
+
+
 @portal_bp.get("/portal/reports/<report_id>")
 def portal_report_view(report_id: str) -> Response:
     user = portal_auth.current_user()
