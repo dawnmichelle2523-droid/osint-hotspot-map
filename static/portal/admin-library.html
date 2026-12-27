@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document library — Emerald Solutions</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
+  <link rel="stylesheet" href="/static/portal/portal.css">
+  <link rel="stylesheet" href="/static/portal/admin-library.css">
+</head>
+<body class="library-admin-body">
+  <a class="skip" href="#library-main">Skip to documents</a>
+  <div class="shell library-admin-shell">
+    <header class="topbar">
+      <a class="brand" href="/admin/library">
+        <img src="/static/portal/emerald-solutions-group-logo-dark-horizontal.png" alt="Emerald Solutions Group">
+      </a>
+      <div class="top-actions">
+        <a class="btn ghost" href="/admin/ops">Operations centre</a>
+        <a class="btn ghost" href="/admin/reports">Reports dispatch</a>
+        <a class="btn ghost" href="/portal/admin">Portal desk</a>
+        <a class="btn" href="/portal/logout">Sign out</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <p class="kicker">DAWN ADMIN · PRIVATE LIBRARY</p>
+      <h1>Document library</h1>
+      <p class="muted">Browse, search, open, and download daily, weekly, and monthly briefs, risk assessments, forecasts, and similar files. This library is storage only. Uploading a document does not email clients or publish it to the client library.</p>
+    </section>
+
+    <section class="panel library-upload" aria-labelledby="upload-heading">
+      <div class="library-section-head">
+        <div>
+          <p class="kicker">UPLOAD</p>
+          <h2 id="upload-heading">Add or replace a document</h2>
+        </div>
+        <p class="muted">PDF or Word, up to 32 MB. Re-uploading the same title, region, type, and date replaces the stored file.</p>
+      </div>
+      <form id="library-upload-form" class="library-upload-grid">
+        <label>Title <input name="title" required maxlength="180" placeholder="Example Province daily brief"></label>
+        <label>Document date <input name="document_date" type="date" required></label>
+        <label>Region <select name="region" id="upload-region" required></select></label>
+        <label>Type <select name="doc_type" id="upload-type" required></select></label>
+        <label>Client <input name="client" maxlength="120" placeholder="Optional"></label>
+        <label>Note <input name="note" maxlength="400" placeholder="Optional"></label>
+        <label class="library-file">File <input name="file" id="upload-file" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required></label>
+        <div class="library-upload-actions">
+          <button class="btn primary" type="submit">Store document</button>
+          <p class="muted" id="upload-status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel library-filters" aria-label="Document filters">
+      <label class="library-search">Search
+        <input id="filter-q" type="search" placeholder="Title, client, note, or filename">
+      </label>
+      <label>Region
+        <select id="filter-region"><option value="">All regions</option></select>
+      </label>
+      <label>Type
+        <select id="filter-type"><option value="">All types</option></select>
+      </label>
+      <label>From
+        <input id="filter-from" type="date">
+      </label>
+      <label>To
+        <input id="filter-to" type="date">
+      </label>
+      <div class="library-filter-actions">
+        <button class="btn primary" type="button" id="filter-apply">Apply filters</button>
+        <button class="btn" type="button" id="filter-clear">Clear</button>
+      </div>
+    </section>
+
+    <main id="library-main">
+      <p class="muted" id="library-status">Loading documents…</p>
+      <section id="document-list" class="library-list" aria-live="polite"></section>
+    </main>
+  </div>
+  <script src="/static/portal/admin-library.js" defer></script>
+</body>
+</html>

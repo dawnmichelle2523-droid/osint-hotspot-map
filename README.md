@@ -22,7 +22,9 @@ The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071
 | Admin | `/portal/admin` or `/admin` |
 | Reports dispatch | `/admin/reports` or `/admin/dispatch` |
 | Operations centre | `/admin/ops` or `/admin/dashboard` |
+| Document library | `/admin/library` |
 | Publish API | `POST /api/v1/reports` |
+| Private document library | `POST /api/v1/library` and `POST /api/v1/library/uploads` |
 | Desk snapshot ingest | `POST /api/v1/ops-snapshot` |
 | Records-only sent items and lists | `POST /api/v1/portal-records` and `GET /api/v1/portal-records` |
 | Claude connector | `https://emerald-georisk.com/mcp` |
@@ -77,6 +79,50 @@ curl -X POST https://emerald-georisk.com/api/v1/portal-records \
 
 `PUT /api/v1/portal-records` accepts the same body and also replaces the stored records. Optional fields may be empty or omitted. Read the records back with `GET /api/v1/portal-records` and the same bearer token, or while signed in as the portal administrator. Client library routes do not return these records.
 
+### Private document library
+
+`/admin/library` is Dawn's private store for daily, weekly, and monthly briefs, risk assessments, forecasts, and similar PDF or Word files. The page, listing, and files require the signed-in administrator session or `Authorization: Bearer $PORTAL_API_KEY`. Client accounts and anonymous visitors cannot open them. File bytes are stored in the private Vercel Blob store, not in the SQLite snapshot, and the API never returns a public Blob URL. Uploading or opening a library document does not send email, create subscribers, or publish anything to the client library.
+
+Re-uploading the same tenant, title, region, document type, and document date replaces the stored file. Pass `document_key` to choose a stable replacement key instead.
+
+Direct upload, for files of 4 MB or smaller:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/library \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -F "title=Example Province Daily Brief" \
+  -F "region=Syria" \
+  -F "doc_type=daily" \
+  -F "document_date=2027-01-02" \
+  -F "client=Example Client" \
+  -F "note=Optional note" \
+  -F "file=@example-province-daily-brief.pdf"
+```
+
+`doc_type` is `daily`, `weekly`, `monthly`, `risk assessment`, `forecast`, or `other`. `client` and `note` are optional. A JSON body with the same fields and `file_base64` is also accepted for small files.
+
+Vercel Functions reject request bodies over 4.5 MB, so files larger than 4 MB must use the chunked upload. Each chunk is at most 3 MB. The maximum stored file is 32 MB.
+
+```bash
+# 1. Start a session. chunk_count is ceil(size_bytes / 3145728).
+curl -X POST https://emerald-georisk.com/api/v1/library/uploads \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Example Province Daily Brief","region":"Syria","doc_type":"daily","document_date":"2027-01-02","filename":"example-province-daily-brief.pdf","size_bytes":SIZE,"chunk_count":CHUNKS}'
+
+# 2. PUT each chunk as raw bytes. Index starts at 0. Every chunk except the last must be exactly 3 MB.
+curl -X PUT "https://emerald-georisk.com/api/v1/library/uploads/$UPLOAD_ID/chunks/0" \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/octet-stream" \
+  --data-binary @chunk-0.bin
+
+# 3. Assemble and store the document.
+curl -X POST "https://emerald-georisk.com/api/v1/library/uploads/$UPLOAD_ID/complete" \
+  -H "Authorization: Bearer $PORTAL_API_KEY"
+```
+
+List documents with `GET /api/v1/library`. Optional query fields are `q`, `region`, `doc_type`, `from`, `to`, and `date`. Results are newest first. Download with `GET /api/v1/library/<id>/file`. Files larger than 3 MB should be read with `Range` requests of at most 3 MB, because a non-streamed Function response is limited to 4.5 MB. The admin page does that automatically.
+
 ### Publish from Claude.ai
 
 Dawn can publish a finished PDF directly from Claude Ultra:
@@ -126,6 +172,6 @@ Local development and tests use SQLite under the existing writable data director
 ### Tests
 
 ```bash
-python3 -m unittest tests.test_portal tests.test_portal_mcp tests.test_portal_password_reset tests.test_portal_blob_store tests.test_portal_records
+python3 -m unittest tests.test_portal tests.test_portal_mcp tests.test_portal_password_reset tests.test_portal_blob_store tests.test_portal_records tests.test_portal_library
 python3 -m unittest discover -s tests -q
 ```

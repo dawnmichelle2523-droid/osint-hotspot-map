@@ -23,10 +23,12 @@ from flask import (
     send_file,
     send_from_directory,
     session,
+    stream_with_context,
 )
 
 import portal_auth
 import portal_config
+import portal_library as document_library
 import portal_mcp
 import portal_ops
 import portal_records
@@ -306,6 +308,12 @@ def portal_admin_ops() -> Response:
     return _admin_page_or_login(request.path, "ops.html")
 
 
+@portal_bp.get("/admin/library")
+@portal_bp.get("/portal/admin/library")
+def portal_admin_library() -> Response:
+    return _admin_page_or_login(request.path, "admin-library.html")
+
+
 @portal_bp.get("/portal/reports/<report_id>")
 def portal_report_view(report_id: str) -> Response:
     user = portal_auth.current_user()
@@ -514,6 +522,243 @@ def api_get_portal_records() -> Response:
 @portal_bp.put("/api/v1/records")
 def api_replace_portal_records() -> Response:
     return _records_write_payload()
+
+
+def _library_list_payload() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    if portal_config.get_tenant(tenant) is None:
+        return jsonify({"ok": False, "message": "Unknown tenant."}), 400
+    documents = document_library.list_documents(
+        tenant,
+        region=request.args.get("region"),
+        doc_type=request.args.get("doc_type") or request.args.get("type"),
+        date_from=request.args.get("from") or request.args.get("date_from") or request.args.get("date"),
+        date_to=request.args.get("to") or request.args.get("date_to") or request.args.get("date"),
+        query=request.args.get("q"),
+    )
+    payload = document_library.catalogue()
+    payload.update({"ok": True, "tenant": tenant, "documents": documents})
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _library_metadata_from_request() -> tuple[dict, bytes | None]:
+    if request.files:
+        upload = request.files.get("file") or request.files.get("document") or request.files.get("pdf")
+        file_bytes = upload.read() if upload else None
+        meta = {key: request.form.get(key) for key in request.form}
+        if upload and not meta.get("filename"):
+            meta["filename"] = upload.filename
+        return meta, file_bytes
+    payload = request.get_json(silent=True) or {}
+    file_bytes = None
+    raw_b64 = payload.get("file_base64") or payload.get("pdf_base64")
+    if raw_b64:
+        import base64
+
+        try:
+            file_bytes = base64.b64decode(str(raw_b64), validate=False)
+        except (ValueError, TypeError):
+            file_bytes = b""
+    return payload, file_bytes
+
+
+def _library_direct_upload() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    metadata, file_bytes = _library_metadata_from_request()
+    tenant = (metadata.get("tenant") or request.args.get("tenant") or (actor or {}).get("tenant") or "emerald")
+    tenant = str(tenant).strip().lower()
+    if portal_config.get_tenant(tenant) is None:
+        return jsonify({"ok": False, "message": "Unknown tenant."}), 400
+    if file_bytes is None:
+        return jsonify({"ok": False, "message": "A document file is required."}), 400
+    try:
+        parsed = document_library.parse_metadata(metadata, tenant=tenant)
+        stored = document_library.store_direct_upload(
+            parsed,
+            file_bytes,
+            created_by=(actor or {}).get("email") or "api",
+        )
+    except document_library.LibraryError as exc:
+        return jsonify({"ok": False, "message": str(exc), "storage_only": True}), exc.status
+    status = 200 if stored.get("replaced") else 201
+    return jsonify({"ok": True, "storage_only": True, "document": stored, "replaced": stored.get("replaced")}), status
+
+
+def _parse_byte_range(header: str, size: int) -> tuple[int, int] | None:
+    text = (header or "").strip()
+    if not text.lower().startswith("bytes=") or size <= 0:
+        return None
+    spec = text.split("=", 1)[1].split(",", 1)[0].strip()
+    if "-" not in spec:
+        return None
+    start_text, end_text = spec.split("-", 1)
+    try:
+        if start_text == "":
+            length = int(end_text)
+            if length <= 0:
+                return None
+            start = max(0, size - length)
+            end = size - 1
+        else:
+            start = int(start_text)
+            end = int(end_text) if end_text else size - 1
+    except ValueError:
+        return None
+    if start < 0 or start >= size:
+        return None
+    end = min(end, size - 1)
+    if end < start:
+        return None
+    return start, end
+
+
+def _library_file_response(document_id: str) -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    loaded = document_library.read_document_bytes(document_id)
+    if loaded is None:
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    document, payload = loaded
+    size = len(payload)
+    download = (request.args.get("download") or "").strip() in {"1", "true", "yes"}
+    filename = document.get("filename") or f"{document_id}.pdf"
+    disposition = "attachment" if download else "inline"
+    range_header = request.headers.get("Range") or ""
+    byte_range = _parse_byte_range(range_header, size) if range_header else None
+    if range_header and byte_range is None:
+        response = Response(status=416)
+        response.headers["Content-Range"] = f"bytes */{size}"
+        response.headers["Accept-Ranges"] = "bytes"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    start, end = byte_range if byte_range else (0, size - 1 if size else 0)
+    body = payload[start : end + 1] if size else b""
+
+    def _stream():
+        view = memoryview(body)
+        offset = 0
+        step = 64 * 1024
+        while offset < len(view):
+            yield view[offset : offset + step].tobytes()
+            offset += step
+
+    response = Response(
+        stream_with_context(_stream()),
+        status=206 if byte_range else 200,
+        mimetype=document.get("content_type") or "application/octet-stream",
+        direct_passthrough=False,
+    )
+    response.headers["Content-Disposition"] = f'{disposition}; filename="{filename}"'
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Accept-Ranges"] = "bytes"
+    response.headers["Content-Length"] = str(len(body))
+    if byte_range:
+        response.headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+    return response
+
+
+@portal_bp.get("/api/v1/library")
+@portal_bp.get("/api/v1/library/documents")
+@portal_bp.get("/portal/api/admin/library")
+@portal_bp.get("/admin/api/library")
+def api_list_library() -> Response:
+    return _library_list_payload()
+
+
+@portal_bp.post("/api/v1/library")
+@portal_bp.post("/api/v1/library/documents")
+@portal_bp.post("/portal/api/admin/library")
+def api_upload_library() -> Response:
+    return _library_direct_upload()
+
+
+@portal_bp.post("/api/v1/library/uploads")
+@portal_bp.post("/portal/api/admin/library/uploads")
+def api_start_library_upload() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "message": "The upload body must be a JSON object."}), 400
+    tenant = (payload.get("tenant") or request.args.get("tenant") or (actor or {}).get("tenant") or "emerald")
+    tenant = str(tenant).strip().lower()
+    if portal_config.get_tenant(tenant) is None:
+        return jsonify({"ok": False, "message": "Unknown tenant."}), 400
+    try:
+        metadata = document_library.parse_metadata(payload, tenant=tenant)
+        size_bytes = int(payload.get("size_bytes") or 0)
+        chunk_count = int(payload.get("chunk_count") or 0)
+        started = document_library.start_chunked_upload(metadata, size_bytes=size_bytes, chunk_count=chunk_count)
+    except (TypeError, ValueError) as exc:
+        if isinstance(exc, document_library.LibraryError):
+            return jsonify({"ok": False, "message": str(exc), "storage_only": True}), exc.status
+        return jsonify({"ok": False, "message": "size_bytes and chunk_count must be numbers."}), 400
+    return jsonify(started), 201
+
+
+@portal_bp.put("/api/v1/library/uploads/<upload_id>/chunks/<int:index>")
+@portal_bp.post("/api/v1/library/uploads/<upload_id>/chunks/<int:index>")
+@portal_bp.put("/portal/api/admin/library/uploads/<upload_id>/chunks/<int:index>")
+def api_library_upload_chunk(upload_id: str, index: int) -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    payload = request.get_data(cache=False) or b""
+    try:
+        stored = document_library.store_chunk(upload_id, index, payload)
+    except document_library.LibraryError as exc:
+        return jsonify({"ok": False, "message": str(exc), "storage_only": True}), exc.status
+    return jsonify(stored)
+
+
+@portal_bp.post("/api/v1/library/uploads/<upload_id>/complete")
+@portal_bp.post("/portal/api/admin/library/uploads/<upload_id>/complete")
+def api_complete_library_upload(upload_id: str) -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    try:
+        stored = document_library.complete_chunked_upload(
+            upload_id,
+            created_by=(actor or {}).get("email") or "api",
+        )
+    except document_library.LibraryError as exc:
+        return jsonify({"ok": False, "message": str(exc), "storage_only": True}), exc.status
+    status = 200 if stored.get("replaced") else 201
+    return jsonify({"ok": True, "storage_only": True, "document": stored, "replaced": stored.get("replaced")}), status
+
+
+@portal_bp.get("/api/v1/library/<document_id>")
+@portal_bp.get("/portal/api/admin/library/<document_id>")
+def api_get_library_document(document_id: str) -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    if document_id in {"uploads", "documents"}:
+        abort(404)
+    document = document_library.get_document(document_id)
+    if document is None:
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    response = jsonify({"ok": True, "storage_only": True, "document": document})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/api/v1/library/<document_id>/file")
+@portal_bp.get("/portal/api/admin/library/<document_id>/file")
+@portal_bp.get("/admin/library/<document_id>/file")
+def api_library_file(document_id: str) -> Response:
+    return _library_file_response(document_id)
 
 
 @portal_bp.post("/api/v1/ops-snapshot")

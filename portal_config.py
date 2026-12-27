@@ -39,6 +39,21 @@ DEFAULT_TENANT = "emerald"
 MAX_PDF_BYTES = 15 * 1024 * 1024
 MAX_COVER_BYTES = 4 * 1024 * 1024
 MAX_HEADLINES = 3
+# Library files live in private Blob, not in the SQLite snapshot.
+# Direct function uploads stay under Vercel's 4.5 MB request limit.
+MAX_LIBRARY_BYTES = 32 * 1024 * 1024
+LIBRARY_DIRECT_UPLOAD_BYTES = 4 * 1024 * 1024
+LIBRARY_CHUNK_BYTES = 3 * 1024 * 1024
+LIBRARY_DOWNLOAD_RANGE_BYTES = 3 * 1024 * 1024
+LIBRARY_DOC_TYPES = (
+    "daily",
+    "weekly",
+    "monthly",
+    "risk assessment",
+    "forecast",
+    "other",
+)
+LIBRARY_REGIONS = REGIONS + ("Mali",)
 
 TENANTS: dict[str, dict[str, Any]] = {
     "emerald": {
