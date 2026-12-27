@@ -34,6 +34,7 @@ GENERIC_REQUEST_MESSAGE = (
 )
 GENERIC_TOKEN_MESSAGE = "This password link is invalid or has expired. Request a new one."
 PASSWORD_SAVED_MESSAGE = "Password saved. Sign in with your login email and the new password."
+PERSIST_FAILED_MESSAGE = "The password change could not be saved. Try again."
 
 
 def _utc_now() -> datetime:
@@ -101,30 +102,33 @@ def _rate_limited(ip: str, email: str) -> bool:
 
 
 def request_reset(email: str, *, ip: str = "", http_post=None) -> dict[str, Any]:
-    """Always returns the same public message. Never includes the token or link."""
+    """Return a generic public message unless durable storage cannot save the token."""
     portal_store.refresh_from_blob()
     email_key = (email or "").strip().lower()
     result = {"ok": True, "message": GENERIC_REQUEST_MESSAGE, "sent": False}
-    if _rate_limited(ip, email_key):
+    try:
+        if _rate_limited(ip, email_key):
+            portal_store.record_password_reset_event(ip=ip, email=email_key)
+            return result
         portal_store.record_password_reset_event(ip=ip, email=email_key)
-        return result
-    portal_store.record_password_reset_event(ip=ip, email=email_key)
-    recovery = recovery_email()
-    admin_email = admin_login_email()
-    if not recovery or "@" not in recovery or not admin_email:
-        return result
-    if email_key != admin_email:
-        return result
-    user = portal_store.get_admin_by_email(admin_email)
-    if user is None:
-        return result
-    raw_token = secrets.token_urlsafe(32)
-    expires = _stamp(_utc_now() + RESET_TTL)
-    portal_store.create_password_reset_token(
-        user_id=user["id"],
-        token_hash=hash_reset_token(raw_token),
-        expires_at=expires,
-    )
+        recovery = recovery_email()
+        admin_email = admin_login_email()
+        if not recovery or "@" not in recovery or not admin_email:
+            return result
+        if email_key != admin_email:
+            return result
+        user = portal_store.get_admin_by_email(admin_email)
+        if user is None:
+            return result
+        raw_token = secrets.token_urlsafe(32)
+        expires = _stamp(_utc_now() + RESET_TTL)
+        portal_store.create_password_reset_token(
+            user_id=user["id"],
+            token_hash=hash_reset_token(raw_token),
+            expires_at=expires,
+        )
+    except portal_store.PortalPersistError:
+        return {"ok": False, "message": PERSIST_FAILED_MESSAGE, "sent": False}
     link = reset_link(raw_token)
     delivered = portal_mail.send_password_reset(
         recipient=recovery,
@@ -178,11 +182,15 @@ def complete_reset(password: str, confirm: str) -> dict[str, Any]:
     token = session_reset_token()
     if not token:
         return {"ok": False, "message": GENERIC_TOKEN_MESSAGE, "expired": True}
-    consumed = portal_store.consume_password_reset_token(hash_reset_token(token))
-    clear_reset_token()
-    if consumed is None:
-        return {"ok": False, "message": GENERIC_TOKEN_MESSAGE, "expired": True}
-    user = portal_store.set_user_password(consumed["user_id"], portal_auth.hash_password(password))
+    try:
+        consumed = portal_store.consume_password_reset_token(hash_reset_token(token))
+        clear_reset_token()
+        if consumed is None:
+            return {"ok": False, "message": GENERIC_TOKEN_MESSAGE, "expired": True}
+        user = portal_store.set_user_password(consumed["user_id"], portal_auth.hash_password(password))
+    except portal_store.PortalPersistError:
+        clear_reset_token()
+        return {"ok": False, "message": PERSIST_FAILED_MESSAGE}
     if user is None:
         return {"ok": False, "message": GENERIC_TOKEN_MESSAGE, "expired": True}
     return {"ok": True, "message": PASSWORD_SAVED_MESSAGE}

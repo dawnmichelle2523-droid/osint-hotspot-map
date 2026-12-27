@@ -9,9 +9,9 @@ backend; Stage 1 keeps SQLite as the query engine.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
-import re
 import sqlite3
 import threading
 import time
@@ -29,9 +29,15 @@ import portal_config
 ROOT = Path(__file__).resolve().parent
 _LOCK = threading.RLock()
 _HYDRATED = False
-_BLOB_API = "https://blob.vercel-storage.com"
-_BLOB_LIST = "https://vercel.com/api/blob"
+_LAST_SNAPSHOT_HASH = ""
+_BLOB_API = "https://vercel.com/api/blob"
+_BLOB_API_VERSION = "13"
+_DEFAULT_SNAPSHOT_PATH = "portal/portal.db"
 PDF_MAGIC = b"%PDF"
+
+
+class PortalPersistError(RuntimeError):
+    """Raised when a portal write cannot be copied to durable Blob storage."""
 
 
 def utc_now() -> str:
@@ -49,6 +55,47 @@ def blob_enabled() -> bool:
     if backend in {"blob", "vercel-blob", "vercel_blob"}:
         return bool(blob_token())
     return bool(blob_token())
+
+
+def blob_access() -> str:
+    access = (os.environ.get("PORTAL_BLOB_ACCESS") or "private").strip().lower() or "private"
+    return access if access in {"private", "public"} else "private"
+
+
+def blob_store_id() -> str:
+    configured = (os.environ.get("BLOB_STORE_ID") or "").strip()
+    if configured.startswith("store_"):
+        configured = configured[len("store_") :]
+    if configured:
+        return configured
+    parts = blob_token().split("_")
+    if len(parts) >= 5 and parts[0] == "vercel" and parts[1] == "blob" and parts[2] == "rw":
+        return parts[3]
+    return ""
+
+
+def blob_snapshot_path() -> str:
+    raw = (os.environ.get("PORTAL_BLOB_SNAPSHOT_PATH") or _DEFAULT_SNAPSHOT_PATH).strip()
+    cleaned = raw.lstrip("/")
+    parts = [part for part in cleaned.split("/") if part and part not in {".", ".."}]
+    if not parts:
+        return _DEFAULT_SNAPSHOT_PATH
+    return "/".join(parts)
+
+
+def blob_prefix() -> str:
+    snapshot = blob_snapshot_path()
+    if "/" not in snapshot:
+        return ""
+    return snapshot.rsplit("/", 1)[0]
+
+
+def blob_object_path(*parts: str) -> str:
+    prefix = blob_prefix()
+    suffix = "/".join(str(part).strip("/") for part in parts if str(part).strip("/"))
+    if prefix and suffix:
+        return f"{prefix}/{suffix}"
+    return prefix or suffix
 
 
 def data_dir() -> Path:
@@ -86,14 +133,62 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+def _redact_blob_text(value: str) -> str:
+    text = str(value or "")
+    token = blob_token()
+    if token:
+        text = text.replace(token, "[redacted]")
+    return text
+
+
+def _blob_error_detail(response: requests.Response | None, exc: Exception | None = None) -> str:
+    parts: list[str] = []
+    if response is not None:
+        parts.append(f"HTTP {response.status_code}")
+        code = ""
+        message = ""
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+        if isinstance(payload, dict):
+            error = payload.get("error")
+            if isinstance(error, dict):
+                code = str(error.get("code") or "").strip()
+                message = str(error.get("message") or "").strip()
+            elif error:
+                message = str(error).strip()
+        if not message:
+            message = (response.text or response.reason or "").strip()
+        if code:
+            parts.append(code)
+        if message:
+            parts.append(_redact_blob_text(message)[:240])
+    elif exc is not None:
+        parts.append(exc.__class__.__name__)
+        detail = _redact_blob_text(str(exc)).strip()
+        if detail:
+            parts.append(detail[:240])
+    return ": ".join(part for part in parts if part) or "unknown Blob error"
+
+
+def _log_blob_failure(action: str, response: requests.Response | None = None, exc: Exception | None = None) -> str:
+    detail = _blob_error_detail(response, exc)
+    print(f"{action}: {detail}.")
+    return detail
+
+
 def _blob_headers(content_type: str | None = None) -> dict[str, str]:
     headers = {
         "authorization": f"Bearer {blob_token()}",
-        "x-api-version": "11",
-        "x-vercel-blob-access": (os.environ.get("PORTAL_BLOB_ACCESS") or "private").strip() or "private",
+        "x-api-version": _BLOB_API_VERSION,
+        "x-vercel-blob-access": blob_access(),
         "x-add-random-suffix": "0",
         "x-allow-overwrite": "1",
     }
+    store_id = blob_store_id()
+    if store_id:
+        headers["x-vercel-blob-store-id"] = store_id
     if content_type:
         headers["x-content-type"] = content_type
     return headers
@@ -103,62 +198,80 @@ def _blob_put(pathname: str, payload: bytes, content_type: str) -> None:
     if not blob_enabled():
         return
     response = requests.put(
-        f"{_BLOB_API}/{quote(pathname, safe='/')}",
+        f"{_BLOB_API}/?pathname={quote(pathname, safe='')}",
         headers=_blob_headers(content_type),
         data=payload,
         timeout=30,
     )
-    response.raise_for_status()
+    if not response.ok:
+        raise PortalPersistError(_blob_error_detail(response))
+
+
+def _blob_download_url(pathname: str) -> str:
+    store_id = blob_store_id()
+    access = blob_access()
+    encoded = quote(pathname, safe="/")
+    if store_id:
+        return f"https://{store_id}.{access}.blob.vercel-storage.com/{encoded}?cache=0"
+    return f"{_BLOB_API}/?pathname={quote(pathname, safe='')}"
 
 
 def _blob_get(pathname: str) -> bytes | None:
     if not blob_enabled():
         return None
-    access = (os.environ.get("PORTAL_BLOB_ACCESS") or "private").strip() or "private"
-    store_id = ""
-    match = re.match(r"^vercel_blob_rw_([A-Za-z0-9]+)_", blob_token())
-    if match:
-        store_id = match.group(1).lower()
-    urls = []
-    if store_id:
-        urls.append(f"https://{store_id}.{access}.blob.vercel-storage.com/{quote(pathname, safe='/')}")
-        if access != "public":
-            urls.append(f"https://{store_id}.public.blob.vercel-storage.com/{quote(pathname, safe='/')}")
-    urls.append(f"{_BLOB_API}/{quote(pathname, safe='/')}")
     headers = {"authorization": f"Bearer {blob_token()}"}
-    for url in urls:
-        try:
-            response = requests.get(url, headers=headers, timeout=30)
-        except requests.RequestException:
-            continue
-        if response.status_code == 404:
-            continue
-        if response.ok:
-            return response.content
+    store_id = blob_store_id()
+    if store_id:
+        headers["x-vercel-blob-store-id"] = store_id
+    try:
+        response = requests.get(_blob_download_url(pathname), headers=headers, timeout=30)
+    except requests.RequestException as exc:
+        _log_blob_failure("Portal Blob object was not read", exc=exc)
+        return None
+    if response.status_code == 404:
+        return None
+    if response.ok:
+        return response.content
+    _log_blob_failure("Portal Blob object was not read", response)
     try:
         listed = requests.get(
-            _BLOB_LIST,
-            headers={"authorization": f"Bearer {blob_token()}", "x-api-version": "11"},
+            _BLOB_API,
+            headers=_blob_headers(),
             params={"prefix": pathname, "limit": 10},
             timeout=30,
         )
         if listed.ok:
             for blob in listed.json().get("blobs") or []:
                 if blob.get("pathname") == pathname and blob.get("url"):
-                    fetched = requests.get(blob["url"], headers=headers, timeout=30)
+                    fetched = requests.get(
+                        f"{blob['url']}{'&' if '?' in blob['url'] else '?'}cache=0",
+                        headers=headers,
+                        timeout=30,
+                    )
                     if fetched.ok:
                         return fetched.content
-    except (requests.RequestException, ValueError, TypeError):
-        return None
+                    if fetched.status_code != 404:
+                        _log_blob_failure("Portal Blob object was not read", fetched)
+        elif listed.status_code != 404:
+            _log_blob_failure("Portal Blob list failed", listed)
+    except (requests.RequestException, ValueError, TypeError) as exc:
+        _log_blob_failure("Portal Blob object was not read", exc=exc)
     return None
 
 
-def persist_snapshot() -> None:
+def _snapshot_digest(payload: bytes) -> str:
+    return hashlib.sha256(payload).hexdigest()
+
+
+def persist_snapshot(*, required: bool = False) -> bool:
+    global _LAST_SNAPSHOT_HASH
     if not blob_enabled():
-        return
+        return True
     path = db_path()
     if not path.is_file():
-        return
+        if required:
+            raise PortalPersistError("Portal database file is missing.")
+        return False
     try:
         with _LOCK:
             conn = _connect()
@@ -166,18 +279,35 @@ def persist_snapshot() -> None:
                 conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             finally:
                 conn.close()
-        _blob_put("portal/portal.db", path.read_bytes(), "application/vnd.sqlite3")
+            payload = path.read_bytes()
+            digest = _snapshot_digest(payload)
+            if digest == _LAST_SNAPSHOT_HASH:
+                return True
+            _blob_put(blob_snapshot_path(), payload, "application/vnd.sqlite3")
+            _LAST_SNAPSHOT_HASH = digest
+            return True
+    except PortalPersistError as exc:
+        print(f"Portal Blob snapshot was not saved: {exc}.")
+        if required:
+            raise
+        return False
     except Exception as exc:
-        print(f"Portal Blob snapshot was not saved: {exc.__class__.__name__}.")
+        detail = _log_blob_failure("Portal Blob snapshot was not saved", exc=exc)
+        if required:
+            raise PortalPersistError(detail) from exc
+        return False
 
 
 def persist_pdf(report_id: str, payload: bytes) -> None:
     if not blob_enabled():
         return
     try:
-        _blob_put(f"portal/pdfs/{report_id}.pdf", payload, "application/pdf")
+        _blob_put(blob_object_path("pdfs", f"{report_id}.pdf"), payload, "application/pdf")
     except Exception as exc:
-        print(f"Portal PDF was not copied to Blob: {exc.__class__.__name__}.")
+        if not isinstance(exc, PortalPersistError):
+            _log_blob_failure("Portal PDF was not copied to Blob", exc=exc)
+        else:
+            print(f"Portal PDF was not copied to Blob: {exc}.")
 
 
 def persist_cover(report_id: str, payload: bytes, mime: str) -> None:
@@ -185,9 +315,12 @@ def persist_cover(report_id: str, payload: bytes, mime: str) -> None:
         return
     suffix = "png" if mime == "image/png" else "jpg"
     try:
-        _blob_put(f"portal/covers/{report_id}.{suffix}", payload, mime)
+        _blob_put(blob_object_path("covers", f"{report_id}.{suffix}"), payload, mime)
     except Exception as exc:
-        print(f"Portal cover image was not copied to Blob: {exc.__class__.__name__}.")
+        if not isinstance(exc, PortalPersistError):
+            _log_blob_failure("Portal cover image was not copied to Blob", exc=exc)
+        else:
+            print(f"Portal cover image was not copied to Blob: {exc}.")
 
 
 def dispatch_dir() -> Path:
@@ -204,14 +337,17 @@ def persist_dispatch(report_id: str, payload: dict[str, Any]) -> None:
     if not blob_enabled():
         return
     try:
-        _blob_put(f"portal/dispatch/{report_id}.json", raw, "application/json")
+        _blob_put(blob_object_path("dispatch", f"{report_id}.json"), raw, "application/json")
     except Exception as exc:
-        print(f"Portal dispatch record was not copied to Blob: {exc.__class__.__name__}.")
+        if not isinstance(exc, PortalPersistError):
+            _log_blob_failure("Portal dispatch record was not copied to Blob", exc=exc)
+        else:
+            print(f"Portal dispatch record was not copied to Blob: {exc}.")
 
 
 def read_dispatch(report_id: str) -> dict[str, Any] | None:
     path = dispatch_dir() / f"{report_id}.json"
-    raw = path.read_bytes() if path.is_file() else _blob_get(f"portal/dispatch/{report_id}.json")
+    raw = path.read_bytes() if path.is_file() else _blob_get(blob_object_path("dispatch", f"{report_id}.json"))
     if not raw:
         return None
     if not path.is_file():
@@ -232,7 +368,7 @@ def _drop_local_db_files() -> None:
 
 
 def hydrate_from_blob() -> None:
-    global _HYDRATED
+    global _HYDRATED, _LAST_SNAPSHOT_HASH
     if _HYDRATED or not blob_enabled():
         _HYDRATED = True
         return
@@ -241,24 +377,32 @@ def hydrate_from_blob() -> None:
             return
         path = db_path()
         if not path.is_file() or path.stat().st_size == 0:
-            payload = _blob_get("portal/portal.db")
+            payload = _blob_get(blob_snapshot_path())
             if payload:
                 path.write_bytes(payload)
+                _LAST_SNAPSHOT_HASH = _snapshot_digest(payload)
         _HYDRATED = True
 
 
 def refresh_from_blob() -> None:
     """Reload the SQLite snapshot so another serverless instance can see writes."""
-    global _HYDRATED
+    global _HYDRATED, _LAST_SNAPSHOT_HASH
     if not blob_enabled():
         return
     with _LOCK:
-        payload = _blob_get("portal/portal.db")
+        payload = _blob_get(blob_snapshot_path())
         if not payload:
             _HYDRATED = True
             return
+        digest = _snapshot_digest(payload)
+        path = db_path()
+        if path.is_file() and _snapshot_digest(path.read_bytes()) == digest:
+            _LAST_SNAPSHOT_HASH = digest
+            _HYDRATED = True
+            return
         _drop_local_db_files()
-        db_path().write_bytes(payload)
+        path.write_bytes(payload)
+        _LAST_SNAPSHOT_HASH = digest
         _HYDRATED = True
 
 
@@ -516,6 +660,14 @@ def upsert_user(
         )
     init_db()
     next_hash = password_hash if overwrite_password else existing["password_hash"]
+    next_name = display_name or existing["display_name"]
+    if (
+        existing["password_hash"] == next_hash
+        and existing["role"] == role
+        and existing["display_name"] == next_name
+        and existing["tenant"] == tenant
+    ):
+        return existing
     with _LOCK:
         conn = _connect()
         try:
@@ -525,7 +677,7 @@ def upsert_user(
                 SET password_hash = ?, role = ?, display_name = ?, tenant = ?
                 WHERE id = ?
                 """,
-                (next_hash, role, display_name or existing["display_name"], tenant, existing["id"]),
+                (next_hash, role, next_name, tenant, existing["id"]),
             )
             conn.commit()
         finally:
@@ -548,7 +700,7 @@ def set_user_password(user_id: str, password_hash: str) -> dict[str, Any] | None
             conn.commit()
         finally:
             conn.close()
-        persist_snapshot()
+        persist_snapshot(required=True)
     return get_user(user_id)
 
 
@@ -625,7 +777,7 @@ def read_pdf(report_id: str) -> bytes | None:
     path = pdf_dir() / f"{report_id}.pdf"
     if path.is_file():
         return path.read_bytes()
-    payload = _blob_get(f"portal/pdfs/{report_id}.pdf")
+    payload = _blob_get(blob_object_path("pdfs", f"{report_id}.pdf"))
     if payload:
         path.write_bytes(payload)
         return payload
@@ -656,7 +808,7 @@ def read_cover(report_id: str, mime: str = "") -> tuple[bytes, str] | None:
             detected = "image/png" if suffix == "png" else "image/jpeg"
             return path.read_bytes(), detected
         blob_mime = "image/png" if suffix == "png" else "image/jpeg"
-        payload = _blob_get(f"portal/covers/{report_id}.{suffix}")
+        payload = _blob_get(blob_object_path("covers", f"{report_id}.{suffix}"))
         if payload:
             path.write_bytes(payload)
             return payload, blob_mime
@@ -1177,7 +1329,7 @@ def create_password_reset_token(*, user_id: str, token_hash: str, expires_at: st
             conn.commit()
         finally:
             conn.close()
-        persist_snapshot()
+        persist_snapshot(required=True)
     return {
         "id": token_id,
         "user_id": user_id,
@@ -1248,7 +1400,7 @@ def consume_password_reset_token(token_hash: str, now: str | None = None) -> dic
             conn.commit()
         finally:
             conn.close()
-        persist_snapshot()
+        persist_snapshot(required=True)
     return {
         "id": row["id"],
         "user_id": row["user_id"],
@@ -1274,7 +1426,7 @@ def record_password_reset_event(*, ip: str, email: str) -> None:
             conn.commit()
         finally:
             conn.close()
-        persist_snapshot()
+        persist_snapshot(required=True)
 
 
 def count_password_reset_events(*, ip: str = "", email: str = "", since: str) -> int:
@@ -1308,10 +1460,11 @@ def count_password_reset_events(*, ip: str = "", email: str = "", since: str) ->
 
 def reset_for_tests(folder: Path) -> None:
     """Point the store at a temporary directory. Used by automated tests."""
-    global _HYDRATED
+    global _HYDRATED, _LAST_SNAPSHOT_HASH
     os.environ["PORTAL_DATA_DIR"] = str(folder)
     os.environ["PORTAL_STORAGE"] = "local"
     _HYDRATED = False
+    _LAST_SNAPSHOT_HASH = ""
     folder.mkdir(parents=True, exist_ok=True)
     for name in ("portal.db", "portal.db-wal", "portal.db-shm"):
         path = folder / name

@@ -310,3 +310,59 @@ class PortalPasswordResetTests(unittest.TestCase):
             self.client.post("/portal/logout")
             stale = self._login("admin-test-password")
             self.assertIn("error=1", stale.headers.get("Location", ""))
+
+    def test_reset_request_does_not_email_when_token_cannot_be_saved(self):
+        fake = FakeResend()
+
+        def fail_put(pathname, payload, content_type):
+            raise portal_store.PortalPersistError("HTTP 400: bad_request: Invalid pathname")
+
+        with patch.object(portal_store, "blob_enabled", return_value=True), patch.object(
+            portal_store, "_blob_put", side_effect=fail_put
+        ), patch.object(portal_store, "_blob_get", return_value=None), patch.dict(
+            os.environ, {"RESEND_API_KEY": "re_test_key", "PORTAL_STORAGE": "blob"}
+        ), patch("portal_mail.requests.post", fake):
+            portal_store._HYDRATED = False
+            response = self._request_reset()
+        html = response.get_data(as_text=True)
+        self.assertIn(portal_reset.PERSIST_FAILED_MESSAGE, html)
+        self.assertNotIn(portal_reset.GENERIC_REQUEST_MESSAGE, html)
+        self.assertEqual(fake.calls, [])
+
+    def test_password_reset_does_not_claim_success_when_save_fails(self):
+        fake = FakeResend()
+        blobs: dict[str, bytes] = {}
+
+        def fake_put(pathname, payload, content_type):
+            blobs[pathname] = payload
+
+        def fake_get(pathname):
+            return blobs.get(pathname)
+
+        with patch.object(portal_store, "blob_enabled", return_value=True), patch.object(
+            portal_store, "_blob_put", side_effect=fake_put
+        ), patch.object(portal_store, "_blob_get", side_effect=fake_get), patch.dict(
+            os.environ, {"RESEND_API_KEY": "re_test_key", "PORTAL_STORAGE": "blob"}
+        ), patch("portal_mail.requests.post", fake):
+            portal_store._HYDRATED = False
+            portal_store.init_db()
+            portal_auth.seed_accounts()
+            self._request_reset()
+            token = TOKEN_RE.search(fake.calls[0]["payload"]["text"]).group(1)
+            opened = self.client.get(f"/portal/reset-password?token={token}", follow_redirects=False)
+            self.assertEqual(opened.status_code, 302)
+            form = self.client.get("/portal/reset-password")
+            csrf = CSRF_RE.search(form.get_data(as_text=True)).group(1)
+
+            def fail_put(pathname, payload, content_type):
+                raise portal_store.PortalPersistError("HTTP 400: bad_request: Invalid pathname")
+
+            with patch.object(portal_store, "_blob_put", side_effect=fail_put):
+                saved = self.client.post(
+                    "/portal/reset-password",
+                    data={"password": NEW_PASSWORD, "confirm": NEW_PASSWORD, "csrf_token": csrf},
+                    follow_redirects=False,
+                )
+        self.assertEqual(saved.status_code, 200)
+        self.assertIn(portal_reset.PERSIST_FAILED_MESSAGE, saved.get_data(as_text=True))
+        self.assertNotIn("/portal/login?reset=1", saved.headers.get("Location", ""))
