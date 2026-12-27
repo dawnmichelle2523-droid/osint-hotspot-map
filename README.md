@@ -97,16 +97,19 @@ curl -X POST https://georiskglobal.com/api/v1/reports \
 | `BCC_EMAIL` | Locked BCC on every client report email. Emerald defaults to `dmillyard@emerald-solutions.com`. |
 | `REPLY_TO_EMAIL` | Locked Reply-To on every client report email. Emerald defaults to `dmillyard@emerald-solutions.com`. |
 | `BLOB_READ_WRITE_TOKEN` | Private Vercel Blob token. Required in production so PDFs and the portal database survive serverless cold starts. |
+| `BLOB_STORE_ID` | Optional Blob store id. Used for private downloads when the token is not present in process env parsing. |
 | `PORTAL_STORAGE` | `local` (default without Blob) or `blob`. |
+| `PORTAL_BLOB_ACCESS` | Must match the store. Private stores need `private`. |
+| `PORTAL_BLOB_SNAPSHOT_PATH` | Object path for the SQLite snapshot. Default `portal/portal.db`. Set a distinct path on each Vercel project that shares the same Blob store. PDFs, covers, and dispatch records are stored beside that snapshot. |
 | `PORTAL_EMAIL_ATTACH_PDF` | Defaults to attaching the PDF. Set `false` to omit the attachment. |
 | `PUBLIC_BASE_URL` | Fallback origin for portal links in email. |
 | `PORTAL_EMERALD_ORIGIN` | Optional Emerald origin override, default `https://emerald-georisk.com`. Password-reset links use this origin and ignore the request Host header. |
 
-Local development and tests use SQLite under the existing writable data directory. On Vercel the filesystem is ephemeral, so create a private Blob store, connect it to this project, and set `BLOB_READ_WRITE_TOKEN`.
+Local development and tests use SQLite under the existing writable data directory. On Vercel the filesystem is ephemeral, so create a private Blob store, connect it to this project, and set `BLOB_READ_WRITE_TOKEN`. Uploads go to `https://vercel.com/api/blob` and private reads use the store host with `cache=0`. If `emerald-georisk-portal` and `osint-hotspot-map` share `emerald-portal-blob`, set `PORTAL_BLOB_SNAPSHOT_PATH` to a different value on each project, for example `portal/emerald-georisk-portal/portal.db` and `portal/osint-hotspot-map/portal.db`.
 
 ### Tests
 
 ```bash
-python3 -m unittest tests.test_portal tests.test_portal_mcp tests.test_portal_password_reset
+python3 -m unittest tests.test_portal tests.test_portal_mcp tests.test_portal_password_reset tests.test_portal_blob_store
 python3 -m unittest discover -s tests -q
 ```

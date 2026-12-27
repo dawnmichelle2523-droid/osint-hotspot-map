@@ -193,10 +193,15 @@ def portal_forgot_password() -> Response:
             "forgot-password.html",
             error="The form could not be verified. Refresh the page and try again.",
         ), 400
-    portal_reset.request_reset(
+    result = portal_reset.request_reset(
         request.form.get("email") or "",
         ip=portal_reset.client_ip(request),
     )
+    if not result.get("ok"):
+        return _render_page(
+            "forgot-password.html",
+            error=str(result.get("message") or portal_reset.PERSIST_FAILED_MESSAGE),
+        )
     return _render_page("forgot-password.html", notice=portal_reset.GENERIC_REQUEST_MESSAGE)
 
 
