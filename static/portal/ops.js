@@ -302,6 +302,23 @@
     )).join("");
   }
 
+  function deskRecipientSummary(item) {
+    const people = [];
+    const seen = {};
+    (item.sends || []).forEach((send) => {
+      [].concat(send.to || [], send.cc || [], send.bcc || []).forEach((person) => {
+        const key = String((person && (person.email || person.name)) || "").toLowerCase();
+        if (!key || seen[key]) return;
+        seen[key] = true;
+        people.push(person.name || person.email || "Recipient");
+      });
+    });
+    if (!people.length) return "";
+    const shown = people.slice(0, 2).map((name) => escapeHtml(name)).join(", ");
+    const extra = people.length > 2 ? " +" + (people.length - 2) : "";
+    return people.length + " recipient" + (people.length === 1 ? "" : "s") + " · " + shown + extra;
+  }
+
   function recordsPayload() {
     return (state.payload && state.payload.records) || { sent_items: [], distribution_lists: [] };
   }
@@ -342,14 +359,13 @@
       els.desks.innerHTML = desks.map((item) => {
         const outcome = item.outcome || "—";
         const klass = /hold|none|archiv/i.test(outcome) ? " is-hold" : "";
-        const recipientHtml = (item.sends && item.sends.length)
-          ? sendBlocks(item.sends)
-          : '<p class="record-line">No recorded recipients for this desk.</p>';
+        const summary = deskRecipientSummary(item);
         return (
           '<article class="desk-card"><p class="name">' + escapeHtml(item.desk) +
           '</p><p class="outcome' + klass + '">' + escapeHtml(outcome) +
-          "</p><p>" + escapeHtml(item.produced) + "</p><p>" + escapeHtml(item.detail) +
-          "</p><p>" + escapeHtml(item.hold) + "</p>" + recipientHtml + "</article>"
+          "</p><p>" + escapeHtml(item.produced) + "</p><p>" + escapeHtml(item.hold) +
+          "</p>" + (summary ? '<p class="desk-recipients">' + summary + "</p>" : "") +
+          "</article>"
         );
       }).join("");
     }

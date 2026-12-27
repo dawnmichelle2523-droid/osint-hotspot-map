@@ -331,7 +331,6 @@ def match_sent_item(desk_name: object, records: dict[str, Any] | None = None) ->
             _text(item.get("item"), MAX_LABEL).lower(),
             _text(item.get("document"), MAX_LABEL).lower(),
             _text(item.get("region"), MAX_LABEL).lower(),
-            _text(item.get("tier"), MAX_LABEL).lower(),
         ]
         score = 0
         for label in labels:

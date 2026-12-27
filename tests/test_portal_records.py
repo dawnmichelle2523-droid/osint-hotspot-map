@@ -23,6 +23,7 @@ for _name in ("PREVIEW_PASSWORD", "PREVIEW_USER", "BASIC_AUTH_PASSWORD", "BASIC_
 
 import app as app_module
 import portal_auth
+import portal_records
 import portal_store
 
 SAMPLE_RECORDS = {
@@ -328,6 +329,12 @@ class PortalRecordsTests(unittest.TestCase):
         desk = ops["snapshot"]["desks"][0]
         self.assertEqual(desk["desk"], "Syria Daily Brief")
         self.assertTrue(desk.get("sends"))
+        records = portal_records.display_payload("emerald")
+        self.assertIsNone(portal_records.match_sent_item("Sudan Daily Brief", records))
+        self.assertEqual(
+            portal_records.match_sent_item("Syria Daily Brief", records)["item"],
+            "Syria Daily Brief",
+        )
         self.assertEqual(len(ops["snapshot"]["schedule"]), 4)
 
         dispatch = self.client.get("/portal/api/admin/dispatch?tenant=emerald").get_json()
@@ -354,6 +361,7 @@ class PortalRecordsTests(unittest.TestCase):
         js = js_response.get_data(as_text=True)
         js_response.close()
         self.assertIn("escapeHtml", js)
+        self.assertIn("deskRecipientSummary", js)
         self.assertNotIn("schedule.slice(0, 3)", js)
         reports_js_response = self.client.get("/static/portal/reports.js")
         reports_js = reports_js_response.get_data(as_text=True)
