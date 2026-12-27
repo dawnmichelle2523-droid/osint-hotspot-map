@@ -194,17 +194,34 @@ def _blob_headers(content_type: str | None = None) -> dict[str, str]:
     return headers
 
 
-def _blob_put(pathname: str, payload: bytes, content_type: str) -> None:
+def _blob_put(pathname: str, payload: bytes, content_type: str, timeout: int = 30) -> None:
     if not blob_enabled():
         return
     response = requests.put(
         f"{_BLOB_API}/?pathname={quote(pathname, safe='')}",
         headers=_blob_headers(content_type),
         data=payload,
-        timeout=30,
+        timeout=timeout,
     )
     if not response.ok:
         raise PortalPersistError(_blob_error_detail(response))
+
+
+def _blob_delete(pathname: str) -> None:
+    if not blob_enabled() or not pathname:
+        return
+    try:
+        response = requests.post(
+            f"{_BLOB_API}/delete",
+            headers={**_blob_headers(), "content-type": "application/json"},
+            json={"urls": [pathname]},
+            timeout=30,
+        )
+    except requests.RequestException as exc:
+        _log_blob_failure("Portal Blob object was not deleted", exc=exc)
+        return
+    if not response.ok and response.status_code != 404:
+        _log_blob_failure("Portal Blob object was not deleted", response)
 
 
 def _blob_download_url(pathname: str) -> str:
@@ -501,6 +518,36 @@ def init_db() -> None:
                     ON password_reset_tokens(user_id, created_at);
                 CREATE INDEX IF NOT EXISTS idx_reset_events_created
                     ON password_reset_events(created_at);
+                CREATE TABLE IF NOT EXISTS library_documents (
+                    id TEXT PRIMARY KEY,
+                    tenant TEXT NOT NULL,
+                    identity_key TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    region TEXT NOT NULL,
+                    doc_type TEXT NOT NULL,
+                    document_date TEXT NOT NULL,
+                    client TEXT NOT NULL DEFAULT '',
+                    note TEXT NOT NULL DEFAULT '',
+                    filename TEXT NOT NULL,
+                    content_type TEXT NOT NULL,
+                    size_bytes INTEGER NOT NULL,
+                    sha256 TEXT NOT NULL DEFAULT '',
+                    blob_path TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    created_by TEXT NOT NULL DEFAULT '',
+                    UNIQUE(tenant, identity_key)
+                );
+                CREATE INDEX IF NOT EXISTS idx_library_tenant_date
+                    ON library_documents(tenant, document_date, updated_at);
+                CREATE TABLE IF NOT EXISTS library_uploads (
+                    id TEXT PRIMARY KEY,
+                    tenant TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    chunk_count INTEGER NOT NULL,
+                    received TEXT NOT NULL DEFAULT '[]',
+                    created_at TEXT NOT NULL
+                );
                 """
             )
             columns = {row[1] for row in conn.execute("PRAGMA table_info(reports)").fetchall()}
@@ -1518,6 +1565,334 @@ def count_password_reset_events(*, ip: str = "", email: str = "", since: str) ->
     return int(row["n"] if row is not None else 0)
 
 
+def library_dir() -> Path:
+    folder = data_dir() / "library"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def library_upload_dir() -> Path:
+    folder = data_dir() / "library-uploads"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def library_blob_path(document_id: str, suffix: str) -> str:
+    clean_suffix = "".join(char for char in str(suffix or "").lower() if char.isalnum()) or "bin"
+    return blob_object_path("library", f"{document_id}.{clean_suffix}")
+
+
+def library_chunk_blob_path(upload_id: str, index: int) -> str:
+    return blob_object_path("library-uploads", upload_id, f"{int(index):04d}.part")
+
+
+def _row_to_library_document(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    return {
+        "id": row["id"],
+        "tenant": row["tenant"],
+        "identity_key": row["identity_key"],
+        "title": row["title"],
+        "region": row["region"],
+        "doc_type": row["doc_type"],
+        "document_date": row["document_date"],
+        "client": row["client"] or "",
+        "note": row["note"] or "",
+        "filename": row["filename"],
+        "content_type": row["content_type"],
+        "size_bytes": int(row["size_bytes"] or 0),
+        "sha256": row["sha256"] or "",
+        "blob_path": row["blob_path"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+        "created_by": row["created_by"] or "",
+    }
+
+
+def get_library_document(document_id: str) -> dict[str, Any] | None:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute("SELECT * FROM library_documents WHERE id = ?", (document_id,)).fetchone()
+    finally:
+        conn.close()
+    return _row_to_library_document(row)
+
+
+def get_library_document_by_identity(tenant: str, identity_key: str) -> dict[str, Any] | None:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute(
+            "SELECT * FROM library_documents WHERE tenant = ? AND identity_key = ?",
+            (tenant, identity_key),
+        ).fetchone()
+    finally:
+        conn.close()
+    return _row_to_library_document(row)
+
+
+def list_library_documents(
+    *,
+    tenant: str,
+    region: str | None = None,
+    doc_type: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    query: str | None = None,
+    limit: int = 300,
+) -> list[dict[str, Any]]:
+    init_db()
+    clauses = ["tenant = ?"]
+    params: list[Any] = [tenant]
+    if region:
+        clauses.append("region = ?")
+        params.append(region)
+    if doc_type:
+        clauses.append("doc_type = ?")
+        params.append(doc_type)
+    if date_from:
+        clauses.append("document_date >= ?")
+        params.append(date_from)
+    if date_to:
+        clauses.append("document_date <= ?")
+        params.append(date_to)
+    if query:
+        like = f"%{query.strip()}%"
+        clauses.append(
+            "(title LIKE ? OR region LIKE ? OR doc_type LIKE ? OR client LIKE ? OR note LIKE ? OR filename LIKE ?)"
+        )
+        params.extend([like, like, like, like, like, like])
+    sql = (
+        "SELECT * FROM library_documents WHERE "
+        + " AND ".join(clauses)
+        + " ORDER BY document_date DESC, updated_at DESC LIMIT ?"
+    )
+    params.append(max(1, min(int(limit), 500)))
+    conn = _connect()
+    try:
+        rows = conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+    documents = []
+    for row in rows:
+        item = _row_to_library_document(row)
+        if item:
+            documents.append(item)
+    return documents
+
+
+def save_library_file(document_id: str, suffix: str, payload: bytes, content_type: str) -> str:
+    path = library_dir() / f"{document_id}.{suffix}"
+    path.write_bytes(payload)
+    blob_path = library_blob_path(document_id, suffix)
+    if blob_enabled():
+        _blob_put(blob_path, payload, content_type, timeout=90)
+    return blob_path
+
+
+def read_library_file(document: dict[str, Any]) -> bytes | None:
+    suffix = Path(str(document.get("filename") or "")).suffix.lstrip(".") or "bin"
+    path = library_dir() / f"{document['id']}.{suffix}"
+    if path.is_file():
+        return path.read_bytes()
+    blob_path = document.get("blob_path") or library_blob_path(document["id"], suffix)
+    payload = _blob_get(blob_path)
+    if payload:
+        path.write_bytes(payload)
+        return payload
+    return None
+
+
+def delete_library_file(document: dict[str, Any]) -> None:
+    suffix = Path(str(document.get("filename") or "")).suffix.lstrip(".") or "bin"
+    path = library_dir() / f"{document['id']}.{suffix}"
+    if path.is_file():
+        path.unlink()
+    blob_path = document.get("blob_path") or ""
+    if blob_path:
+        _blob_delete(blob_path)
+
+
+def upsert_library_document(record: dict[str, Any]) -> dict[str, Any]:
+    init_db()
+    now = utc_now()
+    existing = get_library_document_by_identity(record["tenant"], record["identity_key"])
+    document_id = existing["id"] if existing else (record.get("id") or uuid.uuid4().hex)
+    created_at = existing["created_at"] if existing else now
+    created_by = existing["created_by"] if existing else (record.get("created_by") or "")
+    if existing and existing.get("blob_path") and existing.get("blob_path") != record.get("blob_path"):
+        delete_library_file(existing)
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO library_documents (
+                    id, tenant, identity_key, title, region, doc_type, document_date,
+                    client, note, filename, content_type, size_bytes, sha256, blob_path,
+                    created_at, updated_at, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(tenant, identity_key) DO UPDATE SET
+                    title = excluded.title,
+                    region = excluded.region,
+                    doc_type = excluded.doc_type,
+                    document_date = excluded.document_date,
+                    client = excluded.client,
+                    note = excluded.note,
+                    filename = excluded.filename,
+                    content_type = excluded.content_type,
+                    size_bytes = excluded.size_bytes,
+                    sha256 = excluded.sha256,
+                    blob_path = excluded.blob_path,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    document_id,
+                    record["tenant"],
+                    record["identity_key"],
+                    record["title"],
+                    record["region"],
+                    record["doc_type"],
+                    record["document_date"],
+                    record.get("client") or "",
+                    record.get("note") or "",
+                    record["filename"],
+                    record["content_type"],
+                    int(record["size_bytes"]),
+                    record.get("sha256") or "",
+                    record["blob_path"],
+                    created_at,
+                    now,
+                    created_by,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    stored = get_library_document(document_id)
+    assert stored is not None
+    stored["replaced"] = existing is not None
+    return stored
+
+
+def save_library_upload(upload_id: str, tenant: str, payload: dict[str, Any], chunk_count: int) -> dict[str, Any]:
+    init_db()
+    now = utc_now()
+    raw = json.dumps(payload, ensure_ascii=False)
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO library_uploads (id, tenant, payload, chunk_count, received, created_at)
+                VALUES (?, ?, ?, ?, '[]', ?)
+                """,
+                (upload_id, tenant, raw, int(chunk_count), now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    stored = get_library_upload(upload_id)
+    assert stored is not None
+    return stored
+
+
+def get_library_upload(upload_id: str) -> dict[str, Any] | None:
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute("SELECT * FROM library_uploads WHERE id = ?", (upload_id,)).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    try:
+        payload = json.loads(row["payload"] or "{}")
+    except json.JSONDecodeError:
+        payload = {}
+    try:
+        received = json.loads(row["received"] or "[]")
+    except json.JSONDecodeError:
+        received = []
+    if not isinstance(payload, dict):
+        payload = {}
+    if not isinstance(received, list):
+        received = []
+    return {
+        "id": row["id"],
+        "tenant": row["tenant"],
+        "payload": payload,
+        "chunk_count": int(row["chunk_count"] or 0),
+        "received": [int(item) for item in received if str(item).isdigit() or isinstance(item, int)],
+        "created_at": row["created_at"],
+    }
+
+
+def mark_library_chunk_received(upload_id: str, index: int) -> dict[str, Any] | None:
+    upload = get_library_upload(upload_id)
+    if upload is None:
+        return None
+    received = sorted(set(upload["received"] + [int(index)]))
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                "UPDATE library_uploads SET received = ? WHERE id = ?",
+                (json.dumps(received), upload_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return get_library_upload(upload_id)
+
+
+def save_library_chunk(upload_id: str, index: int, payload: bytes) -> None:
+    folder = library_upload_dir() / upload_id
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{int(index):04d}.part"
+    path.write_bytes(payload)
+    if blob_enabled():
+        _blob_put(library_chunk_blob_path(upload_id, index), payload, "application/octet-stream", timeout=60)
+
+
+def read_library_chunk(upload_id: str, index: int) -> bytes | None:
+    path = library_upload_dir() / upload_id / f"{int(index):04d}.part"
+    if path.is_file():
+        return path.read_bytes()
+    payload = _blob_get(library_chunk_blob_path(upload_id, index))
+    if payload:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(payload)
+        return payload
+    return None
+
+
+def delete_library_upload(upload_id: str, chunk_count: int) -> None:
+    folder = library_upload_dir() / upload_id
+    if folder.is_dir():
+        for item in folder.iterdir():
+            if item.is_file():
+                item.unlink()
+        folder.rmdir()
+    if blob_enabled():
+        for index in range(max(0, int(chunk_count))):
+            _blob_delete(library_chunk_blob_path(upload_id, index))
+    init_db()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute("DELETE FROM library_uploads WHERE id = ?", (upload_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+
+
 def reset_for_tests(folder: Path) -> None:
     """Point the store at a temporary directory. Used by automated tests."""
     global _HYDRATED, _LAST_SNAPSHOT_HASH
@@ -1545,4 +1920,10 @@ def reset_for_tests(folder: Path) -> None:
         for item in dispatch.iterdir():
             if item.is_file():
                 item.unlink()
+    for name in ("library", "library-uploads"):
+        target = folder / name
+        if target.is_dir():
+            for item in target.rglob("*"):
+                if item.is_file():
+                    item.unlink()
     init_db()
