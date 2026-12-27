@@ -474,7 +474,7 @@ def _email_settings_payload(tenant_slug: str) -> dict:
         "reply_to_email": stored.get("reply_to_email") or "",
         "effective_bcc_email": portal_config.bcc_email_for(tenant),
         "effective_reply_to_email": portal_config.reply_to_email_for(tenant),
-        "from_email": portal_config.from_email_for(tenant),
+        "from_email": portal_config.from_header_for(tenant),
     }
 
 

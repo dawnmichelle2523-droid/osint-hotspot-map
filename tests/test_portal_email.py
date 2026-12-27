@@ -25,6 +25,7 @@ for _name in ("PREVIEW_PASSWORD", "PREVIEW_USER", "BASIC_AUTH_PASSWORD", "BASIC_
 
 import app as app_module
 import portal_auth
+import portal_config
 import portal_mail
 import portal_store
 
@@ -86,6 +87,68 @@ class PortalEmailTests(unittest.TestCase):
             self.assertEqual(payload["subject"], expected)
             self.assertNotIn("Brief Brief", payload["subject"])
             self.assertNotIn(" · ", payload["subject"])
+
+    def test_from_header_is_report_specific(self):
+        mailbox = "riskdesk@emerald-georisk.com"
+        cases = (
+            ("Syria", "Daily Brief", f"Emerald Solutions Syria Risk Desk <{mailbox}>"),
+            ("Syria", "Weekly Brief", f"Emerald Solutions Syria Risk Desk <{mailbox}>"),
+            ("Syria", "Monthly Brief", f"Emerald Solutions Syria Risk Desk <{mailbox}>"),
+            ("Middle East", "Daily Brief", f"Emerald Solutions Middle East Risk Desk <{mailbox}>"),
+            ("Middle East", "Weekly Brief", f"Emerald Solutions Middle East Risk Desk <{mailbox}>"),
+            ("Middle East", "Monthly Brief", f"Emerald Solutions Middle East Risk Desk <{mailbox}>"),
+            ("Syria", "Risk Assessment", f"Emerald Solutions Risk Desk <{mailbox}>"),
+            ("Middle East", "Risk Assessment", f"Emerald Solutions Risk Desk <{mailbox}>"),
+            ("Iraq", "Weekly Brief", f"Emerald Solutions Risk Desk <{mailbox}>"),
+            ("Saudi Arabia", "Daily Brief", f"Emerald Solutions Risk Desk <{mailbox}>"),
+        )
+        for region, tier, expected_from in cases:
+            payload = portal_mail.build_alert_email(
+                tenant=TENANT,
+                report=_report(region=region, tier=tier),
+                portal_url="https://emerald-georisk.com/",
+            )
+            self.assertEqual(payload["from"], expected_from, f"{region} {tier}")
+            self.assertTrue(payload["subject"].startswith("Emerald Solutions "))
+            self.assertIn(region, payload["subject"])
+
+        override = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(fromName="Emerald Solutions Levant Desk"),
+            portal_url="https://emerald-georisk.com/",
+        )
+        self.assertEqual(
+            override["from"],
+            f"Emerald Solutions Levant Desk <{mailbox}>",
+        )
+        explicit = portal_mail.build_alert_email(
+            tenant=TENANT,
+            report=_report(region="Iraq", tier="Daily Brief"),
+            portal_url="https://emerald-georisk.com/",
+            from_name="Emerald Solutions Iraq Desk",
+        )
+        self.assertEqual(
+            explicit["from"],
+            f"Emerald Solutions Iraq Desk <{mailbox}>",
+        )
+
+        with patch.dict(
+            os.environ,
+            {"FROM_EMAIL": "Emerald Solutions Risk Desk <riskdesk@emerald-georisk.com>"},
+        ):
+            rewritten = portal_mail.build_alert_email(
+                tenant=TENANT,
+                report=_report(),
+                portal_url="https://emerald-georisk.com/",
+            )
+        self.assertEqual(
+            rewritten["from"],
+            f"Emerald Solutions Syria Risk Desk <{mailbox}>",
+        )
+        self.assertEqual(
+            portal_config.from_header_for(TENANT),
+            f"Emerald Solutions Risk Desk <{mailbox}>",
+        )
 
     def test_masthead_heading_is_plain_uk_desk_style(self):
         payload = portal_mail.build_alert_email(

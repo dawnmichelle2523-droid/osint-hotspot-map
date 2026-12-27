@@ -7,6 +7,7 @@ as `georiskglobal` can be added here without changing routing or storage.
 from __future__ import annotations
 
 import os
+from email.utils import formataddr, parseaddr
 from typing import Any
 
 REGIONS = (
@@ -29,6 +30,10 @@ STATUSES = ("draft", "held", "published")
 CLIENT_VISIBLE_STATUSES = frozenset({"published"})
 
 DEFAULT_FROM_EMAIL = "riskdesk@emerald-georisk.com"
+DEFAULT_FROM_NAME = "Emerald Solutions Risk Desk"
+SYRIA_FROM_NAME = "Emerald Solutions Syria Risk Desk"
+MIDDLE_EAST_FROM_NAME = "Emerald Solutions Middle East Risk Desk"
+BRIEF_TIERS = frozenset({"Daily Brief", "Weekly Brief", "Monthly Brief"})
 DEFAULT_EMERALD_OPS_EMAIL = "dmillyard@emerald-solutions.com"
 DEFAULT_TENANT = "emerald"
 MAX_PDF_BYTES = 15 * 1024 * 1024
@@ -180,13 +185,72 @@ def portal_link(tenant_slug: str, request_origin: str = "") -> str:
     return origin.rstrip("/") + str(tenant.get("portal_path") or "/portal/emerald")
 
 
+def _mailbox_address(value: object) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    _name, addr = parseaddr(text)
+    mailbox = (addr or "").strip()
+    if mailbox and "@" in mailbox and " " not in mailbox:
+        return mailbox
+    if "@" in text and " " not in text and "<" not in text:
+        return text
+    return ""
+
+
 def from_email_for(tenant: dict[str, Any] | None) -> str:
     configured = (os.environ.get("FROM_EMAIL") or "").strip()
     if configured:
-        return configured
+        return _mailbox_address(configured) or configured
     if tenant and tenant.get("from_email"):
-        return str(tenant["from_email"])
+        raw = str(tenant["from_email"])
+        return _mailbox_address(raw) or raw
     return DEFAULT_FROM_EMAIL
+
+
+def clean_from_name(value: object) -> str:
+    """Return a display name only. Mailbox overrides in the value are ignored."""
+    text = " ".join(str(value or "").split())
+    if not text:
+        return ""
+    name, addr = parseaddr(text)
+    if addr and "@" in addr:
+        text = " ".join((name or "").split())
+    text = text.replace("<", "").replace(">", "").strip()
+    return text[:80]
+
+
+def from_name_for(
+    *,
+    region: str | None = None,
+    tier: str | None = None,
+    override: object = None,
+) -> str:
+    """Sender display name for a briefing/report email."""
+    explicit = clean_from_name(override)
+    if explicit:
+        return explicit
+    normalized_region = normalize_region(region) or " ".join(str(region or "").split())
+    normalized_tier = normalize_tier(tier) or " ".join(str(tier or "").split())
+    if normalized_tier in BRIEF_TIERS:
+        if normalized_region == "Syria":
+            return SYRIA_FROM_NAME
+        if normalized_region == "Middle East":
+            return MIDDLE_EAST_FROM_NAME
+    return DEFAULT_FROM_NAME
+
+
+def from_header_for(
+    tenant: dict[str, Any] | None,
+    *,
+    region: str | None = None,
+    tier: str | None = None,
+    from_name: object = None,
+) -> str:
+    """RFC From header for outgoing briefing/report emails."""
+    mailbox = _mailbox_address(from_email_for(tenant)) or DEFAULT_FROM_EMAIL
+    display_name = from_name_for(region=region, tier=tier, override=from_name)
+    return formataddr((display_name, mailbox))
 
 
 def _clean_email(value: object) -> str:

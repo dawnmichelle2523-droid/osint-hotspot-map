@@ -377,6 +377,7 @@ def _row_to_report(row: sqlite3.Row | None) -> dict[str, Any] | None:
             "quick_context",
             "summary",
             "cover_image_mime",
+            "from_name",
         ):
             if key in meta and meta[key] not in (None, "", [], {}):
                 report[key] = meta[key]
