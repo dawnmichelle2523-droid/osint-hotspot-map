@@ -13,9 +13,9 @@
   <main class="login-wrap">
     <section class="login-card">
       <img class="stacked" src="/static/portal/emerald-solutions-group-logo-dark.png" alt="Emerald Solutions Group">
-      <p class="kicker">CLIENT INTELLIGENCE PORTAL</p>
+      <p class="kicker" id="login-kicker">CLIENT INTELLIGENCE PORTAL</p>
       <h1>Sign in</h1>
-      <p class="muted">Published regional briefs and risk assessments for authorised Emerald Solutions recipients.</p>
+      <p class="muted" id="login-copy">Published regional briefs and risk assessments for authorised Emerald Solutions recipients.</p>
       <p id="login-error" class="error hidden">Those credentials were not accepted.</p>
       <form id="login-form" method="post" action="/portal/login">
         <input type="hidden" name="tenant" id="tenant" value="emerald">
@@ -30,9 +30,14 @@
   </main>
   <script>
     const params = new URLSearchParams(location.search);
-    document.getElementById("next").value = params.get("next") || "";
+    const next = params.get("next") || "";
+    document.getElementById("next").value = next;
     if (params.get("tenant")) document.getElementById("tenant").value = params.get("tenant");
     if (params.get("error")) document.getElementById("login-error").classList.remove("hidden");
+    if (next.indexOf("/admin") === 0) {
+      document.getElementById("login-kicker").textContent = "DAWN ADMIN";
+      document.getElementById("login-copy").textContent = "Sign in to open the reports dispatch dashboard and portal desk.";
+    }
   </script>
 </body>
 </html>

@@ -196,6 +196,23 @@ def portal_admin() -> Response:
     return _html("admin.html")
 
 
+def _admin_page_or_login(next_path: str, template: str) -> Response:
+    user = portal_auth.current_user()
+    if user is None:
+        return _login_redirect(next_path)
+    if user.get("role") != "admin":
+        abort(403)
+    return _html(template)
+
+
+@portal_bp.get("/admin/reports")
+@portal_bp.get("/admin/dispatch")
+@portal_bp.get("/portal/admin/reports")
+@portal_bp.get("/portal/admin/dispatch")
+def portal_admin_reports() -> Response:
+    return _admin_page_or_login(request.path, "reports.html")
+
+
 @portal_bp.get("/portal/reports/<report_id>")
 def portal_report_view(report_id: str) -> Response:
     user = portal_auth.current_user()
@@ -307,6 +324,23 @@ def _api_key_or_admin() -> tuple[dict | None, Response | None]:
     if user:
         return None, (jsonify({"ok": False, "message": "Administrator access is required."}), 403)
     return None, (jsonify({"ok": False, "message": "A portal session or PORTAL_API_KEY is required."}), 401)
+
+
+def _admin_dispatch_payload() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    if portal_config.get_tenant(tenant) is None:
+        return jsonify({"ok": False, "message": "Unknown tenant."}), 400
+    return jsonify(portal_service.dispatch_dashboard(tenant, _request_origin()))
+
+
+@portal_bp.get("/portal/api/admin/dispatch")
+@portal_bp.get("/admin/api/dispatch")
+@portal_bp.get("/api/v1/admin/dispatch")
+def admin_dispatch() -> Response:
+    return _admin_dispatch_payload()
 
 
 def _metadata_from_request() -> tuple[dict, bytes | None]:

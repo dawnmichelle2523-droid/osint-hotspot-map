@@ -7,9 +7,10 @@ import ipaddress
 import json
 import re
 import socket
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -18,6 +19,9 @@ import portal_mail
 import portal_store
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+UK_TZ = ZoneInfo("Europe/London")
+DAMASCUS_TZ = ZoneInfo("Asia/Damascus")
+SYRIA_REGIONS = frozenset({"Syria", "Deir ez-Zor"})
 
 
 class PortalError(ValueError):
@@ -307,6 +311,59 @@ def public_report(report: dict[str, Any], request_origin: str = "") -> dict[str,
     return payload
 
 
+def _normalise_delivery_status(value: str | None) -> str:
+    text = str(value or "").strip().lower()
+    if text in {"sent", "delivered", "ok"}:
+        return "sent"
+    if text in {"failed", "error", "bounced"}:
+        return "failed"
+    if text in {"pending", "dry_run", "queued"}:
+        return "pending"
+    if text in {"skipped", "none"}:
+        return "skipped"
+    return text or "pending"
+
+
+def _outcome_for_email(result: dict[str, Any], email: str) -> dict[str, Any]:
+    key = str(email or "").strip().lower()
+    for item in result.get("results") or []:
+        if str(item.get("email") or "").strip().lower() == key:
+            return item
+    if result.get("dry_run"):
+        return {"email": key, "status": "pending", "resend_id": "", "error": "RESEND_API_KEY is unset"}
+    if result.get("ok"):
+        return {"email": key, "status": "sent", "resend_id": "", "error": ""}
+    return {"email": key, "status": "failed", "resend_id": "", "error": "; ".join(result.get("errors") or [])}
+
+
+def persist_report_dispatch(report: dict[str, Any]) -> dict[str, Any]:
+    logs = portal_store.list_delivery_logs(report_id=report["id"], limit=2000)
+    record = {
+        "report_id": report["id"],
+        "tenant": report.get("tenant"),
+        "title": report.get("title"),
+        "region": report.get("region"),
+        "tier": report.get("tier"),
+        "report_date": report.get("report_date"),
+        "status": report.get("status"),
+        "published_at": report.get("published_at"),
+        "updated_at": portal_store.utc_now(),
+        "deliveries": [
+            {
+                "recipient": item.get("recipient"),
+                "recipient_name": item.get("recipient_name") or "",
+                "status": _normalise_delivery_status(item.get("status")),
+                "resend_id": item.get("resend_id") or "",
+                "detail": item.get("detail") or "",
+                "created_at": item.get("created_at"),
+            }
+            for item in reversed(logs)
+        ],
+    }
+    portal_store.persist_dispatch(report["id"], record)
+    return record
+
+
 def notify_report(report: dict[str, Any], request_origin: str = "", http_post=None) -> dict[str, Any]:
     tenant = dict(portal_config.get_tenant(report["tenant"]) or portal_config.get_tenant("emerald") or {})
     matches = portal_store.matching_subscribers(report["tenant"], report["region"], report["tier"])
@@ -331,7 +388,6 @@ def notify_report(report: dict[str, Any], request_origin: str = "", http_post=No
         http_post=http_post,
         recipient_names=recipient_names,
     )
-    status = "dry_run" if result.get("dry_run") else ("sent" if result.get("ok") else "failed")
     bcc = ", ".join(payload.get("bcc") or [])
     reply_to = str(payload.get("reply_to") or "")
     envelope = []
@@ -348,27 +404,53 @@ def notify_report(report: dict[str, Any], request_origin: str = "", http_post=No
             status="skipped",
             detail=("No matching subscribers. " + envelope_detail).strip(),
         )
-    for email in recipients:
+    for item in matches:
+        email = item["email"]
+        outcome = _outcome_for_email(result, email)
+        status = _normalise_delivery_status(outcome.get("status"))
         detail_parts = [payload.get("subject") or ""]
         if envelope_detail:
             detail_parts.append(envelope_detail)
-        if result.get("errors"):
-            detail_parts.append("; ".join(result.get("errors") or []))
+        if outcome.get("error"):
+            detail_parts.append(str(outcome.get("error")))
         portal_store.add_delivery_log(
             tenant=report["tenant"],
             report_id=report["id"],
             recipient=email,
+            recipient_name=item.get("name") or "",
             status=status,
+            resend_id=str(outcome.get("resend_id") or ""),
             detail=" | ".join(part for part in detail_parts if part),
         )
     if bcc:
+        bcc_status = "skipped"
+        bcc_resend = ""
+        if recipients:
+            statuses = [_normalise_delivery_status(item.get("status")) for item in (result.get("results") or [])]
+            if result.get("dry_run"):
+                bcc_status = "pending"
+            elif statuses and all(status == "sent" for status in statuses):
+                bcc_status = "sent"
+            elif any(status == "failed" for status in statuses) and not any(status == "sent" for status in statuses):
+                bcc_status = "failed"
+            elif any(status == "sent" for status in statuses):
+                bcc_status = "sent"
+            else:
+                bcc_status = "pending"
+            for item in result.get("results") or []:
+                if item.get("resend_id"):
+                    bcc_resend = str(item.get("resend_id"))
+                    break
         portal_store.add_delivery_log(
             tenant=report["tenant"],
             report_id=report["id"],
             recipient=bcc,
-            status=status if recipients else "skipped",
+            recipient_name="BCC",
+            status=bcc_status,
+            resend_id=bcc_resend,
             detail=("BCC copy. " + (payload.get("subject") or "")).strip(),
         )
+    persist_report_dispatch(report)
     result["payload"] = payload
     return result
 
@@ -431,6 +513,7 @@ def publish_report(
         cover_bytes=cover_bytes,
         cover_mime=cover_mime,
     )
+    persist_report_dispatch(report)
     delivery = {"delivered": 0, "attempted": 0, "dry_run": True, "ok": True}
     if report["status"] == "published" and notify:
         delivery = notify_report(report, request_origin=request_origin, http_post=http_post)
@@ -456,6 +539,8 @@ def approve_and_publish(
     delivery = {"delivered": 0, "attempted": 0, "dry_run": True, "ok": True}
     if notify_subscribers:
         delivery = notify_report(updated, request_origin=request_origin, http_post=http_post)
+    else:
+        persist_report_dispatch(updated)
     public = public_report(updated, request_origin)
     public["email_delivery_count"] = int(delivery.get("delivered") or 0)
     public["email_attempted"] = int(delivery.get("attempted") or 0)
@@ -469,4 +554,203 @@ def hold_report(report_id: str) -> dict[str, Any]:
         raise PortalError("Report not found.", 404)
     updated = portal_store.set_report_status(report_id, "held", notify_subscribers=False)
     assert updated is not None
+    persist_report_dispatch(updated)
     return public_report(updated)
+
+
+def parse_utc(value: str | None) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        if text.endswith("Z"):
+            return datetime.strptime(text[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+def format_uk_time(value: str | None) -> str:
+    parsed = parse_utc(value)
+    if parsed is None:
+        return ""
+    local = parsed.astimezone(UK_TZ)
+    zone = local.tzname() or "GMT"
+    return local.strftime(f"%d %b %Y, %H:%M {zone}")
+
+
+def format_damascus_time(value: str | None) -> str:
+    parsed = parse_utc(value)
+    if parsed is None:
+        return ""
+    local = parsed.astimezone(DAMASCUS_TZ)
+    return local.strftime("%d %b %Y, %H:%M Damascus")
+
+
+def uk_today() -> str:
+    return datetime.now(UK_TZ).strftime("%Y-%m-%d")
+
+
+def _uk_date(value: str | None) -> str:
+    parsed = parse_utc(value)
+    if parsed is None:
+        text = str(value or "").strip()
+        return text[:10] if DATE_RE.match(text[:10] or "") else ""
+    return parsed.astimezone(UK_TZ).strftime("%Y-%m-%d")
+
+
+def _is_syria_region(region: str | None) -> bool:
+    return str(region or "") in SYRIA_REGIONS
+
+
+def _report_dispatch_status(report: dict[str, Any], deliveries: list[dict[str, Any]]) -> str:
+    if report.get("status") != "published":
+        return "unpublished"
+    statuses = [_normalise_delivery_status(item.get("status")) for item in deliveries]
+    if any(status == "failed" for status in statuses):
+        return "failed"
+    if any(status == "pending" for status in statuses) and not any(status == "sent" for status in statuses):
+        return "pending"
+    if any(status == "sent" for status in statuses):
+        return "sent"
+    return "published"
+
+
+def _public_delivery(item: dict[str, Any], region: str | None) -> dict[str, Any]:
+    created = item.get("created_at") or ""
+    payload = {
+        "name": item.get("recipient_name") or "",
+        "email": item.get("recipient") or "",
+        "status": _normalise_delivery_status(item.get("status")),
+        "resend_id": item.get("resend_id") or "",
+        "timestamp": created,
+        "timestamp_uk": format_uk_time(created),
+        "detail": item.get("detail") or "",
+    }
+    if _is_syria_region(region):
+        payload["timestamp_damascus"] = format_damascus_time(created)
+    return payload
+
+
+def dispatch_dashboard(tenant: str = "emerald", request_origin: str = "") -> dict[str, Any]:
+    reports = portal_store.list_reports(tenant=tenant, include_unpublished=True, limit=500)
+    logs_by_report = portal_store.list_delivery_logs_for_reports([item["id"] for item in reports])
+    subscribers = portal_store.list_subscribers(tenant)
+    today = uk_today()
+    week_start = (datetime.now(UK_TZ) - timedelta(days=6)).strftime("%Y-%m-%d")
+    report_rows = []
+    emails_sent_today = 0
+    emails_failed_today = 0
+    emails_pending_today = 0
+    sent_total = 0
+    failed_total = 0
+    reports_today = 0
+
+    for report in reports:
+        public = public_report(report, request_origin)
+        deliveries = [_public_delivery(item, report.get("region")) for item in logs_by_report.get(report["id"], [])]
+        published_at = report.get("published_at") or ""
+        created_at = report.get("created_at") or ""
+        stamp = published_at or created_at
+        uk_day = _uk_date(stamp) or str(report.get("report_date") or "")
+        if uk_day == today or str(report.get("report_date") or "") == today:
+            reports_today += 1
+        for item in deliveries:
+            status = item["status"]
+            if status == "sent":
+                sent_total += 1
+            elif status == "failed":
+                failed_total += 1
+            day = _uk_date(item.get("timestamp"))
+            if day == today:
+                if status == "sent":
+                    emails_sent_today += 1
+                elif status == "failed":
+                    emails_failed_today += 1
+                elif status == "pending":
+                    emails_pending_today += 1
+        row = {
+            **public,
+            "risk_rating": report.get("risk_rating") or "",
+            "created_at_uk": format_uk_time(created_at),
+            "published_at_uk": format_uk_time(published_at),
+            "pdf_url": public.get("view_url"),
+            "dispatch_status": _report_dispatch_status(report, deliveries),
+            "uk_day": uk_day,
+            "in_last_7_days": bool(uk_day and uk_day >= week_start),
+            "is_today": uk_day == today or str(report.get("report_date") or "") == today,
+            "deliveries": deliveries,
+            "delivery_counts": {
+                "sent": sum(1 for item in deliveries if item["status"] == "sent"),
+                "failed": sum(1 for item in deliveries if item["status"] == "failed"),
+                "pending": sum(1 for item in deliveries if item["status"] == "pending"),
+                "skipped": sum(1 for item in deliveries if item["status"] == "skipped"),
+            },
+        }
+        if _is_syria_region(report.get("region")):
+            row["published_at_damascus"] = format_damascus_time(published_at or created_at)
+            row["created_at_damascus"] = format_damascus_time(created_at)
+        report_rows.append(row)
+
+    active_subscribers = [item for item in subscribers if item.get("active")]
+    attempted = sent_total + failed_total
+    delivery_rate = round((sent_total / attempted) * 100, 1) if attempted else 100.0
+    distribution = []
+    for region in portal_config.REGIONS:
+        region_entry = {"region": region, "tiers": []}
+        for tier in portal_config.TIERS:
+            matches = []
+            for item in active_subscribers:
+                regions = item.get("regions") or []
+                tiers = item.get("tiers") or []
+                region_ok = not regions or region in regions
+                tier_ok = not tiers or tier in tiers
+                if region_ok and tier_ok:
+                    matches.append(
+                        {
+                            "id": item.get("id"),
+                            "name": item.get("name") or "",
+                            "email": item.get("email") or "",
+                            "regions": regions,
+                            "tiers": tiers,
+                        }
+                    )
+            region_entry["tiers"].append({"tier": tier, "subscribers": matches, "count": len(matches)})
+        distribution.append(region_entry)
+
+    refreshed_at = portal_store.utc_now()
+    return {
+        "ok": True,
+        "tenant": tenant,
+        "refreshed_at": refreshed_at,
+        "refreshed_at_uk": format_uk_time(refreshed_at),
+        "today": today,
+        "kpis": {
+            "reports_today": reports_today,
+            "emails_sent_today": emails_sent_today,
+            "emails_failed_today": emails_failed_today,
+            "emails_pending_today": emails_pending_today,
+            "active_subscribers": len(active_subscribers),
+            "delivery_rate": delivery_rate,
+            "failed": failed_total,
+            "sent": sent_total,
+        },
+        "regions": list(portal_config.REGIONS),
+        "tiers": list(portal_config.TIERS),
+        "reports": report_rows,
+        "subscribers": [
+            {
+                "id": item.get("id"),
+                "name": item.get("name") or "",
+                "email": item.get("email") or "",
+                "regions": item.get("regions") or [],
+                "tiers": item.get("tiers") or [],
+                "active": bool(item.get("active")),
+            }
+            for item in subscribers
+        ],
+        "distribution": distribution,
+    }

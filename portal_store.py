@@ -184,6 +184,39 @@ def persist_cover(report_id: str, payload: bytes, mime: str) -> None:
         print(f"Portal cover image was not copied to Blob: {exc.__class__.__name__}.")
 
 
+def dispatch_dir() -> Path:
+    folder = data_dir() / "dispatch"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def persist_dispatch(report_id: str, payload: dict[str, Any]) -> None:
+    """Write per-report delivery outcomes next to the report record."""
+    raw = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+    path = dispatch_dir() / f"{report_id}.json"
+    path.write_bytes(raw)
+    if not blob_enabled():
+        return
+    try:
+        _blob_put(f"portal/dispatch/{report_id}.json", raw, "application/json")
+    except Exception as exc:
+        print(f"Portal dispatch record was not copied to Blob: {exc.__class__.__name__}.")
+
+
+def read_dispatch(report_id: str) -> dict[str, Any] | None:
+    path = dispatch_dir() / f"{report_id}.json"
+    raw = path.read_bytes() if path.is_file() else _blob_get(f"portal/dispatch/{report_id}.json")
+    if not raw:
+        return None
+    if not path.is_file():
+        path.write_bytes(raw)
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
 def hydrate_from_blob() -> None:
     global _HYDRATED
     if _HYDRATED or not blob_enabled():
@@ -257,12 +290,16 @@ def init_db() -> None:
                     recipient TEXT NOT NULL,
                     status TEXT NOT NULL,
                     detail TEXT NOT NULL DEFAULT '',
-                    created_at TEXT NOT NULL
+                    created_at TEXT NOT NULL,
+                    recipient_name TEXT NOT NULL DEFAULT '',
+                    resend_id TEXT NOT NULL DEFAULT ''
                 );
                 CREATE INDEX IF NOT EXISTS idx_reports_tenant_status
                     ON reports(tenant, status, report_date);
                 CREATE INDEX IF NOT EXISTS idx_logs_tenant
                     ON delivery_logs(tenant, created_at);
+                CREATE INDEX IF NOT EXISTS idx_logs_report
+                    ON delivery_logs(report_id, created_at);
                 """
             )
             columns = {row[1] for row in conn.execute("PRAGMA table_info(reports)").fetchall()}
@@ -271,6 +308,11 @@ def init_db() -> None:
             subscriber_columns = {row[1] for row in conn.execute("PRAGMA table_info(subscribers)").fetchall()}
             if "name" not in subscriber_columns:
                 conn.execute("ALTER TABLE subscribers ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+            log_columns = {row[1] for row in conn.execute("PRAGMA table_info(delivery_logs)").fetchall()}
+            if "recipient_name" not in log_columns:
+                conn.execute("ALTER TABLE delivery_logs ADD COLUMN recipient_name TEXT NOT NULL DEFAULT ''")
+            if "resend_id" not in log_columns:
+                conn.execute("ALTER TABLE delivery_logs ADD COLUMN resend_id TEXT NOT NULL DEFAULT ''")
             conn.commit()
         finally:
             conn.close()
@@ -866,6 +908,16 @@ def save_tenant_settings(tenant: str, *, bcc_email: str = "", reply_to_email: st
     return get_tenant_settings(tenant)
 
 
+def _row_to_delivery_log(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    item = dict(row)
+    item["recipient_name"] = str(item.get("recipient_name") or "")
+    item["resend_id"] = str(item.get("resend_id") or "")
+    item["detail"] = str(item.get("detail") or "")
+    return item
+
+
 def add_delivery_log(
     *,
     tenant: str,
@@ -873,44 +925,107 @@ def add_delivery_log(
     recipient: str,
     status: str,
     detail: str = "",
-) -> None:
+    recipient_name: str = "",
+    resend_id: str = "",
+) -> dict[str, Any]:
     init_db()
+    log_id = uuid.uuid4().hex
+    created_at = utc_now()
     with _LOCK:
         conn = _connect()
         try:
             conn.execute(
                 """
-                INSERT INTO delivery_logs (id, tenant, report_id, recipient, status, detail, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO delivery_logs (
+                    id, tenant, report_id, recipient, status, detail, created_at,
+                    recipient_name, resend_id
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (uuid.uuid4().hex, tenant, report_id, recipient, status, detail[:500], utc_now()),
+                (
+                    log_id,
+                    tenant,
+                    report_id,
+                    recipient,
+                    status,
+                    detail[:500],
+                    created_at,
+                    clean_subscriber_name(recipient_name),
+                    str(resend_id or "").strip()[:120],
+                ),
             )
             conn.commit()
         finally:
             conn.close()
         persist_snapshot()
+    return {
+        "id": log_id,
+        "tenant": tenant,
+        "report_id": report_id,
+        "recipient": recipient,
+        "recipient_name": clean_subscriber_name(recipient_name),
+        "status": status,
+        "detail": detail[:500],
+        "resend_id": str(resend_id or "").strip()[:120],
+        "created_at": created_at,
+    }
 
 
-def list_delivery_logs(tenant: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
+def list_delivery_logs(
+    tenant: str | None = None,
+    limit: int = 200,
+    report_id: str | None = None,
+) -> list[dict[str, Any]]:
     init_db()
+    clauses = []
+    params: list[Any] = []
+    if tenant:
+        clauses.append("tenant = ?")
+        params.append(tenant)
+    if report_id:
+        clauses.append("report_id = ?")
+        params.append(report_id)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    capped = max(1, min(int(limit), 2000))
     conn = _connect()
     try:
-        if tenant:
-            rows = conn.execute(
-                """
-                SELECT * FROM delivery_logs WHERE tenant = ?
-                ORDER BY created_at DESC LIMIT ?
-                """,
-                (tenant, max(1, min(int(limit), 500))),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT * FROM delivery_logs ORDER BY created_at DESC LIMIT ?",
-                (max(1, min(int(limit), 500)),),
-            ).fetchall()
+        rows = conn.execute(
+            f"SELECT * FROM delivery_logs {where} ORDER BY created_at DESC LIMIT ?",
+            (*params, capped),
+        ).fetchall()
     finally:
         conn.close()
-    return [dict(row) for row in rows]
+    items = []
+    for row in rows:
+        item = _row_to_delivery_log(row)
+        if item:
+            items.append(item)
+    return items
+
+
+def list_delivery_logs_for_reports(report_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+    grouped: dict[str, list[dict[str, Any]]] = {report_id: [] for report_id in report_ids}
+    if not report_ids:
+        return grouped
+    init_db()
+    placeholders = ",".join("?" for _ in report_ids)
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            f"""
+            SELECT * FROM delivery_logs
+            WHERE report_id IN ({placeholders})
+            ORDER BY created_at ASC
+            """,
+            tuple(report_ids),
+        ).fetchall()
+    finally:
+        conn.close()
+    for row in rows:
+        item = _row_to_delivery_log(row)
+        if item:
+            grouped.setdefault(item["report_id"], []).append(item)
+    return grouped
 
 
 def reset_for_tests(folder: Path) -> None:
@@ -932,6 +1047,11 @@ def reset_for_tests(folder: Path) -> None:
     covers = folder / "covers"
     if covers.is_dir():
         for item in covers.iterdir():
+            if item.is_file():
+                item.unlink()
+    dispatch = folder / "dispatch"
+    if dispatch.is_dir():
+        for item in dispatch.iterdir():
             if item.is_file():
                 item.unlink()
     init_db()

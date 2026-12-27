@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reports dispatch — Emerald Solutions</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
+  <link rel="stylesheet" href="/static/portal/portal.css">
+  <link rel="stylesheet" href="/static/portal/reports.css">
+</head>
+<body class="dispatch-body">
+  <a class="skip" href="#dispatch-main">Skip to reports</a>
+  <div class="shell dispatch-shell">
+    <header class="topbar">
+      <a class="brand" href="/admin/reports">
+        <img src="/static/portal/emerald-solutions-group-logo-dark-horizontal.png" alt="Emerald Solutions Group">
+      </a>
+      <div class="top-actions">
+        <a class="btn ghost" href="/portal/admin">Portal desk</a>
+        <a class="btn ghost" href="/portal/emerald">Client library</a>
+        <a class="btn" href="/portal/logout">Sign out</a>
+      </div>
+    </header>
+
+    <section class="hero dispatch-hero">
+      <p class="kicker">DAWN ADMIN · LIVE DISPATCH</p>
+      <h1>Reports dispatch</h1>
+      <p class="muted">Every report produced, published, and emailed, with per-recipient delivery outcomes.</p>
+      <div class="dispatch-toolbar">
+        <button class="btn primary" type="button" id="refresh-btn">Refresh</button>
+        <button class="btn" type="button" id="lists-btn" aria-expanded="false" aria-controls="distribution-drawer">Active distribution lists</button>
+        <p class="muted" id="refreshed-at">Last refreshed: waiting for live data</p>
+      </div>
+    </section>
+
+    <section class="kpi-strip" id="kpi-strip" aria-label="Dispatch totals">
+      <article class="kpi-card">
+        <p class="kpi-label">Reports Today</p>
+        <p class="kpi-value" id="kpi-reports">—</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Emails Sent Today</p>
+        <p class="kpi-value" id="kpi-emails">—</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Active Subscribers</p>
+        <p class="kpi-value" id="kpi-subscribers">—</p>
+      </article>
+      <article class="kpi-card">
+        <p class="kpi-label">Delivery Rate / Failed</p>
+        <p class="kpi-value" id="kpi-rate">—</p>
+      </article>
+    </section>
+
+    <section class="panel dispatch-filters" aria-label="Report filters">
+      <div class="filter-group">
+        <p class="filter-label">Date range</p>
+        <div class="chip-row" id="filter-range">
+          <button class="chip" type="button" data-range="today">Today</button>
+          <button class="chip is-active" type="button" data-range="week">Last 7 Days</button>
+          <button class="chip" type="button" data-range="all">All</button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <p class="filter-label">Region</p>
+        <div class="chip-row" id="filter-region">
+          <button class="chip is-active" type="button" data-region="all">All</button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <p class="filter-label">Status</p>
+        <div class="chip-row" id="filter-status">
+          <button class="chip is-active" type="button" data-status="all">All</button>
+          <button class="chip" type="button" data-status="sent">Sent</button>
+          <button class="chip" type="button" data-status="unpublished">Draft / Unpublished</button>
+          <button class="chip" type="button" data-status="failed">Failed</button>
+        </div>
+      </div>
+    </section>
+
+    <main id="dispatch-main">
+      <p class="muted" id="dispatch-status">Loading live reports…</p>
+      <section id="report-list" class="report-list" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <aside class="drawer hidden" id="distribution-drawer" aria-hidden="true">
+    <div class="drawer-panel panel">
+      <div class="drawer-head">
+        <div>
+          <p class="kicker">CURRENT LISTS</p>
+          <h2>Active distribution lists</h2>
+        </div>
+        <button class="btn" type="button" id="lists-close">Close</button>
+      </div>
+      <p class="muted">Subscribers grouped by region and briefing tier. Empty region or tier lists mean the subscriber receives every matching report.</p>
+      <div id="distribution-body" class="distribution-body"></div>
+    </div>
+  </aside>
+
+  <script src="/static/portal/reports.js" defer></script>
+</body>
+</html>
