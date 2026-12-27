@@ -154,8 +154,12 @@ def email_subject(region: str, tier: str, report_date: str) -> str:
     return product
 
 
+def is_syria_region(region: str) -> bool:
+    return str(region or "").strip().lower() == "syria"
+
+
 def hero_logo_for(region: str) -> dict[str, Any]:
-    if str(region or "").strip().lower() == "syria":
+    if is_syria_region(region):
         return {
             "path": EMAIL_ASSET_DIR / "emerald-solutions-syria-logo-dark.png",
             "filename": "emerald-solutions-syria-logo-dark.png",
@@ -443,14 +447,18 @@ def inline_email_assets(
     cover: tuple[bytes, str] | None = None,
 ) -> list[dict[str, str]]:
     region = str((report or {}).get("region") or "")
-    logo = hero_logo_for(region)
-    assets = [
-        _inline_file(logo["path"], "emerald-hero-logo"),
-        _inline_file(EMAIL_ASSET_DIR / "emerald-logo-sig.png", "emerald-sig-logo"),
-        _inline_file(EMAIL_ASSET_DIR / "icon-mail.png", "emerald-sig-mail"),
-        _inline_file(EMAIL_ASSET_DIR / "icon-globe.png", "emerald-sig-globe"),
-        _inline_file(EMAIL_ASSET_DIR / "social-icons.png", "emerald-sig-social"),
-    ]
+    assets: list[dict[str, str] | None] = []
+    if not is_syria_region(region):
+        logo = hero_logo_for(region)
+        assets.append(_inline_file(logo["path"], "emerald-hero-logo"))
+    assets.extend(
+        [
+            _inline_file(EMAIL_ASSET_DIR / "emerald-logo-sig.png", "emerald-sig-logo"),
+            _inline_file(EMAIL_ASSET_DIR / "icon-mail.png", "emerald-sig-mail"),
+            _inline_file(EMAIL_ASSET_DIR / "icon-globe.png", "emerald-sig-globe"),
+            _inline_file(EMAIL_ASSET_DIR / "social-icons.png", "emerald-sig-social"),
+        ]
+    )
     if cover:
         payload, mime = cover
         assets.append(
@@ -673,6 +681,28 @@ def _hero_img_html(logo: dict[str, Any]) -> str:
     )
 
 
+def _masthead_html(logo: dict[str, Any], heading: str, date_html: str, pad: str) -> str:
+    return f"""          <!-- Tight Dark-Emerald Masthead -->
+          <tr>
+            <td style="background-color: #071A14; padding: {pad}; border-bottom: 3px solid #15803D;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="vertical-align: middle;">
+                    {_hero_img_html(logo)}
+                  </td>
+                  <td align="right" style="vertical-align: middle;">
+                    <div style="font-size: 16px; font-weight: 700; color: #FFFFFF; line-height: 1.25;">
+                      {_escape(heading)}
+                    </div>
+                    {date_html}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+"""
+
+
 def build_alert_email(
     *,
     tenant: dict[str, Any],
@@ -705,6 +735,7 @@ def build_alert_email(
     movement = str(report.get("movement") or "").strip()
     line1, line2 = _summary_lines(risk, badges, kpis, window_label)
     subject = email_subject(region, tier, report_date)
+    syria_report = is_syria_region(region)
     logo = hero_logo_for(region)
     title_html = f"{_escape(product)} &ndash; {_escape(long_date)}" if long_date else _escape(product)
     cover = resolve_cover_image(report, pdf_bytes)
@@ -719,6 +750,7 @@ def build_alert_email(
             '<div style="margin-top: 4px; font-size: 13px; font-weight: 500; color: #6EE7B7; line-height: 1.3;">'
             f"{_escape(masthead_date)}</div>"
         )
+    masthead_html = "" if syria_report else _masthead_html(logo, heading, date_html, masthead_pad)
 
     if cover:
         briefing_html = _cover_html() + _quick_context_html(risk, context, movement)
@@ -739,26 +771,7 @@ def build_alert_email(
     <tr>
       <td align="center">
         <table role="presentation" width="{card_width}" cellpadding="0" cellspacing="0" border="0" style="max-width: {card_width}px; width: 100%; background-color: #FFFFFF; border: 1px solid #D6DFDA; border-radius: 6px; overflow: hidden;">
-
-          <!-- Tight Dark-Emerald Masthead -->
-          <tr>
-            <td style="background-color: #071A14; padding: {masthead_pad}; border-bottom: 3px solid #15803D;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td style="vertical-align: middle;">
-                    {_hero_img_html(logo)}
-                  </td>
-                  <td align="right" style="vertical-align: middle;">
-                    <div style="font-size: 16px; font-weight: 700; color: #FFFFFF; line-height: 1.25;">
-                      {_escape(heading)}
-                    </div>
-                    {date_html}
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
+{masthead_html}
           <!-- Tight Body -->
           <tr>
             <td style="padding: {body_pad};">
@@ -870,7 +883,7 @@ def build_alert_email(
     payload["_dry_run"] = not resend_configured()
     payload["_portal_url"] = portal_url
     payload["_tenant_name"] = tenant_name
-    payload["_hero_logo"] = logo["filename"]
+    payload["_hero_logo"] = "" if syria_report else logo["filename"]
     payload["_title_html"] = title_html
     payload["_product"] = product
     payload["_long_date"] = long_date
