@@ -921,6 +921,69 @@ def _resend_id_from_response(response: Any) -> str:
     return ""
 
 
+def send_password_reset(
+    *,
+    recipient: str,
+    reset_url: str,
+    http_post: HttpPost | None = None,
+) -> dict[str, Any]:
+    """Send a one-time password link. Never BCC, never log the token or URL."""
+    email = str(recipient or "").strip()
+    result = {"ok": False, "dry_run": not resend_configured(), "error": ""}
+    if not email or "@" not in email or not reset_url:
+        result["error"] = "missing recipient"
+        return result
+    tenant = portal_config.get_tenant(portal_config.DEFAULT_TENANT)
+    from_header = portal_config.from_header_for(tenant)
+    subject = "Set your Emerald Solutions portal password"
+    text = (
+        "A password reset was requested for the Emerald Solutions portal administrator account.\n\n"
+        "Open this one-time link to choose a new password. It expires in 30 minutes:\n"
+        f"{reset_url}\n\n"
+        "If you did not request this, you can ignore this message. The current password will stay the same.\n"
+    )
+    html_body = (
+        "<p>A password reset was requested for the Emerald Solutions portal administrator account.</p>"
+        "<p>Open this one-time link to choose a new password. It expires in 30 minutes:</p>"
+        f'<p><a href="{html.escape(reset_url, quote=True)}">{html.escape(reset_url)}</a></p>'
+        "<p>If you did not request this, you can ignore this message. The current password will stay the same.</p>"
+    )
+    if not resend_configured():
+        print("Portal password reset dry-run: RESEND_API_KEY is unset. The message was not sent.")
+        result["ok"] = True
+        return result
+    poster = http_post or requests.post
+    api_key = (os.environ.get("RESEND_API_KEY") or "").strip()
+    body = {
+        "from": from_header,
+        "to": [email],
+        "subject": subject,
+        "html": html_body,
+        "text": text,
+    }
+    try:
+        response = poster(
+            RESEND_URL,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            data=json.dumps(body),
+            timeout=20,
+        )
+        status = int(getattr(response, "status_code", 0) or 0)
+        if 200 <= status < 300:
+            result["ok"] = True
+            return result
+        result["error"] = f"HTTP {status}"
+        print(f"Portal password reset email was not sent: HTTP {status}.")
+        return result
+    except Exception as exc:
+        result["error"] = exc.__class__.__name__
+        print(f"Portal password reset email was not sent: {exc.__class__.__name__}.")
+        return result
+
+
 def send_alert(
     *,
     recipients: list[str],

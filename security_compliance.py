@@ -400,7 +400,10 @@ def install(app: Flask) -> None:
             if not (response.headers.get("Referrer-Policy") or "").strip():
                 response.headers["Referrer-Policy"] = REFERRER_POLICY
         else:
-            response.headers["Referrer-Policy"] = REFERRER_POLICY
+            if path.startswith("/portal/reset-password") or path.startswith("/portal/forgot-password"):
+                response.headers["Referrer-Policy"] = "no-referrer"
+            else:
+                response.headers["Referrer-Policy"] = REFERRER_POLICY
             response.headers["Content-Security-Policy"] = content_security_policy(path)
             response.headers["X-Frame-Options"] = "SAMEORIGIN"
         if https:

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Create or refresh portal bootstrap accounts from environment variables.
+"""Create portal bootstrap accounts from environment variables.
 
 Required for each account you want to seed:
   PORTAL_ADMIN_EMAIL + PORTAL_ADMIN_PASSWORD
   PORTAL_DEMO_EMAIL + PORTAL_DEMO_PASSWORD
 
 Passwords are hashed before they are stored. Nothing is written if the
-matching password variable is empty.
+matching password variable is empty. An existing account keeps the password
+already stored, including one chosen through the portal reset flow.
 """
 
 from __future__ import annotations

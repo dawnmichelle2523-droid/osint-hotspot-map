@@ -84,10 +84,14 @@ textarea { min-height: 96px; resize: vertical; }
   min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
 }
 .login-card { width: min(440px, 100%); padding: 28px 24px; text-align: center; }
+.login-card h1 { font-size: clamp(26px, 4.6vw, 34px); }
 .login-card img.stacked { width: min(240px, 70%); margin: 0 auto 16px; display: block; }
 .login-card form { text-align: left; display: grid; gap: 12px; margin-top: 18px; }
 .login-card label { font-size: 13px; font-weight: 700; color: var(--muted); }
 .error { color: var(--danger); font-weight: 700; }
+.notice { color: var(--accent); font-weight: 700; }
+.login-help { margin: 16px 0 0; }
+.login-card .hidden { display: none !important; }
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 16px; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: #042016; border-color: var(--accent); }
 .stack { display: grid; gap: 12px; }

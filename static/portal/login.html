@@ -17,6 +17,7 @@
       <h1>Sign in</h1>
       <p class="muted" id="login-copy">Published regional briefs and risk assessments for authorised Emerald Solutions recipients.</p>
       <p id="login-error" class="error hidden">Those credentials were not accepted.</p>
+      <p id="login-notice" class="notice hidden">Password saved. Sign in with your login email and the new password.</p>
       <form id="login-form" method="post" action="/portal/login">
         <input type="hidden" name="tenant" id="tenant" value="emerald">
         <input type="hidden" name="next" id="next" value="">
@@ -26,6 +27,7 @@
         <input id="password" name="password" type="password" autocomplete="current-password" required>
         <button class="btn primary" type="submit">Enter portal</button>
       </form>
+      <p class="login-help"><a href="/portal/forgot-password">Forgot or set password</a></p>
     </section>
   </main>
   <script>
@@ -34,6 +36,7 @@
     document.getElementById("next").value = next;
     if (params.get("tenant")) document.getElementById("tenant").value = params.get("tenant");
     if (params.get("error")) document.getElementById("login-error").classList.remove("hidden");
+    if (params.get("reset")) document.getElementById("login-notice").classList.remove("hidden");
     if (next.indexOf("/admin") === 0) {
       document.getElementById("login-kicker").textContent = "DAWN ADMIN";
       document.getElementById("login-copy").textContent = "Sign in to open the operations centre, reports dispatch dashboard and portal desk.";
