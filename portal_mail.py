@@ -725,7 +725,7 @@ def build_alert_email(
     label = report_label(report)
     label_html = _escape(label).replace("–", "&ndash;")
     tenant_name = str(tenant.get("name") or "Emerald Solutions")
-    from_email = portal_config.from_email_for(tenant)
+    from_email = portal_config.from_header_for(tenant)
     bcc_email = portal_config.bcc_email_for(tenant)
     reply_to = portal_config.reply_to_email_for(tenant)
     risk = _normalize_risk(_risk_rating(report))

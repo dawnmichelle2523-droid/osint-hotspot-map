@@ -198,7 +198,8 @@ class PortalTests(unittest.TestCase):
             report=report,
             portal_url="https://emerald-georisk.com/",
         )
-        self.assertEqual(payload["from"], "riskdesk@emerald-georisk.com")
+        self.assertEqual(payload["from"], "Emerald Solutions Risk Desk <riskdesk@emerald-georisk.com>")
+        self.assertNotIn("Syria Risk Desk", payload["from"])
         self.assertEqual(payload["bcc"], ["dmillyard@emerald-solutions.com"])
         self.assertEqual(payload["reply_to"], "dmillyard@emerald-solutions.com")
         self.assertEqual(payload["subject"], "Emerald Solutions Syria Daily Brief – 26 December 2026")
@@ -257,7 +258,7 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(published.status_code, 200)
         # Already published; notify still runs and should call Resend.
         self.assertEqual(captured.get("url"), "https://api.resend.com/emails")
-        self.assertEqual(captured["body"]["from"], "riskdesk@emerald-georisk.com")
+        self.assertEqual(captured["body"]["from"], "Emerald Solutions Risk Desk <riskdesk@emerald-georisk.com>")
         self.assertEqual(captured["body"]["to"], ["desk@example.test"])
         self.assertEqual(captured["body"]["bcc"], ["dmillyard@emerald-solutions.com"])
         self.assertEqual(captured["body"]["reply_to"], "dmillyard@emerald-solutions.com")
@@ -279,6 +280,7 @@ class PortalTests(unittest.TestCase):
         )
         self.assertEqual(saved.status_code, 200, saved.get_data(as_text=True))
         settings = saved.get_json()["settings"]
+        self.assertEqual(settings["from_email"], "Emerald Solutions Risk Desk <riskdesk@emerald-georisk.com>")
         self.assertEqual(settings["effective_bcc_email"], "dmillyard@emerald-solutions.com")
         self.assertEqual(settings["effective_reply_to_email"], "dmillyard@emerald-solutions.com")
         tenant = {

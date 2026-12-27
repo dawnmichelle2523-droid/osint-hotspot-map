@@ -51,7 +51,7 @@ Dawn can publish a finished PDF directly from Claude Ultra:
 3. Authentication: request header `Authorization` with value `Bearer <PORTAL_API_KEY>`, or the query token above.
 4. After connecting, Claude can call `publish_report`, `list_reports`, and `approve_and_publish_report`.
 
-`publish_report` stores the PDF, creates the report, and if `status` is `published` and `notify_subscribers` is true, sends the Resend alert from `FROM_EMAIL` (default `riskdesk@emerald-georisk.com`) with `bcc` and `reply_to` locked to `BCC_EMAIL` / `REPLY_TO_EMAIL` (Emerald default `dmillyard@emerald-solutions.com`). Optional briefing fields `risk_rating`, `rating_badges`, `window_label`, `kpis`, `movement`, `watch_72h`, `access`, `quick_context`, `summary`, `cover_image_base64`, and `cover_image_mime` are stored when provided and omitted from the email when absent. When a JPEG or PNG cover is supplied, or Page 1 can be rendered from the PDF, the alert embeds that cover as an inline CID image with a Quick Context box. If no cover is available, the email keeps the existing text-only risk, key points, and movement layout. Each send is written to the Admin delivery log, including the recipient name, per-recipient status, and Resend message ID. Dawn can review every report and delivery on `/admin/reports`. Drafts stay hidden until Dawn clicks Publish in Admin or Claude calls `approve_and_publish_report`.
+`publish_report` stores the PDF, creates the report, and if `status` is `published` and `notify_subscribers` is true, sends the Resend alert from `Emerald Solutions Risk Desk <FROM_EMAIL>` (default mailbox `riskdesk@emerald-georisk.com`) with `bcc` and `reply_to` locked to `BCC_EMAIL` / `REPLY_TO_EMAIL` (Emerald default `dmillyard@emerald-solutions.com`). Optional briefing fields `risk_rating`, `rating_badges`, `window_label`, `kpis`, `movement`, `watch_72h`, `access`, `quick_context`, `summary`, `cover_image_base64`, and `cover_image_mime` are stored when provided and omitted from the email when absent. When a JPEG or PNG cover is supplied, or Page 1 can be rendered from the PDF, the alert embeds that cover as an inline CID image with a Quick Context box. If no cover is available, the email keeps the existing text-only risk, key points, and movement layout. Each send is written to the Admin delivery log, including the recipient name, per-recipient status, and Resend message ID. Dawn can review every report and delivery on `/admin/reports`. Drafts stay hidden until Dawn clicks Publish in Admin or Claude calls `approve_and_publish_report`.
 
 The same workflow is available without Claude:
 
@@ -71,7 +71,7 @@ curl -X POST https://georiskglobal.com/api/v1/reports \
 | `PORTAL_ADMIN_EMAIL` / `PORTAL_ADMIN_PASSWORD` | Dawn's admin account. |
 | `PORTAL_DEMO_EMAIL` / `PORTAL_DEMO_PASSWORD` | Optional first client account. |
 | `RESEND_API_KEY` | Sends subscriber alerts. If unset, delivery is logged as a dry run. |
-| `FROM_EMAIL` | Defaults to `riskdesk@emerald-georisk.com`. |
+| `FROM_EMAIL` | Mailbox for subscriber alerts. Defaults to `riskdesk@emerald-georisk.com`. Outgoing mail uses the display name `Emerald Solutions Risk Desk`. |
 | `BCC_EMAIL` | Locked BCC on every client report email. Emerald defaults to `dmillyard@emerald-solutions.com`. |
 | `REPLY_TO_EMAIL` | Locked Reply-To on every client report email. Emerald defaults to `dmillyard@emerald-solutions.com`. |
 | `BLOB_READ_WRITE_TOKEN` | Private Vercel Blob token. Required in production so PDFs and the portal database survive serverless cold starts. |

@@ -25,6 +25,7 @@ for _name in ("PREVIEW_PASSWORD", "PREVIEW_USER", "BASIC_AUTH_PASSWORD", "BASIC_
 
 import app as app_module
 import portal_auth
+import portal_config
 import portal_mail
 import portal_store
 
@@ -86,6 +87,43 @@ class PortalEmailTests(unittest.TestCase):
             self.assertEqual(payload["subject"], expected)
             self.assertNotIn("Brief Brief", payload["subject"])
             self.assertNotIn(" · ", payload["subject"])
+            self.assertEqual(
+                payload["from"],
+                "Emerald Solutions Risk Desk <riskdesk@emerald-georisk.com>",
+            )
+            self.assertNotIn("Syria Risk Desk", payload["from"])
+
+    def test_from_header_uses_risk_desk_display_name_for_every_region(self):
+        expected_from = "Emerald Solutions Risk Desk <riskdesk@emerald-georisk.com>"
+        for region, tier in (
+            ("Syria", "Daily Brief"),
+            ("Iraq", "Weekly Brief"),
+            ("Middle East", "Risk Assessment"),
+        ):
+            payload = portal_mail.build_alert_email(
+                tenant=TENANT,
+                report=_report(region=region, tier=tier),
+                portal_url="https://emerald-georisk.com/",
+            )
+            self.assertEqual(payload["from"], expected_from)
+            self.assertNotIn("Syria Risk Desk", payload["from"])
+            self.assertTrue(payload["subject"].startswith("Emerald Solutions "))
+            self.assertIn(region if region != "Middle East" else "Middle East", payload["subject"])
+
+        with patch.dict(
+            os.environ,
+            {"FROM_EMAIL": "Emerald Solutions Syria Risk Desk <riskdesk@emerald-georisk.com>"},
+        ):
+            rewritten = portal_mail.build_alert_email(
+                tenant=TENANT,
+                report=_report(),
+                portal_url="https://emerald-georisk.com/",
+            )
+        self.assertEqual(rewritten["from"], expected_from)
+        self.assertEqual(
+            portal_config.from_header_for(TENANT),
+            expected_from,
+        )
 
     def test_masthead_heading_is_plain_uk_desk_style(self):
         payload = portal_mail.build_alert_email(

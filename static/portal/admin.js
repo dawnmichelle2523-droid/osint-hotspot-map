@@ -134,7 +134,7 @@
 
   function renderSettings() {
     const settings = state.settings || {};
-    document.getElementById("settings-from").value = settings.from_email || "riskdesk@emerald-georisk.com";
+    document.getElementById("settings-from").value = settings.from_email || "Emerald Solutions Risk Desk <riskdesk@emerald-georisk.com>";
     document.getElementById("settings-bcc").value = settings.bcc_email || "";
     document.getElementById("settings-reply").value = settings.reply_to_email || "";
     document.getElementById("settings-effective").textContent =

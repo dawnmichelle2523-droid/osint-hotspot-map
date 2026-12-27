@@ -7,6 +7,7 @@ as `georiskglobal` can be added here without changing routing or storage.
 from __future__ import annotations
 
 import os
+from email.utils import formataddr, parseaddr
 from typing import Any
 
 REGIONS = (
@@ -29,6 +30,7 @@ STATUSES = ("draft", "held", "published")
 CLIENT_VISIBLE_STATUSES = frozenset({"published"})
 
 DEFAULT_FROM_EMAIL = "riskdesk@emerald-georisk.com"
+DEFAULT_FROM_NAME = "Emerald Solutions Risk Desk"
 DEFAULT_EMERALD_OPS_EMAIL = "dmillyard@emerald-solutions.com"
 DEFAULT_TENANT = "emerald"
 MAX_PDF_BYTES = 15 * 1024 * 1024
@@ -180,13 +182,33 @@ def portal_link(tenant_slug: str, request_origin: str = "") -> str:
     return origin.rstrip("/") + str(tenant.get("portal_path") or "/portal/emerald")
 
 
+def _mailbox_address(value: object) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    _name, addr = parseaddr(text)
+    mailbox = (addr or "").strip()
+    if mailbox and "@" in mailbox and " " not in mailbox:
+        return mailbox
+    if "@" in text and " " not in text and "<" not in text:
+        return text
+    return ""
+
+
 def from_email_for(tenant: dict[str, Any] | None) -> str:
     configured = (os.environ.get("FROM_EMAIL") or "").strip()
     if configured:
-        return configured
+        return _mailbox_address(configured) or configured
     if tenant and tenant.get("from_email"):
-        return str(tenant["from_email"])
+        raw = str(tenant["from_email"])
+        return _mailbox_address(raw) or raw
     return DEFAULT_FROM_EMAIL
+
+
+def from_header_for(tenant: dict[str, Any] | None) -> str:
+    """RFC From header for outgoing briefing/report emails."""
+    mailbox = _mailbox_address(from_email_for(tenant)) or DEFAULT_FROM_EMAIL
+    return formataddr((DEFAULT_FROM_NAME, mailbox))
 
 
 def _clean_email(value: object) -> str:
