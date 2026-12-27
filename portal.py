@@ -27,6 +27,7 @@ from flask import (
 import portal_auth
 import portal_config
 import portal_mcp
+import portal_ops
 import portal_service
 import portal_store
 
@@ -213,6 +214,14 @@ def portal_admin_reports() -> Response:
     return _admin_page_or_login(request.path, "reports.html")
 
 
+@portal_bp.get("/admin/ops")
+@portal_bp.get("/admin/dashboard")
+@portal_bp.get("/portal/admin/ops")
+@portal_bp.get("/portal/admin/dashboard")
+def portal_admin_ops() -> Response:
+    return _admin_page_or_login(request.path, "ops.html")
+
+
 @portal_bp.get("/portal/reports/<report_id>")
 def portal_report_view(report_id: str) -> Response:
     user = portal_auth.current_user()
@@ -341,6 +350,55 @@ def _admin_dispatch_payload() -> Response:
 @portal_bp.get("/api/v1/admin/dispatch")
 def admin_dispatch() -> Response:
     return _admin_dispatch_payload()
+
+
+def _ops_dashboard_payload() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    user = actor or {}
+    tenant = (request.args.get("tenant") or user.get("tenant") or "emerald").strip().lower()
+    if portal_config.get_tenant(tenant) is None:
+        return jsonify({"ok": False, "message": "Unknown tenant."}), 400
+    response = jsonify(portal_ops.dashboard_payload(tenant))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/portal/api/admin/ops")
+@portal_bp.get("/admin/api/ops")
+def admin_ops_dashboard() -> Response:
+    return _ops_dashboard_payload()
+
+
+@portal_bp.post("/api/v1/ops-snapshot")
+@portal_bp.post("/api/v1/ops/snapshot")
+def api_ops_snapshot() -> Response:
+    if not portal_auth.request_has_api_key():
+        user = portal_auth.current_user()
+        if user is None:
+            return jsonify({"ok": False, "message": "PORTAL_API_KEY is required."}), 401
+        if user.get("role") != "admin":
+            return jsonify({"ok": False, "message": "Administrator access is required."}), 403
+        return jsonify({"ok": False, "message": "PORTAL_API_KEY is required."}), 401
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "message": "The ingest body must be a JSON object."}), 400
+    tenant = (payload.get("tenant") or request.args.get("tenant") or "emerald").strip().lower()
+    try:
+        snapshot = portal_ops.ingest_snapshot(payload, tenant)
+    except portal_ops.OpsError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify(
+        {
+            "ok": True,
+            "tenant": tenant,
+            "updated_at": snapshot.get("updated_at"),
+            "updated_areas": snapshot.get("updated_areas") or [],
+            "updated_sections": snapshot.get("updated_sections") or [],
+            "snapshot": snapshot,
+        }
+    )
 
 
 def _metadata_from_request() -> tuple[dict, bytes | None]:

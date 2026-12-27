@@ -21,7 +21,9 @@ The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071
 | Path alias | `https://georiskglobal.com/portal/emerald` or `/emerald` |
 | Admin | `/portal/admin` or `/admin` |
 | Reports dispatch | `/admin/reports` or `/admin/dispatch` |
+| Operations centre | `/admin/ops` or `/admin/dashboard` |
 | Publish API | `POST /api/v1/reports` |
+| Desk snapshot ingest | `POST /api/v1/ops-snapshot` |
 | Claude connector | `https://emerald-georisk.com/mcp` |
 
 Attach `emerald-georisk.com` to the Vercel project when DNS is ready. Until then, use `/portal/emerald` on the existing host.
@@ -39,6 +41,21 @@ python3 scripts/portal_seed.py
 ```
 
 The same variables are read on process start, so a Vercel deploy can create the accounts automatically.
+
+### Operations centre
+
+`/admin/ops` is a private big-screen dashboard for the daily operator. It uses the same admin sign-in as `/admin/reports`. The page reads `GET /portal/api/admin/ops`. Verified desk findings are not invented in this repository: if no snapshot has been ingested, the screen says so. Live OSINT events appear separately and are labelled as unverified reported events.
+
+Post a desk snapshot with the existing portal API key:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/ops-snapshot \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"merge","area":"dez","rating":"High","headlines":[{"title":"Example headline","detail":"Example detail","source":"Desk notes"}]}'
+```
+
+`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored snapshot. Partial updates may include any of `as_of`, `snapshot_label`, `callout`, `desks`, `schedule`, `platform`, or `areas`. Area ids are `syria`, `dez`, `me`, `iraq`, `sudan`, `mali` and `saudi`. Inside an area, send only the fields that changed: `rating`, `rating_note`, `ratings`, `headlines`, `counts`, `trend`, `pins`, `triggers`, `air`. A shorthand form also accepts `"area": "syria"` plus those fields at the top level.
 
 ### Publish from Claude.ai
 
