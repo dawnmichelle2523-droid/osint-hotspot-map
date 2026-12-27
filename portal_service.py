@@ -162,6 +162,7 @@ BRIEFING_META_KEYS = (
     "quick_context",
     "summary",
     "cover_image_mime",
+    "from_name",
 )
 
 
@@ -254,6 +255,9 @@ def clean_briefing_meta(metadata: dict[str, Any]) -> dict[str, Any]:
         text = _clean_text(metadata.get(key), 600)
         if text:
             meta[key] = text
+    from_name = portal_config.clean_from_name(metadata.get("fromName") or metadata.get("from_name"))
+    if from_name:
+        meta["from_name"] = from_name
     return meta
 
 

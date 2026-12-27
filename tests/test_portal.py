@@ -198,8 +198,7 @@ class PortalTests(unittest.TestCase):
             report=report,
             portal_url="https://emerald-georisk.com/",
         )
-        self.assertEqual(payload["from"], "Emerald Solutions Risk Desk <riskdesk@emerald-georisk.com>")
-        self.assertNotIn("Syria Risk Desk", payload["from"])
+        self.assertEqual(payload["from"], "Emerald Solutions Syria Risk Desk <riskdesk@emerald-georisk.com>")
         self.assertEqual(payload["bcc"], ["dmillyard@emerald-solutions.com"])
         self.assertEqual(payload["reply_to"], "dmillyard@emerald-solutions.com")
         self.assertEqual(payload["subject"], "Emerald Solutions Syria Daily Brief – 26 December 2026")
@@ -258,7 +257,7 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(published.status_code, 200)
         # Already published; notify still runs and should call Resend.
         self.assertEqual(captured.get("url"), "https://api.resend.com/emails")
-        self.assertEqual(captured["body"]["from"], "Emerald Solutions Risk Desk <riskdesk@emerald-georisk.com>")
+        self.assertEqual(captured["body"]["from"], "Emerald Solutions Syria Risk Desk <riskdesk@emerald-georisk.com>")
         self.assertEqual(captured["body"]["to"], ["desk@example.test"])
         self.assertEqual(captured["body"]["bcc"], ["dmillyard@emerald-solutions.com"])
         self.assertEqual(captured["body"]["reply_to"], "dmillyard@emerald-solutions.com")
@@ -296,6 +295,56 @@ class PortalTests(unittest.TestCase):
         )
         self.assertEqual(payload["bcc"], ["dmillyard@emerald-solutions.com"])
         self.assertEqual(payload["reply_to"], "dmillyard@emerald-solutions.com")
+        self.assertEqual(payload["from"], "Emerald Solutions Syria Risk Desk <riskdesk@emerald-georisk.com>")
+
+    def test_published_from_header_follows_report_and_from_name_override(self):
+        portal_store.upsert_subscriber(
+            tenant="emerald",
+            email="me@example.test",
+            regions=["Middle East"],
+            tiers=["Daily Brief"],
+        )
+        portal_store.upsert_subscriber(
+            tenant="emerald",
+            email="iraq@example.test",
+            regions=["Iraq"],
+            tiers=["Daily Brief"],
+        )
+        captured = []
+
+        def fake_post(url, headers=None, data=None, timeout=None):
+            captured.append(json.loads(data))
+
+            class Result:
+                status_code = 200
+                text = '{"id":"email_from"}'
+
+            return Result()
+
+        with patch.dict(os.environ, {"RESEND_API_KEY": "re_test_key"}):
+            with patch("portal_mail.requests.post", side_effect=fake_post):
+                middle_east = self._publish(
+                    region="Middle East",
+                    title="Middle East daily",
+                    status="published",
+                    notify_subscribers=True,
+                    filename="me-daily.pdf",
+                )
+                iraq = self._publish(
+                    region="Iraq",
+                    title="Iraq daily",
+                    status="published",
+                    notify_subscribers=True,
+                    filename="iraq-daily.pdf",
+                    fromName="Emerald Solutions Iraq Desk",
+                )
+        self.assertEqual(middle_east.status_code, 201, middle_east.get_data(as_text=True))
+        self.assertEqual(iraq.status_code, 201, iraq.get_data(as_text=True))
+        from_headers = [item["from"] for item in captured]
+        self.assertIn("Emerald Solutions Middle East Risk Desk <riskdesk@emerald-georisk.com>", from_headers)
+        self.assertIn("Emerald Solutions Iraq Desk <riskdesk@emerald-georisk.com>", from_headers)
+        stored = portal_store.get_report(iraq.get_json()["report_id"])
+        self.assertEqual(stored.get("from_name"), "Emerald Solutions Iraq Desk")
 
 
 class PortalMapRegressionTests(unittest.TestCase):

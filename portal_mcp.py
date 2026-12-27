@@ -107,6 +107,14 @@ TOOLS = [
                     "enum": ["image/jpeg", "image/png"],
                     "description": "MIME type for cover_image_base64.",
                 },
+                "fromName": {
+                    "type": "string",
+                    "description": "Optional sender display name override for the subscriber email.",
+                },
+                "from_name": {
+                    "type": "string",
+                    "description": "Alias for fromName.",
+                },
             },
             "required": ["region", "tier", "title", "headlines"],
         },
