@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operations centre — Emerald Solutions</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/portal/ops.css">
+</head>
+<body class="ops-body">
+  <a class="skip" href="#ops-main">Skip to operations picture</a>
+  <div class="ops-shell" id="ops-main">
+    <header class="ops-top">
+      <div class="ops-brand">
+        <img class="logo-georisk" src="/static/logo-horizontal.png" alt="GeoRiskGlobal">
+        <img class="logo-emerald" src="/static/portal/emerald-solutions-group-logo-dark-horizontal.png" alt="Emerald Solutions Group">
+        <div>
+          <p class="kicker">EMERALD OPERATIONS CENTRE</p>
+          <h1>Daily picture</h1>
+        </div>
+      </div>
+      <div class="ops-live" id="live-indicator" data-state="waiting">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="live-label">Connecting</span>
+      </div>
+      <div class="ops-clocks" aria-live="off">
+        <div>
+          <p class="clock-label">United Kingdom</p>
+          <p class="clock-value" id="clock-uk">--:--:--</p>
+        </div>
+        <div>
+          <p class="clock-label">Damascus</p>
+          <p class="clock-value" id="clock-damascus">--:--:--</p>
+        </div>
+      </div>
+      <div class="ops-meta">
+        <p id="last-updated">Last updated: waiting for data</p>
+        <p id="stale-banner" class="stale-banner hidden">Data is stale</p>
+        <div class="ops-actions">
+          <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
+          <a class="btn ghost" href="/admin/reports">Reports</a>
+          <a class="btn ghost" href="/portal/logout">Sign out</a>
+        </div>
+      </div>
+    </header>
+
+    <nav class="ops-areas" id="area-filters" aria-label="Areas">
+      <button class="chip is-active" type="button" data-area="all">All areas</button>
+      <button class="chip" type="button" data-area="syria">Syria</button>
+      <button class="chip" type="button" data-area="dez">Deir ez-Zor</button>
+      <button class="chip" type="button" data-area="me">Middle East</button>
+      <button class="chip" type="button" data-area="iraq">Iraq</button>
+      <button class="chip" type="button" data-area="sudan">Sudan</button>
+      <button class="chip" type="button" data-area="mali">Mali &amp; Côte d'Ivoire</button>
+      <button class="chip" type="button" data-area="saudi">Saudi Arabia</button>
+    </nav>
+
+    <p class="desk-empty hidden" id="desk-empty">No desk snapshot has been ingested yet. Verified desk findings will appear here after an authenticated ingest.</p>
+    <p class="callout hidden" id="callout"></p>
+
+    <section class="ops-grid">
+      <aside class="glass panel-risk" aria-label="Risk ratings">
+        <div class="panel-head">
+          <h2>Risk ratings</h2>
+          <p>Verified desk findings</p>
+        </div>
+        <div class="gauge-grid" id="gauge-grid"></div>
+        <div class="spark-block">
+          <p class="mini-label" id="spark-label">Mapped items</p>
+          <svg class="sparkline" id="sparkline" viewBox="0 0 240 48" role="img" aria-label="Trend sparkline"></svg>
+        </div>
+        <div class="count-row" id="count-row"></div>
+      </aside>
+
+      <section class="glass panel-map" aria-label="Incident map">
+        <div class="panel-head map-head">
+          <div>
+            <h2>Incident map</h2>
+            <p>Verified desk pins sit apart from unverified reported events</p>
+          </div>
+          <div class="legend">
+            <span><i class="dot verified"></i> Desk finding</span>
+            <span><i class="dot unverified"></i> Unverified reported event</span>
+          </div>
+        </div>
+        <div id="ops-map" role="application" aria-label="Geolocated incidents"></div>
+        <p class="map-caption" id="map-caption">Positions are approximate.</p>
+      </section>
+
+      <aside class="glass panel-side">
+        <div class="side-block headlines-block">
+          <div class="panel-head">
+            <h2>Headlines</h2>
+            <p>Verified desk findings</p>
+          </div>
+          <ol class="headline-list" id="headline-list"></ol>
+        </div>
+        <div class="side-block">
+          <div class="panel-head tight">
+            <h2>Triggers and tripwires</h2>
+          </div>
+          <ul class="trigger-list" id="trigger-list"></ul>
+        </div>
+        <div class="side-block">
+          <div class="panel-head tight">
+            <h2>Airports and airspace</h2>
+          </div>
+          <ul class="air-list" id="air-list"></ul>
+        </div>
+      </aside>
+    </section>
+
+    <section class="ops-bottom">
+      <section class="glass panel-desks" aria-label="Desk status today">
+        <div class="panel-head">
+          <h2>Desks today</h2>
+          <p>Production, sends and holds</p>
+        </div>
+        <div class="desk-grid" id="desk-grid"></div>
+      </section>
+      <section class="glass panel-schedule" aria-label="Schedule and platform">
+        <div class="panel-head">
+          <h2>Schedule and platform</h2>
+          <p>Desk runs and GeoRiskGlobal status</p>
+        </div>
+        <div class="schedule-split">
+          <ul class="schedule-list" id="schedule-list"></ul>
+          <ul class="platform-list" id="platform-list"></ul>
+        </div>
+      </section>
+    </section>
+
+    <section class="ticker glass" aria-label="Unverified reported events">
+      <div class="ticker-label">
+        <span class="live-dot small" aria-hidden="true"></span>
+        Unverified reported events
+      </div>
+      <div class="ticker-track" id="ticker-track">
+        <p class="ticker-empty">Waiting for the live reported-events feed.</p>
+      </div>
+    </section>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/portal/ops.js" defer></script>
+</body>
+</html>

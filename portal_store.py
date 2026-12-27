@@ -300,6 +300,11 @@ def init_db() -> None:
                     ON delivery_logs(tenant, created_at);
                 CREATE INDEX IF NOT EXISTS idx_logs_report
                     ON delivery_logs(report_id, created_at);
+                CREATE TABLE IF NOT EXISTS ops_snapshots (
+                    tenant TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
             columns = {row[1] for row in conn.execute("PRAGMA table_info(reports)").fetchall()}
@@ -1027,6 +1032,59 @@ def list_delivery_logs_for_reports(report_ids: list[str]) -> dict[str, list[dict
         if item:
             grouped.setdefault(item["report_id"], []).append(item)
     return grouped
+
+
+def get_ops_snapshot(tenant: str) -> dict[str, Any] | None:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    if not slug:
+        return None
+    with _LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT payload, updated_at FROM ops_snapshots WHERE tenant = ?",
+                (slug,),
+            ).fetchone()
+        finally:
+            conn.close()
+    if row is None:
+        return None
+    try:
+        payload = json.loads(row["payload"] or "{}")
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    payload["updated_at"] = payload.get("updated_at") or row["updated_at"]
+    return payload
+
+
+def save_ops_snapshot(tenant: str, payload: dict[str, Any]) -> dict[str, Any]:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    if not slug:
+        raise ValueError("A tenant is required.")
+    now = utc_now()
+    stored = dict(payload)
+    stored["updated_at"] = stored.get("updated_at") or now
+    raw = json.dumps(stored, ensure_ascii=False)
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO ops_snapshots (tenant, payload, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(tenant) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
+                """,
+                (slug, raw, stored["updated_at"]),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return stored
 
 
 def reset_for_tests(folder: Path) -> None:

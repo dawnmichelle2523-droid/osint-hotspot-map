@@ -1,0 +1,662 @@
+"""Operations-centre snapshot ingest and dashboard payload.
+
+Verified desk findings are produced outside this repository. An authenticated
+caller posts a JSON snapshot; the portal stores it and the admin dashboard
+reads it. Live OSINT events are attached separately and labelled unverified.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import portal_config
+import portal_store
+
+UK = ZoneInfo("Europe/London")
+DAMASCUS = ZoneInfo("Asia/Damascus")
+
+AREAS: tuple[tuple[str, str], ...] = (
+    ("syria", "Syria"),
+    ("dez", "Deir ez-Zor"),
+    ("me", "Middle East"),
+    ("iraq", "Iraq"),
+    ("sudan", "Sudan"),
+    ("mali", "Mali & Côte d'Ivoire"),
+    ("saudi", "Saudi Arabia"),
+)
+AREA_IDS = tuple(item[0] for item in AREAS)
+AREA_NAMES = {item[0]: item[1] for item in AREAS}
+AREA_ALIASES = {
+    "syria": "syria",
+    "dez": "dez",
+    "deir ez-zor": "dez",
+    "deir ezzor": "dez",
+    "deir ez zor": "dez",
+    "me": "me",
+    "middle east": "me",
+    "iraq": "iraq",
+    "sudan": "sudan",
+    "mali": "mali",
+    "mali & côte d'ivoire": "mali",
+    "mali and cote d'ivoire": "mali",
+    "saudi": "saudi",
+    "saudi arabia": "saudi",
+}
+
+AREA_SECTIONS = (
+    "rating",
+    "rating_note",
+    "ratings",
+    "headlines",
+    "counts",
+    "trend",
+    "pins",
+    "triggers",
+    "air",
+)
+TOP_SECTIONS = (
+    "as_of",
+    "snapshot_label",
+    "callout",
+    "areas",
+    "desks",
+    "schedule",
+    "platform",
+)
+
+ME_COUNTRIES = {
+    "lebanon",
+    "israel",
+    "palestine",
+    "jordan",
+    "iran",
+    "yemen",
+    "bahrain",
+    "kuwait",
+    "qatar",
+    "uae",
+    "united arab emirates",
+    "oman",
+    "maritime",
+    "syria",
+    "iraq",
+    "saudi arabia",
+}
+MALI_COUNTRIES = {"mali", "ivory coast", "côte d'ivoire", "cote d'ivoire", "cote divoire"}
+
+DESK_STALE_AFTER = timedelta(hours=18)
+LIVE_STALE_AFTER = timedelta(minutes=20)
+MAX_LIST = 80
+MAX_TEXT = 600
+MAX_LABEL = 160
+
+
+class OpsError(ValueError):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+def _text(value: object, limit: int = MAX_TEXT) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def _area_id(value: object) -> str | None:
+    key = _text(value, 80).lower()
+    return AREA_ALIASES.get(key)
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def format_uk(moment: datetime | None) -> str:
+    if moment is None:
+        return ""
+    return moment.astimezone(UK).strftime("%d %b %Y, %H:%M UK")
+
+
+def format_damascus(moment: datetime | None) -> str:
+    if moment is None:
+        return ""
+    return moment.astimezone(DAMASCUS).strftime("%d %b %Y, %H:%M Damascus")
+
+
+def parse_stamp(value: object) -> datetime | None:
+    text = _text(value, 40)
+    if not text:
+        return None
+    raw = text.replace("Z", "+00:00")
+    try:
+        moment = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
+def empty_snapshot() -> dict[str, Any]:
+    return {
+        "as_of": "",
+        "snapshot_label": "",
+        "callout": "",
+        "areas": {area_id: _empty_area(area_id) for area_id in AREA_IDS},
+        "desks": [],
+        "schedule": [],
+        "platform": {"note": "", "sites": []},
+        "updated_at": "",
+        "updated_areas": [],
+        "updated_sections": [],
+    }
+
+
+def _empty_area(area_id: str) -> dict[str, Any]:
+    return {
+        "id": area_id,
+        "name": AREA_NAMES[area_id],
+        "rating": "",
+        "rating_note": "",
+        "ratings": [],
+        "headlines": [],
+        "counts": [],
+        "trend": [],
+        "pins": [],
+        "triggers": [],
+        "air": [],
+        "updated_at": "",
+    }
+
+
+def _clean_rating_row(item: object) -> dict[str, str] | None:
+    if not isinstance(item, dict):
+        return None
+    place = _text(item.get("place"), MAX_LABEL)
+    rating = _text(item.get("rating"), 40)
+    if not place and not rating:
+        return None
+    return {
+        "place": place,
+        "rating": rating,
+        "change": _text(item.get("change")),
+        "source": _text(item.get("source"), MAX_LABEL),
+    }
+
+
+def _clean_headline(item: object) -> dict[str, str] | None:
+    if not isinstance(item, dict):
+        return None
+    title = _text(item.get("title"), MAX_LABEL)
+    if not title:
+        return None
+    return {
+        "title": title,
+        "detail": _text(item.get("detail")),
+        "source": _text(item.get("source"), MAX_LABEL),
+    }
+
+
+def _clean_count(item: object) -> dict[str, Any] | None:
+    if not isinstance(item, dict):
+        return None
+    measure = _text(item.get("measure"), MAX_LABEL)
+    value = _text(item.get("value"), MAX_LABEL)
+    if not measure and not value:
+        return None
+    numeric = item.get("numeric")
+    try:
+        numeric_value = float(numeric) if numeric is not None and numeric != "" else None
+    except (TypeError, ValueError):
+        numeric_value = None
+    row: dict[str, Any] = {
+        "measure": measure,
+        "value": value,
+        "source": _text(item.get("source"), MAX_LABEL),
+    }
+    if numeric_value is not None:
+        row["numeric"] = numeric_value
+    return row
+
+
+def _clean_trend(item: object) -> dict[str, Any] | None:
+    if not isinstance(item, dict):
+        return None
+    label = _text(item.get("label"), 40)
+    try:
+        value = float(item.get("value"))
+    except (TypeError, ValueError):
+        return None
+    if not label:
+        return None
+    return {"label": label, "value": value}
+
+
+def _clean_pin(item: object, area_id: str) -> dict[str, Any] | None:
+    if not isinstance(item, dict):
+        return None
+    try:
+        lat = float(item.get("lat"))
+        lng = float(item.get("lng"))
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return None
+    label = _text(item.get("label"), MAX_LABEL)
+    if not label:
+        return None
+    pin_id = _text(item.get("id"), 40) or f"{area_id}-{label[:24]}"
+    return {
+        "id": pin_id,
+        "lat": lat,
+        "lng": lng,
+        "label": label,
+        "detail": _text(item.get("detail")),
+        "kind": _text(item.get("kind"), 80),
+        "area": area_id,
+        "layer": "verified",
+    }
+
+
+def _clean_trigger(item: object) -> dict[str, str] | None:
+    if not isinstance(item, dict):
+        return None
+    trigger = _text(item.get("trigger"))
+    if not trigger:
+        return None
+    return {
+        "place": _text(item.get("place"), MAX_LABEL),
+        "trigger": trigger,
+        "status": _text(item.get("status"), MAX_LABEL),
+    }
+
+
+def _clean_air(item: object) -> dict[str, str] | None:
+    if not isinstance(item, dict):
+        return None
+    place = _text(item.get("place"), MAX_LABEL)
+    if not place:
+        return None
+    return {
+        "place": place,
+        "status": _text(item.get("status"), 40),
+        "detail": _text(item.get("detail")),
+    }
+
+
+def _clean_desk(item: object) -> dict[str, str] | None:
+    if not isinstance(item, dict):
+        return None
+    desk = _text(item.get("desk"), MAX_LABEL)
+    if not desk:
+        return None
+    return {
+        "desk": desk,
+        "produced": _text(item.get("produced"), MAX_LABEL),
+        "outcome": _text(item.get("outcome"), 40),
+        "detail": _text(item.get("detail")),
+        "hold": _text(item.get("hold"), MAX_LABEL),
+    }
+
+
+def _clean_schedule(item: object) -> dict[str, str] | None:
+    if not isinstance(item, dict):
+        return None
+    run = _text(item.get("run"), MAX_LABEL)
+    if not run:
+        return None
+    return {
+        "run": run,
+        "when": _text(item.get("when"), MAX_LABEL),
+        "today": _text(item.get("today")),
+    }
+
+
+def _clean_site(item: object) -> dict[str, str] | None:
+    if not isinstance(item, dict):
+        return None
+    site = _text(item.get("site"), MAX_LABEL)
+    if not site:
+        return None
+    return {
+        "site": site,
+        "state": _text(item.get("state"), 40),
+        "last": _text(item.get("last"), MAX_LABEL),
+        "detail": _text(item.get("detail")),
+    }
+
+
+def _clean_list(raw: object, cleaner, limit: int = MAX_LIST) -> list:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise OpsError("Each list field must be a JSON array.")
+    rows = []
+    for item in raw[:limit]:
+        cleaned = cleaner(item)
+        if cleaned:
+            rows.append(cleaned)
+    return rows
+
+
+def _clean_area_patch(area_id: str, raw: object) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise OpsError(f"Area '{area_id}' must be a JSON object.")
+    patch: dict[str, Any] = {}
+    if "rating" in raw:
+        patch["rating"] = _text(raw.get("rating"), 40)
+    if "rating_note" in raw:
+        patch["rating_note"] = _text(raw.get("rating_note"))
+    if "ratings" in raw:
+        patch["ratings"] = _clean_list(raw.get("ratings"), _clean_rating_row)
+    if "headlines" in raw:
+        patch["headlines"] = _clean_list(raw.get("headlines"), _clean_headline)
+    if "counts" in raw:
+        patch["counts"] = _clean_list(raw.get("counts"), _clean_count)
+    if "trend" in raw:
+        patch["trend"] = _clean_list(raw.get("trend"), _clean_trend, 31)
+    if "pins" in raw:
+        patch["pins"] = _clean_list(raw.get("pins"), lambda item: _clean_pin(item, area_id))
+    if "triggers" in raw:
+        patch["triggers"] = _clean_list(raw.get("triggers"), _clean_trigger)
+    if "air" in raw:
+        patch["air"] = _clean_list(raw.get("air"), _clean_air)
+    if not patch:
+        raise OpsError(f"Area '{area_id}' did not include any recognised fields.")
+    return patch
+
+
+def _normalise_areas(raw: object) -> dict[str, dict[str, Any]]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise OpsError("'areas' must be a JSON object keyed by area id.")
+    patches: dict[str, dict[str, Any]] = {}
+    for key, value in raw.items():
+        area_id = _area_id(key)
+        if area_id is None:
+            raise OpsError(
+                "Unknown area. Use syria, dez, me, iraq, sudan, mali or saudi."
+            )
+        patches[area_id] = _clean_area_patch(area_id, value)
+    return patches
+
+
+def merge_snapshot(current: dict[str, Any] | None, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise OpsError("The ingest body must be a JSON object.")
+    mode = _text(payload.get("mode"), 20).lower() or "merge"
+    if mode not in {"merge", "replace"}:
+        raise OpsError("mode must be 'merge' or 'replace'.")
+
+    snapshot = empty_snapshot() if mode == "replace" or not current else _copy_snapshot(current)
+    updated_sections: list[str] = []
+    updated_areas: list[str] = []
+
+    if "as_of" in payload:
+        stamp = parse_stamp(payload.get("as_of"))
+        snapshot["as_of"] = stamp.strftime("%Y-%m-%dT%H:%M:%SZ") if stamp else _text(payload.get("as_of"), 40)
+        updated_sections.append("as_of")
+    if "snapshot_label" in payload:
+        snapshot["snapshot_label"] = _text(payload.get("snapshot_label"), MAX_LABEL)
+        updated_sections.append("snapshot_label")
+    if "callout" in payload:
+        snapshot["callout"] = _text(payload.get("callout"), 800)
+        updated_sections.append("callout")
+    if "desks" in payload:
+        snapshot["desks"] = _clean_list(payload.get("desks"), _clean_desk)
+        updated_sections.append("desks")
+    if "schedule" in payload:
+        snapshot["schedule"] = _clean_list(payload.get("schedule"), _clean_schedule)
+        updated_sections.append("schedule")
+    if "platform" in payload:
+        platform = payload.get("platform")
+        if platform is None:
+            snapshot["platform"] = {"note": "", "sites": []}
+        elif not isinstance(platform, dict):
+            raise OpsError("'platform' must be a JSON object.")
+        else:
+            snapshot["platform"] = {
+                "note": _text(platform.get("note")),
+                "sites": _clean_list(platform.get("sites"), _clean_site, 20),
+            }
+        updated_sections.append("platform")
+
+    area_patches = _normalise_areas(payload.get("areas"))
+    shorthand_area = _area_id(payload.get("area")) if payload.get("area") else None
+    if payload.get("area") and shorthand_area is None:
+        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali or saudi.")
+    if shorthand_area:
+        shorthand = {key: payload[key] for key in AREA_SECTIONS if key in payload}
+        if shorthand:
+            area_patches[shorthand_area] = _clean_area_patch(shorthand_area, shorthand)
+
+    now = portal_store.utc_now()
+    for area_id, patch in area_patches.items():
+        area = snapshot["areas"].setdefault(area_id, _empty_area(area_id))
+        area.update(patch)
+        area["id"] = area_id
+        area["name"] = AREA_NAMES[area_id]
+        area["updated_at"] = now
+        updated_areas.append(area_id)
+    if area_patches:
+        updated_sections.append("areas")
+
+    if not updated_sections:
+        raise OpsError("The snapshot did not include any recognised fields to store.")
+
+    snapshot["updated_at"] = now
+    snapshot["updated_areas"] = updated_areas
+    snapshot["updated_sections"] = updated_sections
+    return snapshot
+
+
+def _copy_snapshot(current: dict[str, Any]) -> dict[str, Any]:
+    snapshot = empty_snapshot()
+    snapshot["as_of"] = _text(current.get("as_of"), 40)
+    snapshot["snapshot_label"] = _text(current.get("snapshot_label"), MAX_LABEL)
+    snapshot["callout"] = _text(current.get("callout"), 800)
+    snapshot["updated_at"] = _text(current.get("updated_at"), 40)
+    desks = current.get("desks") if isinstance(current.get("desks"), list) else []
+    schedule = current.get("schedule") if isinstance(current.get("schedule"), list) else []
+    snapshot["desks"] = _clean_list(desks, _clean_desk)
+    snapshot["schedule"] = _clean_list(schedule, _clean_schedule)
+    platform = current.get("platform") if isinstance(current.get("platform"), dict) else {}
+    snapshot["platform"] = {
+        "note": _text(platform.get("note")),
+        "sites": _clean_list(platform.get("sites") or [], _clean_site, 20),
+    }
+    areas = current.get("areas") if isinstance(current.get("areas"), dict) else {}
+    for area_id in AREA_IDS:
+        raw = areas.get(area_id) if isinstance(areas.get(area_id), dict) else {}
+        area = _empty_area(area_id)
+        if raw:
+            try:
+                area.update(_clean_area_patch(area_id, {key: raw[key] for key in AREA_SECTIONS if key in raw} or {"rating": raw.get("rating") or ""}))
+            except OpsError:
+                pass
+            area["updated_at"] = _text(raw.get("updated_at"), 40)
+        snapshot["areas"][area_id] = area
+    return snapshot
+
+
+def ingest_snapshot(payload: dict[str, Any], tenant: str = "emerald") -> dict[str, Any]:
+    slug = (tenant or payload.get("tenant") or "emerald").strip().lower()
+    if portal_config.get_tenant(slug) is None:
+        raise OpsError("Unknown tenant.")
+    current = portal_store.get_ops_snapshot(slug)
+    snapshot = merge_snapshot(current, payload)
+    portal_store.save_ops_snapshot(slug, snapshot)
+    return snapshot
+
+
+def snapshot_has_desk_data(snapshot: dict[str, Any] | None) -> bool:
+    if not snapshot:
+        return False
+    if snapshot.get("desks") or snapshot.get("schedule") or snapshot.get("callout"):
+        return True
+    platform = snapshot.get("platform") or {}
+    if platform.get("sites") or platform.get("note"):
+        return True
+    areas = snapshot.get("areas") or {}
+    for area in areas.values():
+        if not isinstance(area, dict):
+            continue
+        if area.get("rating") or area.get("ratings") or area.get("headlines") or area.get("counts"):
+            return True
+        if area.get("pins") or area.get("triggers") or area.get("air") or area.get("trend"):
+            return True
+    return False
+
+
+def _country_key(value: object) -> str:
+    return _text(value, 80).lower()
+
+
+def classify_live_event(event: dict[str, Any]) -> list[str]:
+    country = _country_key(event.get("country") or event.get("region"))
+    governorate = _text(event.get("governorate"), 80)
+    location = _text(event.get("location_name") or event.get("place") or event.get("title"), 200).lower()
+    title = _text(event.get("title"), 240).lower()
+    areas: list[str] = []
+    if country in {"south sudan", "ssd"} or title.startswith("south sudan"):
+        return []
+    dez = governorate == "Deir ez-Zor" or "deir ez-zor" in location or "deir ezzor" in location or "دير الزور" in location
+    if dez:
+        areas.extend(["dez", "syria", "me"])
+    elif country == "syria" or governorate:
+        areas.extend(["syria", "me"])
+    if country == "iraq":
+        areas.extend(["iraq", "me"])
+    if country == "sudan":
+        areas.append("sudan")
+    if country in {"saudi arabia", "saudi"}:
+        areas.extend(["saudi", "me"])
+    if country in MALI_COUNTRIES:
+        areas.append("mali")
+    if country in ME_COUNTRIES and "me" not in areas:
+        areas.append("me")
+    # Preserve order and uniqueness.
+    seen: set[str] = set()
+    ordered = []
+    for area_id in areas:
+        if area_id not in seen:
+            seen.add(area_id)
+            ordered.append(area_id)
+    return ordered
+
+
+def _feature_point(feature: dict[str, Any]) -> tuple[float, float] | None:
+    geometry = feature.get("geometry") or {}
+    coords = geometry.get("coordinates")
+    if geometry.get("type") != "Point" or not isinstance(coords, list) or len(coords) < 2:
+        return None
+    try:
+        lng = float(coords[0])
+        lat = float(coords[1])
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return None
+    return lat, lng
+
+
+def live_reported_events(limit: int = 40) -> dict[str, Any]:
+    """Read the existing OSINT snapshot and keep covered-area events only."""
+    payload: dict[str, Any] = {}
+    try:
+        import serve_map
+
+        payload = serve_map.data_response() or {}
+    except Exception as exc:
+        return {
+            "ok": False,
+            "label": "Unverified reported events",
+            "message": "The live reported-events feed could not be read.",
+            "events": [],
+            "last_polled_at": "",
+            "stale": True,
+            "error": exc.__class__.__name__,
+        }
+
+    features = payload.get("features") if isinstance(payload.get("features"), list) else []
+    events_out: list[dict[str, Any]] = []
+    for feature in features:
+        if not isinstance(feature, dict):
+            continue
+        props = feature.get("properties") if isinstance(feature.get("properties"), dict) else {}
+        areas = classify_live_event(props)
+        if not areas:
+            continue
+        point = _feature_point(feature)
+        title = _text(props.get("title") or props.get("summary"), 240)
+        if not title:
+            continue
+        events_out.append(
+            {
+                "id": _text(props.get("source_url") or title, 80),
+                "title": title,
+                "summary": _text(props.get("summary"), 280),
+                "place": _text(props.get("location_name") or props.get("country") or props.get("region"), MAX_LABEL),
+                "country": _text(props.get("country") or props.get("region"), 80),
+                "governorate": _text(props.get("governorate"), 80),
+                "category": _text(props.get("category"), 80),
+                "timestamp": _text(props.get("timestamp"), 40),
+                "sources": int(props.get("corroboration_count") or 1),
+                "areas": areas,
+                "lat": point[0] if point else None,
+                "lng": point[1] if point else None,
+                "layer": "unverified",
+                "label": "Unverified reported event",
+            }
+        )
+    events_out.sort(key=lambda item: item.get("timestamp") or "", reverse=True)
+    last_polled = _text(payload.get("last_polled_at"), 40)
+    polled_at = parse_stamp(last_polled)
+    stale = True
+    if polled_at is not None:
+        stale = _now() - polled_at > LIVE_STALE_AFTER
+    return {
+        "ok": True,
+        "label": "Unverified reported events",
+        "message": "Unverified reported events from the live OSINT feed. These are not desk findings.",
+        "events": events_out[:limit],
+        "count": len(events_out),
+        "last_polled_at": last_polled,
+        "last_polled_at_uk": format_uk(polled_at) if polled_at else "",
+        "stale": stale if events_out or last_polled else True,
+    }
+
+
+def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:
+    slug = (tenant or "emerald").strip().lower() or "emerald"
+    stored = portal_store.get_ops_snapshot(slug)
+    snapshot = stored if stored else empty_snapshot()
+    has_desk = snapshot_has_desk_data(stored)
+    as_of = parse_stamp(snapshot.get("as_of")) or parse_stamp(snapshot.get("updated_at"))
+    desk_stale = True
+    if has_desk and as_of is not None:
+        desk_stale = _now() - as_of > DESK_STALE_AFTER
+    live = live_reported_events()
+    now = _now()
+    return {
+        "ok": True,
+        "tenant": slug,
+        "generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at_uk": format_uk(now),
+        "generated_at_damascus": format_damascus(now),
+        "has_desk_data": has_desk,
+        "desk_message": (
+            ""
+            if has_desk
+            else "No desk snapshot has been ingested yet. Verified desk findings will appear here after an authenticated ingest."
+        ),
+        "desk_stale": desk_stale if has_desk else False,
+        "live_stale": bool(live.get("stale")),
+        "stale": (desk_stale if has_desk else False) or bool(live.get("stale")),
+        "snapshot": snapshot if has_desk else empty_snapshot(),
+        "areas": [{"id": area_id, "name": name} for area_id, name in AREAS],
+        "live": live,
+        "refresh_seconds": 30,
+    }
