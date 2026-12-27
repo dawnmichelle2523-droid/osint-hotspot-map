@@ -1,6 +1,6 @@
 (function () {
   const AREA_BOUNDS = {
-    all: [[8, -12], [38, 60]],
+    all: [[4.2, -12], [38, 60]],
     syria: [[32.2, 35.5], [37.4, 42.4]],
     dez: [[34.4, 39.6], [36.0, 41.3]],
     me: [[12, 32], [37.5, 60]],
@@ -254,7 +254,7 @@
       seenAir[key] = true;
       uniqueAir.push(item);
     });
-    fillList(els.headlines, windowRows(headlines, 4), "No verified headlines in this snapshot.", (item) => (
+    fillList(els.headlines, windowRows(headlines, 3), "No verified headlines in this snapshot.", (item) => (
       "<li><strong>" + escapeHtml(item.title) + "</strong><span>" +
       escapeHtml(item.area) + " · " + escapeHtml(item.detail) + "</span></li>"
     ));
@@ -367,16 +367,27 @@
     setTimeout(fit, 300);
   }
 
+  function tickerText(value) {
+    let text = String(value || "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+    if (text.length > 140) {
+      text = text.slice(0, 140).replace(/\s+\S*$/, "") + "…";
+    }
+    return text;
+  }
+
   function renderTicker() {
     const live = ((state.payload && state.payload.live) || {}).events || [];
-    const rows = live.filter((event) => matchArea(event.areas)).slice(0, 18);
+    const rows = live.filter((event) => {
+      const title = String(event.title || "").trim();
+      return matchArea(event.areas) && title && title.toLowerCase() !== "incident";
+    }).slice(0, 18);
     if (!rows.length) {
       els.ticker.innerHTML = '<p class="ticker-empty">No unverified reported events are available for this area.</p>';
       return;
     }
     const items = rows.map((event) => (
       '<span class="ticker-item"><em>' + escapeHtml(event.place || event.country || "Report") +
-      "</em>" + escapeHtml(event.title) + "</span>"
+      "</em>" + escapeHtml(tickerText(event.title)) + "</span>"
     )).join("");
     els.ticker.innerHTML = '<div class="ticker-move">' + items + items + "</div>";
   }

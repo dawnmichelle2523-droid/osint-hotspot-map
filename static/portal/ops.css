@@ -125,7 +125,7 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
 .counter {
   background: rgba(4, 18, 14, 0.45); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px;
 }
-.counter .label { margin: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+.counter .label { margin: 0; color: var(--muted); font-size: 13px; font-weight: 700; }
 .counter .value { margin: 0; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .panel-map { padding: 10px 10px 6px; }
 .map-head { align-items: center; }
@@ -149,7 +149,11 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   display: block; font-size: 15px; line-height: 1.25;
 }
 .headline-list span, .trigger-list span, .air-list span, .schedule-list span, .platform-list span {
-  display: block; color: var(--muted); font-size: 13px; margin-top: 2px;
+  display: -webkit-box; color: var(--muted); font-size: 14px; margin-top: 2px;
+  -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+}
+.headline-list strong, .trigger-list strong, .air-list strong {
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
 }
 .ops-bottom {
   display: grid; grid-template-columns: 1.55fr 1fr; gap: 8px; min-height: 0;
@@ -160,10 +164,10 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
 .desk-card {
   background: rgba(4, 18, 14, 0.45); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px;
 }
-.desk-card .name { margin: 0; font-weight: 800; font-size: 13px; }
+.desk-card .name { margin: 0; font-weight: 800; font-size: 14px; }
 .desk-card .outcome { margin: 1px 0; font-size: 16px; font-weight: 800; color: var(--accent); }
 .desk-card .outcome.is-hold, .desk-card .outcome.is-none { color: var(--warn); }
-.desk-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.2; }
+.desk-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.2; }
 .schedule-split { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 10px; min-height: 0; }
 .ticker {
   display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center;
@@ -178,8 +182,9 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   display: flex; gap: 36px; width: max-content;
   animation: ticker 48s linear infinite;
 }
-.ticker-item { white-space: nowrap; color: #F4FFF9; font-size: 15px; }
-.ticker-item em { color: var(--amber); font-style: normal; font-weight: 800; margin-right: 8px; }
+.ticker-item { white-space: nowrap; color: #F4FFF9; font-size: 16px; }
+.ticker-item em { color: var(--amber); font-style: normal; font-weight: 800; margin-right: 10px; }
+.ticker-item + .ticker-item::before { content: "·"; color: var(--amber); margin-right: 36px; }
 .ticker-empty { margin: 0; color: var(--muted); font-size: 15px; }
 .ops-pin { background: transparent; border: 0; }
 .ops-pin span {
