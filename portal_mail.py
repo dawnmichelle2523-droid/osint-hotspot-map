@@ -892,6 +892,29 @@ def build_alert_email(
     return payload
 
 
+def _resend_id_from_response(response: Any) -> str:
+    text = ""
+    try:
+        text = str(getattr(response, "text", "") or "")
+    except Exception:
+        text = ""
+    payload: Any = None
+    json_loader = getattr(response, "json", None)
+    if callable(json_loader):
+        try:
+            payload = json_loader()
+        except Exception:
+            payload = None
+    if payload is None and text:
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            payload = None
+    if isinstance(payload, dict):
+        return str(payload.get("id") or "").strip()
+    return ""
+
+
 def send_alert(
     *,
     recipients: list[str],
@@ -907,6 +930,7 @@ def send_alert(
         if email and email not in seen and "@" in email:
             seen.add(email)
             cleaned.append(email)
+    names = {str(key).strip().lower(): clean_recipient_name(value) for key, value in (recipient_names or {}).items()}
     result = {
         "ok": True,
         "dry_run": not resend_configured(),
@@ -915,6 +939,7 @@ def send_alert(
         "failed": 0,
         "recipients": cleaned,
         "errors": [],
+        "results": [],
         "payload_preview": {
             "from": payload.get("from"),
             "bcc": payload.get("bcc") or [],
@@ -934,10 +959,19 @@ def send_alert(
             f"{len(cleaned)} subscriber alert(s) were not sent."
         )
         result["delivered"] = 0
+        result["results"] = [
+            {
+                "email": email,
+                "name": names.get(email) or "",
+                "status": "pending",
+                "resend_id": "",
+                "error": "RESEND_API_KEY is unset",
+            }
+            for email in cleaned
+        ]
         return result
     poster = http_post or requests.post
     api_key = (os.environ.get("RESEND_API_KEY") or "").strip()
-    names = {str(key).strip().lower(): clean_recipient_name(value) for key, value in (recipient_names or {}).items()}
     for email in cleaned:
         attachments = list(payload.get("inline_assets") or [])
         attachments.extend(payload.get("attachments") or [])
@@ -955,6 +989,13 @@ def send_alert(
             body["reply_to"] = payload["reply_to"]
         if attachments:
             body["attachments"] = attachments
+        outcome = {
+            "email": email,
+            "name": recipient_name,
+            "status": "failed",
+            "resend_id": "",
+            "error": "",
+        }
         try:
             response = poster(
                 RESEND_URL,
@@ -968,6 +1009,8 @@ def send_alert(
             status = int(getattr(response, "status_code", 0) or 0)
             if 200 <= status < 300:
                 result["delivered"] += 1
+                outcome["status"] = "sent"
+                outcome["resend_id"] = _resend_id_from_response(response)
             else:
                 result["failed"] += 1
                 snippet = ""
@@ -975,9 +1018,13 @@ def send_alert(
                     snippet = str(getattr(response, "text", "") or "")[:180]
                 except Exception:
                     snippet = ""
-                result["errors"].append(f"{email}: HTTP {status} {snippet}".strip())
+                error = f"HTTP {status} {snippet}".strip()
+                outcome["error"] = error
+                result["errors"].append(f"{email}: {error}".strip())
         except Exception as exc:
             result["failed"] += 1
+            outcome["error"] = exc.__class__.__name__
             result["errors"].append(f"{email}: {exc.__class__.__name__}")
+        result["results"].append(outcome)
     result["ok"] = result["failed"] == 0
     return result
