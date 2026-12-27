@@ -34,7 +34,7 @@
     }
     if (state.status === "failed") return report.dispatch_status === "failed";
     if (state.status === "sent") {
-      return report.status === "published" && report.dispatch_status !== "failed" && report.dispatch_status !== "unpublished";
+      return report.dispatch_status === "sent";
     }
     return true;
   }
