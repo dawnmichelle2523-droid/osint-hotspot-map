@@ -383,7 +383,9 @@ def operations_room_payload() -> Response:
         tenant = (request.args.get("tenant") or tenant or "emerald").strip().lower()
     payload = portal_ops_room.room_payload(tenant)
     payload["client_directory"] = portal_clients.directory_payload(tenant)
-    payload["country_slots"] = portal_clients.country_report_slots(tenant)
+    payload["country_slots"] = portal_clients.country_report_slots(
+        tenant, documents=((payload.get("library") or {}).get("documents") or None)
+    )
     payload["proposals"] = portal_proposals.list_proposals(tenant)
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
@@ -399,8 +401,7 @@ def operations_hormuz_map() -> Response:
     tenant = (user or {}).get("tenant") or "emerald"
     if (user or {}).get("role") == "admin":
         tenant = (request.args.get("tenant") or tenant or "emerald").strip().lower()
-    payload = portal_ops_room.room_payload(tenant, include_picture=False)
-    response = jsonify(payload.get("hormuz") or portal_ops_room.hormuz_map_payload(tenant=tenant))
+    response = jsonify(portal_ops_room.hormuz_map_payload(tenant=tenant))
     response.headers["Cache-Control"] = "no-store"
     return response
 

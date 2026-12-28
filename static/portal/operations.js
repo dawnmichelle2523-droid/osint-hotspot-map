@@ -16,10 +16,19 @@
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
   const RING_TEXT = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#F3F7F5" };
 
+  const FLAGS = {
+    syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
+    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", hormuz: "🌊",
+  };
+  const RING_COUNTRIES = ["syria", "dez", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda"];
+  const SECURITY_PIN_KINDS = /security|conflict|attack|clash|crime|protest|unrest|watch|incident|military/i;
   const state = {
     area: "syria", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "",
     showSteadyFeeds: false, countryReport: "", assessType: "basic", turnaround: "standard",
     subscriber: false, siteRate: "visit", siteDays: 1, fullBand: "range",
+    requestSeq: 0, clientSeq: 0, reportSeq: 0, hormuzSeq: 0, loadSeq: 0,
+    clientAbort: null, reportAbort: null, hormuzAbort: null, loadAbort: null,
+    openOp: "",
   };
   const COUNTRY_REPORT_LABELS = {
     daily: "Daily",
@@ -53,7 +62,20 @@
   }
   function matchArea(areas) {
     if (state.area === "all") return true;
-    return (areas || []).indexOf(state.area) >= 0;
+    return ((areas || [])).indexOf(state.area) >= 0;
+  }
+  function eventAreas(event) {
+    return (event && event.areas) || [];
+  }
+  function ratingLabel(value) {
+    const rating = String(value || "").toUpperCase();
+    return RING[rating] ? rating : "Rating pending";
+  }
+  function isSecurityPin(pin) {
+    const kind = String((pin && (pin.kind || pin.category)) || "");
+    if (!kind) return true;
+    if (/airport|notam|travel|advisory|weather|funeral|utility|infrastructure|health|forecast/i.test(kind)) return false;
+    return true;
   }
   function collect(field) {
     const rows = [];
@@ -74,9 +96,11 @@
   }
   function showView(name) {
     state.view = name;
-    document.querySelectorAll(".tab").forEach(function (button) {
+    document.querySelectorAll(".tab, .bottom-tab").forEach(function (button) {
+      if (!button.dataset.view) return;
       button.classList.toggle("is-active", button.dataset.view === name);
     });
+    if ($("more-sheet")) $("more-sheet").classList.add("hidden");
     document.querySelectorAll(".view").forEach(function (panel) {
       panel.classList.toggle("is-active", panel.id === "view-" + name);
     });
@@ -183,7 +207,7 @@
 
   function renderRing() {
     const data = areaData(selectedArea());
-    const rating = String(data.rating || "").toUpperCase();
+    const rating = normalizeRating(data.rating);
     const progress = $("ring-progress");
     const circumference = 578;
     const fraction = RING[rating] || 0;
@@ -196,11 +220,14 @@
       outline.style.strokeDashoffset = String(circumference - circumference * fraction);
       outline.style.opacity = rating === "EXTREME" ? "1" : "0";
     }
-    $("ring-level").textContent = rating || "—";
+    $("ring-level").textContent = ratingLabel(rating);
     $("ring-level").style.color = RING_TEXT[rating] || "#F3F7F5";
     $("ring-level").classList.toggle("extreme", rating === "EXTREME");
     $("ring-score").textContent = data.score_note || "";
+    if ($("ring-flag")) $("ring-flag").textContent = FLAGS[selectedArea()] || "";
+    if ($("ring-country")) $("ring-country").textContent = state.area === "all" ? "Overall risk" : areaDisplayName();
     $("hero-title").textContent = state.area === "all" ? "Overall picture" : ((state.payload.areas || []).find(function (item) { return item.id === selectedArea(); }) || {}).name || "Overall picture";
+    if ($("mobile-title")) $("mobile-title").textContent = state.area === "all" ? "Dashboard" : areaDisplayName();
     $("hero-note").textContent = data.trend_label || data.rating_note || "";
     const counts = { EXTREME: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
     (data.places || data.ratings || []).forEach(function (item) {
@@ -213,20 +240,26 @@
   }
 
   function renderVitals() {
-    const vitals = areaData(selectedArea()).vitals || [];
+    let vitals = areaData(selectedArea()).vitals || [];
     const root = $("vital-grid");
     if (!vitals.length) {
-      root.innerHTML = "";
-      root.hidden = true;
-      return;
+      const pins = (areaData(selectedArea()).pins || []).filter(isSecurityPin);
+      const liveCount = ((((state.payload || {}).live || {}).events) || []).filter(function (event) {
+        return matchArea(eventAreas(event));
+      }).length;
+      vitals = [
+        { label: "Verified incidents", value: String(pins.length), detail: "Desk pins on the map" },
+        { label: "Live items", value: String(liveCount), detail: "Classified live feed" },
+      ];
     }
     root.hidden = false;
     root.innerHTML = vitals.map(function (item) {
       const tone = item.delta_tone || "steady";
-      return '<article class="card vital"><div class="vtop"><div class="vname">' + escapeHtml(item.label) +
-        "</div>" + (item.delta ? '<span class="delta ' + escapeHtml(tone) + '">' + escapeHtml(item.delta) + "</span>" : "") +
-        '</div><div class="vnum">' + escapeHtml(item.value) + '</div><div class="vsub">' + escapeHtml(item.detail) + "</div>" +
-        sparkSvg(item.spark) + "</article>";
+      return '<article class="card vital"><span class="icon-badge" aria-hidden="true">●</span><div><div class="vnum">' +
+        escapeHtml(item.value) + '</div><div class="vsub">' + escapeHtml(item.detail || item.label) +
+        "</div></div><div class=\"vname\">" + escapeHtml(item.label) +
+        (item.delta ? ' · <span class="delta ' + escapeHtml(tone) + '">' + escapeHtml(item.delta) + "</span>" : "") +
+        "</div></article>";
     }).join("");
   }
 
@@ -282,14 +315,16 @@
   }
 
   function liveFeedAreaLabel(event) {
-    if (event && event.country) return event.country;
+    if (event && event.area_name) return event.area_name;
     const areaId = primaryLiveArea(event);
-    return areaId ? areaNameById(areaId) : "";
+    if (areaId) return areaNameById(areaId);
+    if (event && event.country) return event.country;
+    return "";
   }
 
   function collectLiveFeedTickerItems() {
     const events = ((((state.payload || {}).live || {}).events) || []).filter(function (event) {
-      return event && event.title && matchArea(event.areas);
+      return event && event.title && matchArea(eventAreas(event));
     }).slice();
     events.sort(function (left, right) {
       const priority = liveFeedPriority(right) - liveFeedPriority(left);
@@ -334,8 +369,7 @@
 
   function headlineTickerItemHtml(item) {
     const href = safeUrl(item.source_url);
-    const showArea = state.area === "all" && item.areaName;
-    const areaHtml = showArea ? '<span class="ticker-area">' + escapeHtml(item.areaName) + "</span>" : "";
+    const areaHtml = item.areaName ? '<span class="ticker-area">' + escapeHtml(item.areaName) + "</span>" : "";
     const titleText = item.title || item.summary || "";
     const titleHtml = href
       ? '<a class="ticker-title" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(titleText) + "</a>"
@@ -366,10 +400,17 @@
     const uniqueRows = dedupeTickerRows(collectLiveFeedTickerItems());
     const items = uniqueRows.length
       ? uniqueRows.map(headlineTickerItemHtml).join("")
-      : '<span class="ticker-item"><span class="ticker-pill steady">Quiet</span> No live feed items for this area</span>';
-    track.innerHTML = items + items;
-    const seconds = Math.max(28, Math.min(64, Math.max(uniqueRows.length, 1) * 3.4));
-    track.style.animationDuration = seconds + "s";
+      : '<span class="ticker-item"><span class="ticker-pill steady">Quiet</span> No new live items</span>';
+    if (!uniqueRows.length) {
+      track.innerHTML = items;
+      track.style.animation = "none";
+      track.style.transform = "none";
+    } else {
+      track.innerHTML = items + items;
+      track.style.animation = "";
+      const seconds = Math.max(28, Math.min(64, Math.max(uniqueRows.length, 1) * 3.4));
+      track.style.animationDuration = seconds + "s";
+    }
     bindTickerPause($("headline-ticker"));
   }
 
@@ -414,34 +455,67 @@
     }).join("") : '<p class="meta">No mapped-item split has been filed for this area.</p>';
   }
 
+  function trendMark(item) {
+    const tone = String(item.trend_tone || "").toLowerCase();
+    const text = item.trend || "";
+    if (!text && item.count == null) return "";
+    const arrow = tone === "rising" || /^up\b/i.test(text) ? "▲" : (tone === "falling" || /^down\b/i.test(text) ? "▼" : "▶");
+    const count = item.count != null ? " · " + item.count + " in 7 days" : "";
+    return '<span class="trend ' + escapeHtml(tone || "steady") + '">' + arrow + " " + escapeHtml(text || "Steady") + escapeHtml(count) + "</span>";
+  }
+
   function renderPlaces() {
     const places = areaData(selectedArea()).places || [];
-    $("place-grid").innerHTML = places.length ? places.map(function (item) {
-      return '<article class="gov"><div class="grow1"><span class="rating-pill ' + escapeHtml(String(item.rating || "").toUpperCase()) + '">' +
-        escapeHtml(item.rating || "—") + '</span><span class="gname">' + escapeHtml(item.name) +
-        '</span><span class="trend ' + escapeHtml(item.trend_tone || "steady") + '">' + escapeHtml(item.trend) +
-        '</span></div><div class="gdriver">' + escapeHtml(item.detail) + "</div>" + sparkSvg(item.spark) + "</article>";
-    }).join("") : '<p class="meta">No area vitals have been filed.</p>';
+    if (!places.length) {
+      $("place-grid").innerHTML = '<p class="meta">No area vitals have been filed.</p>';
+      return;
+    }
+    const groups = { EXTREME: [], HIGH: [], MEDIUM: [], LOW: [], OTHER: [] };
+    places.forEach(function (item) {
+      const level = normalizeRating(item.rating) || "OTHER";
+      (groups[level] || groups.OTHER).push(item);
+    });
+    $("place-grid").innerHTML = ["EXTREME", "HIGH", "MEDIUM", "LOW", "OTHER"].filter(function (level) {
+      return groups[level].length;
+    }).map(function (level) {
+      return '<div class="vital-tier"><span class="rating-pill ' + escapeHtml(level === "OTHER" ? "" : level) + '">' +
+        escapeHtml(level === "OTHER" ? "Rating pending" : level) + '</span><div class="vital-cards">' +
+        groups[level].map(function (item) {
+          return '<article class="gov"><div class="grow1"><span class="gname">' + escapeHtml(item.name) + "</span>" +
+            trendMark(item) + '</div><div class="gdriver">' + escapeHtml(item.detail) + "</div>" +
+            sparkSvg(item.spark) + "</article>";
+        }).join("") + "</div></div>";
+    }).join("");
   }
 
   function renderThreats() {
     const threats = areaData(selectedArea()).threats || [];
     $("threat-list").innerHTML = threats.length ? threats.map(function (item) {
       const width = Math.min(100, Math.round((Number(item.score) || 0) / 16 * 100));
-      const level = String(item.level || "").toUpperCase();
+      const level = normalizeRating(item.level) || String(item.level || "").toUpperCase();
       return '<div class="th"><div class="thtop"><span class="thname">' + escapeHtml(item.name) +
-        '</span><span class="rating-pill ' + escapeHtml(String(item.level || "").toUpperCase()) + '">' + escapeHtml(item.score || item.level) +
+        '</span><span class="thscore ' + escapeHtml(level) + '">' + escapeHtml(item.score || item.level) +
         '</span></div><div class="thbar"><div class="thfill ' + escapeHtml(level) + '" style="width:' + width + '%"></div></div><div class="meta">' +
         escapeHtml(item.detail) + "</div></div>";
     }).join("") : '<p class="meta">No threat-category scores have been filed for this area.</p>';
+  }
+
+  function pulseTone(kind) {
+    const key = String(kind || "").toLowerCase();
+    if (/protest|teacher/.test(key)) return "protest";
+    if (/israeli|entry/.test(key)) return "entry";
+    if (/arrest|drug|seizure/.test(key)) return "arrest";
+    if (/water|utility/.test(key)) return "utility";
+    return "security";
   }
 
   function renderPulse() {
     const pulse = areaData(selectedArea()).pulse || [];
     $("pulse-list").innerHTML = pulse.length ? pulse.map(function (item) {
       return '<article class="pe"><div class="ptime">' + escapeHtml(item.time) + '</div><div><div class="gname">' +
-        escapeHtml(item.place) + " · " + escapeHtml(item.kind) + '</div><div class="gdriver">' +
-        escapeHtml(item.detail) + "</div></div></article>";
+        escapeHtml(item.place) + ' <span class="pulse-tag ' + pulseTone(item.kind) + '">' + escapeHtml(item.kind) +
+        "</span>" + (item.pin ? ' <span class="pulse-pin">pin ' + escapeHtml(item.pin) + "</span>" : "") +
+        '</div><div class="gdriver">' + escapeHtml(item.detail) + "</div></div></article>";
     }).join("") : '<p class="meta">No timed pulse has been filed for this area.</p>';
   }
 
@@ -503,15 +577,31 @@
     if (!map) return;
     map.verified.clearLayers();
     map.live.clearLayers();
-    const response = await fetch("/portal/api/operations/hormuz", { credentials: "same-origin" });
+    if ($("hormuz-count")) $("hormuz-count").textContent = "Loading…";
+    if ($("hormuz-detail")) $("hormuz-detail").textContent = "Loading…";
+    if ($("hormuz-meta")) $("hormuz-meta").textContent = "Loading…";
+    const seq = ++state.hormuzSeq;
+    if (state.hormuzAbort) state.hormuzAbort.abort();
+    state.hormuzAbort = new AbortController();
+    let response;
+    try {
+      response = await fetch("/portal/api/operations/hormuz", { credentials: "same-origin", signal: state.hormuzAbort.signal });
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      if ($("hormuz-detail")) $("hormuz-detail").textContent = "The Strait of Hormuz map could not be loaded.";
+      return;
+    }
+    if (seq !== state.hormuzSeq) return;
     const payload = await response.json();
+    if (seq !== state.hormuzSeq) return;
     if (!response.ok || !payload.ok) {
       if ($("hormuz-detail")) $("hormuz-detail").textContent = "The Strait of Hormuz map could not be loaded.";
       return;
     }
     state.hormuz = payload;
     (payload.incidents || []).forEach(function (item) {
-      const layer = item.layer === "verified" ? "verified" : "live";
+      if (item.layer && item.layer !== "verified") return;
+      const layer = "verified";
       const marker = L.marker([item.lat, item.lng], { icon: pinIcon(layer, item.severity), title: item.title });
       marker.bindPopup(hormuzPopup(item));
       marker.on("click", function () {
@@ -541,6 +631,7 @@
     const seen = {};
     areaIds().forEach(function (areaId) {
       (areaData(areaId).pins || []).forEach(function (pin) {
+        if (!isSecurityPin(pin)) return;
         if (category && String(pin.kind || "") !== category) return;
         const key = pin.lat + "," + pin.lng + "," + pin.label;
         if (seen[key]) return;
@@ -554,11 +645,7 @@
       });
     });
     (((state.payload || {}).live || {}).events || []).forEach(function (event) {
-      if (!matchArea(event.areas) || event.lat == null || event.lng == null) return;
-      if (category && String(event.category || "") !== category) return;
-      const marker = L.marker([event.lat, event.lng], { icon: pinIcon("live", event.rating), title: event.title });
-      marker.bindPopup("<strong>" + escapeHtml(event.place || event.country) + "</strong><br>Unverified live report<br>" + escapeHtml(event.title));
-      marker.addTo(map.live);
+      if (!event || !matchArea(eventAreas(event)) || event.lat == null || event.lng == null) return;
     });
     const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
     const fit = function () {
@@ -604,41 +691,59 @@
     const root = $("operational-feeds");
     if (!root) return;
     const tickers = areaData(selectedArea()).tickers || {};
-    const keys = ["aviation", "travel", "protests", "borders", "utilities", "weather", "disasters", "health"].filter(function (key) {
-      return tickers[key];
-    });
-    const visible = keys.filter(function (key) {
-      return key === "weather" || state.showSteadyFeeds || (((tickers[key] || {}).items) || []).length;
-    });
+    const keys = [
+      ["aviation", "Aviation & Airspace / NOTAMs"],
+      ["travel", "Travel Advisories"],
+      ["protests", "Protests & Civil Unrest"],
+      ["weather", "Weather"],
+      ["utilities", "Utilities & Infrastructure"],
+      ["borders", "Land Border Crossings"],
+      ["maritime", "Maritime"],
+      ["health-disasters", "Natural Disasters & Health"],
+    ];
     const toggle = '<div class="op-toolbar"><h2>Operational picture</h2><button type="button" class="btn" id="steady-feeds-toggle">' +
       (state.showSteadyFeeds ? "Hide steady sections" : "Show steady sections") + "</button></div>";
-    const sections = visible.map(function (key) {
-      const block = tickers[key] || {};
-      const items = block.items || [];
-      const ticker = items.length ? items.map(function (item) {
-        return tickerItemHtml({
-          title: item.title,
-          source_name: item.source_name,
-          source_url: item.source_url,
-          kind: key,
-          status: item.status || block.status,
-          rating: item.rating,
-        });
-      }).join("") : '<span class="ticker-item"><span class="ticker-pill teal">Steady</span> No current items</span>';
-      const conditions = key === "weather" ? ((block.conditions || []).map(function (row) {
-        return '<span class="weather-chip' + (row.sourced ? " is-sourced" : "") + '">' + escapeHtml(row.label) +
-          " · " + escapeHtml(row.status || "No sourced report") + "</span>";
-      }).join("")) : "";
+    const sections = keys.map(function (pair) {
+      const key = pair[0];
+      const label = pair[1];
+      let items = [];
+      let status = "Steady";
+      let conditions = "";
+      if (key === "health-disasters") {
+        items = ((tickers.disasters || {}).items || []).concat((tickers.health || {}).items || []);
+        status = items.length ? "Updated" : "Steady";
+      } else {
+        const block = tickers[key] || {};
+        items = block.items || [];
+        status = block.status || (items.length ? "Updated" : "Steady");
+        if (key === "weather") {
+          conditions = (block.conditions || []).map(function (row) {
+            return '<span class="weather-chip' + (row.sourced ? " is-sourced" : "") + '">' + escapeHtml(row.label) +
+              " · " + escapeHtml(row.status || "No sourced report") + "</span>";
+          }).join("");
+        }
+      }
+      if (key !== "weather" && !state.showSteadyFeeds && !items.length) return "";
+      const open = state.openOp === key;
       const cards = items.length ? items.map(function (item) {
         const href = safeUrl(item.source_url);
         const link = href ? '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.source_name || "Source") + "</a>" : '<span class="meta">' + escapeHtml(item.source_name || "Source not linked") + "</span>";
-        return '<article class="op-card"><div class="phead"><strong>' + escapeHtml(item.title) + '</strong><span class="rating-pill">' + escapeHtml(item.status || block.status || "Steady") +
+        return '<article class="op-card"><div class="phead"><strong>' + escapeHtml(item.title) + '</strong><span class="rating-pill">' + escapeHtml(item.status || status) +
           "</span></div><p>" + escapeHtml(item.summary) + "</p><p class=\"meta\">" + link + (item.timestamp ? " · " + escapeHtml(whenLabel(item.timestamp)) : "") + "</p></article>";
-      }).join("") : '<p class="meta">Steady. No current items in this section.</p>';
-      return '<section class="card panel op-section"><div class="phead"><h3>' + escapeHtml(block.label || key) + '</h3><span class="rating-pill">' + escapeHtml(block.status || "Steady") +
-        '</span></div>' + (conditions ? '<div class="weather-conditions">' + conditions + "</div>" : "") + '<div class="ticker" tabindex="0" aria-live="off"><div class="ticker-track">' + ticker + ticker + "</div></div><div class=\"op-cards\">" + cards + "</div></section>";
+      }).join("") : '<p class="meta">No current items in this section.</p>';
+      return '<div class="op-card-wrap' + (open ? " is-open" : "") + '"><button type="button" class="op-row" data-op="' + escapeHtml(key) +
+        '"><span class="icon-badge" aria-hidden="true">●</span><span class="op-copy"><strong>' + escapeHtml(label) +
+        '</strong><span class="meta">' + escapeHtml(status) + "</span></span><span class=\"rating-pill\">" +
+        escapeHtml(String(items.length)) + "</span></button><div class=\"op-expand\">" +
+        (conditions ? '<div class="weather-conditions">' + conditions + "</div>" : "") + cards + "</div></div>";
     }).join("");
-    root.innerHTML = toggle + (sections || '<p class="meta">Steady. No current operational items for this area.</p>');
+    root.innerHTML = toggle + '<div class="op-stack">' + (sections || '<p class="meta">Steady. No current operational items for this area.</p>') + "</div>";
+    root.querySelectorAll("[data-op]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        state.openOp = state.openOp === button.dataset.op ? "" : button.dataset.op;
+        renderOperational();
+      });
+    });
     bindTickerPause(root);
     const button = $("steady-feeds-toggle");
     if (button) {
@@ -649,12 +754,284 @@
     }
   }
 
+  function freshnessLabel(documentDate) {
+    if (!documentDate) return "Not yet issued";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const stamp = String(documentDate).slice(0, 10);
+    if (stamp === today) return "Issued today";
+    const yesterdayDate = new Date(Date.now() - 86400000);
+    const yesterday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(yesterdayDate);
+    if (stamp === yesterday) return "Issued yesterday";
+    return "Issued " + stamp;
+  }
+
+  function latestSlot(countryName, docType) {
+    return ((state.payload || {}).country_slots || []).find(function (slot) {
+      return slot.country === countryName && slot.doc_type === docType;
+    }) || null;
+  }
+
+  function renderCountryRings() {
+    const root = $("country-rings");
+    if (!root) return;
+    root.innerHTML = RING_COUNTRIES.map(function (id) {
+      const data = areaData(id);
+      const rating = normalizeRating(data.rating);
+      const fraction = RING[rating] || 0;
+      const colour = RING_COLOUR[rating] || "#93ABA1";
+      const circ = 2 * Math.PI * 38;
+      const offset = circ - circ * fraction;
+      const name = areaNameById(id);
+      return '<button type="button" class="country-ring' + (rating === "EXTREME" ? " extreme" : "") + '" data-area="' + id + '">' +
+        '<svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/>' +
+        (rating === "EXTREME" ? '<circle cx="46" cy="46" r="38" fill="none" stroke="#F3F7F5" stroke-width="12" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 46 46)"/>' : "") +
+        '<circle class="progress" cx="46" cy="46" r="38" fill="none" stroke="' + colour + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 46 46)"/></svg>' +
+        '<span class="flag">' + (FLAGS[id] || "") + '</span><span class="cname">' + escapeHtml(name) +
+        '</span><span class="rating-pill ' + escapeHtml(rating) + '">' + escapeHtml(ratingLabel(rating)) + "</span></button>";
+    }).join("");
+    root.querySelectorAll("[data-area]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        selectArea(button.dataset.area);
+      });
+    });
+  }
+
+  function renderExecStrip() {
+    const root = $("exec-strip");
+    if (!root) return;
+    root.innerHTML = '<div class="phead"><h3>Executive overview</h3><span class="meta">Ratings, report freshness and latest PDF</span></div><div class="exec-grid">' +
+      RING_COUNTRIES.map(function (id) {
+        const name = areaNameById(id);
+        const data = areaData(id);
+        const daily = latestSlot(name, "daily");
+        const risk = latestSlot(name, "risk assessment");
+        const slot = (daily && daily.issued && daily.document) ? daily : risk;
+        const doc = slot && slot.document;
+        const freshness = doc ? freshnessLabel(doc.document_date) : "Not yet issued";
+        const href = doc && doc.download_path ? doc.download_path : "";
+        return '<a class="exec-item" href="' + escapeHtml(href || "#") + '"' + (href ? "" : ' aria-disabled="true"') + ">" +
+          "<strong>" + (FLAGS[id] || "") + " " + escapeHtml(name) + "</strong>" +
+          '<span class="rating-pill ' + escapeHtml(String(data.rating || "").toUpperCase()) + '">' + escapeHtml(ratingLabel(data.rating)) + "</span>" +
+          "<span class=\"meta\">" + escapeHtml(freshness) + "</span>" +
+          (href ? "<span>Open latest PDF</span>" : "<span>PDF not yet issued</span>") + "</a>";
+      }).join("") + "</div>";
+  }
+
+  function hourBuckets() {
+    const buckets = [];
+    for (let hour = 0; hour < 24; hour += 1) buckets.push(0);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    function addStamp(value) {
+      if (!value) return;
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return;
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+      if (day !== today) return;
+      const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hour12: false }).format(date));
+      if (hour >= 0 && hour < 24) buckets[hour] += 1;
+    }
+    areaIds().forEach(function (id) {
+      (areaData(id).pins || []).forEach(function (pin) {
+        if (isSecurityPin(pin)) addStamp(pin.timestamp || pin.date);
+      });
+      (areaData(id).pulse || []).forEach(function (item) { addStamp(item.timestamp || item.time); });
+    });
+    ((((state.payload || {}).live || {}).events) || []).forEach(function (event) {
+      if (matchArea(eventAreas(event))) addStamp(event.timestamp);
+    });
+    return buckets;
+  }
+
+  function renderTodayPulse() {
+    const buckets = hourBuckets();
+    const filedPulse = areaData(selectedArea()).pulse || [];
+    filedPulse.forEach(function (item) {
+      const match = String(item.time || "").match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return;
+      const hour = Number(match[1]);
+      if (hour >= 0 && hour < 24) buckets[hour] += 1;
+    });
+    const total = buckets.reduce(function (sum, value) { return sum + value; }, 0);
+    if ($("pulse-total")) $("pulse-total").textContent = String(total);
+    const max = Math.max.apply(null, buckets.concat([1]));
+    if ($("hour-strip")) {
+      $("hour-strip").innerHTML = buckets.map(function (value) {
+        const height = Math.max(6, Math.round((value / max) * 84));
+        return '<i class="' + (value ? "is-hot" : "") + '" style="height:' + height + 'px" title="' + value + '"></i>';
+      }).join("");
+    }
+    const cats = { Conflict: 0, Security: 0, Protest: 0, Crime: 0 };
+    ((((state.payload || {}).live || {}).events) || []).forEach(function (event) {
+      if (!matchArea(eventAreas(event))) return;
+      const key = String(event.category || "Security");
+      if (cats[key] == null) cats.Security += 1;
+      else cats[key] += 1;
+    });
+    areaIds().forEach(function (id) {
+      (areaData(id).pins || []).forEach(function (pin) {
+        if (!isSecurityPin(pin)) return;
+        const key = String(pin.kind || "Security");
+        if (/protest/i.test(key)) cats.Protest += 1;
+        else if (/crime/i.test(key)) cats.Crime += 1;
+        else if (/conflict|clash/i.test(key)) cats.Conflict += 1;
+        else cats.Security += 1;
+      });
+      (areaData(id).pulse || []).forEach(function (item) {
+        const key = String(item.kind || "Security");
+        if (/protest|sit-in/i.test(key)) cats.Protest += 1;
+        else if (/drug|seizure|arrest|crime/i.test(key)) cats.Crime += 1;
+        else if (/shell|ied|gunfire|clash|conflict/i.test(key)) cats.Conflict += 1;
+        else cats.Security += 1;
+      });
+    });
+    const catMax = Math.max.apply(null, Object.keys(cats).map(function (key) { return cats[key]; }).concat([1]));
+    if ($("category-split")) {
+      $("category-split").innerHTML = Object.keys(cats).map(function (key) {
+        const width = Math.round((cats[key] / catMax) * 100);
+        return '<div class="hbar"><span>' + escapeHtml(key) + '</span><b><i style="width:' + width + '%"></i></b><span>' + cats[key] + "</span></div>";
+      }).join("");
+    }
+    const rating = String(areaData(selectedArea()).rating || "").toUpperCase();
+    const positions = { LOW: 8, MEDIUM: 36, HIGH: 64, EXTREME: 90 };
+    if ($("threat-gauge")) {
+      $("threat-gauge").innerHTML = '<div class="phead"><h3>Threat threshold</h3><span class="rating-pill ' + escapeHtml(rating) + '">' +
+        escapeHtml(ratingLabel(rating)) + '</span></div><div class="threshold-bar"><i style="left:' + (positions[rating] || 0) + '%"></i></div>' +
+        '<div class="hour-labels"><span>LOW</span><span>MEDIUM</span><span>HIGH</span><span>EXTREME</span></div>';
+    }
+  }
+
+  function forecastIcon(kind) {
+    const stroke = {
+      rain: "#7DD3FC", fog: "#C9D8D1", heat: "#FBBF24", wind: "#6EE7B7", protest: "#6EE7B7",
+      fuel: "#FBBF24", building: "#C9D8D1", crowd: "#FCD34D", warning: "#FF0000", health: "#00B050",
+      traffic: "#FBBF24", holiday: "#C9D8D1", office: "#C9D8D1", security: "#FF0000",
+    }[kind] || "#93ABA1";
+    const paths = {
+      rain: '<path d="M7 15a5 5 0 1 1 1-9 6 6 0 0 1 11 2 4 4 0 0 1 0 8H7z"/><path d="M8 19v2M12 18v3M16 19v2"/>',
+      fog: '<path d="M4 10h16M6 14h12M5 18h14"/>',
+      heat: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
+      wind: '<path d="M4 10h11a3 3 0 1 0-3-3M4 14h13a3 3 0 1 1-3 3"/>',
+      protest: '<path d="M4 10v4h3l6 4V6L7 10H4z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
+      fuel: '<path d="M12 3c3 4 6 7 6 11a6 6 0 1 1-12 0c0-4 3-7 6-11z"/>',
+      building: '<path d="M5 20V6l7-3 7 3v14"/><path d="M9 20v-6h6v6"/>',
+      crowd: '<circle cx="9" cy="8" r="2.5"/><circle cx="16" cy="9" r="2"/><path d="M4 19c.5-3 2.5-5 5-5s4.5 2 5 5M14 19c.3-2 1.6-3.5 3.5-3.5 1.6 0 2.8 1 3.5 2.5"/>',
+      warning: '<path d="M12 4 3 20h18L12 4z"/><path d="M12 10v4M12 17h.01"/>',
+      health: '<path d="M12 5v14M5 12h14"/>',
+      traffic: '<path d="M4 16h16M7 16V9h10v7M9 9V6h6v3"/>',
+      holiday: '<path d="M5 20V6l7-3 7 3v14"/><path d="M9 11h6"/>',
+      office: '<rect x="5" y="4" width="14" height="16" rx="1"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h6"/>',
+      security: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6l-7-3z"/>',
+    };
+    return '<svg class="forecast-svg" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      (paths[kind] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
+  }
+
+  function forecastLevelClass(level) {
+    const key = String(level || "").toUpperCase();
+    if (key === "HIGHEST RISK" || key === "EXTREME" || key === "HIGH") return "highest";
+    if (key === "HIGH CAUTION") return "high-caution";
+    if (key === "CAUTION" || key === "MEDIUM") return "caution";
+    if (key === "LOW") return "low";
+    return "caution";
+  }
+
+  function areaForecast() {
+    return areaData(selectedArea()).forecast || {};
+  }
+
+  function renderForecastStrip() {
+    const root = $("forecast-strip");
+    const daysRoot = $("day-forecast");
+    if (!root) return;
+    const forecast = areaForecast();
+    const days = forecast.days || [];
+    if (!days.length) {
+      root.innerHTML = '<div class="phead"><h3>The week on a page</h3><span class="meta">No forecast data filed yet</span></div>' +
+        '<p class="meta">No sourced forecast has been filed for this country.</p>';
+      if (daysRoot) daysRoot.innerHTML = "";
+      return;
+    }
+    root.innerHTML = '<div class="phead"><h3>' + escapeHtml(forecast.title || "The week on a page") +
+      '</h3><span class="meta">' + escapeHtml([forecast.period, forecast.timezone_label].filter(Boolean).join(" · ")) +
+      "</span></div>" +
+      (forecast.bottom_line ? '<div class="bottom-line"><span>Bottom line</span><p>' + escapeHtml(forecast.bottom_line) + "</p></div>" : "") +
+      '<div class="week-strip">' + days.map(function (day) {
+        const tone = forecastLevelClass(day.level);
+        return '<article class="week-day ' + tone + '"><strong>' + escapeHtml(day.label) +
+          '</strong><span class="forecast-pill ' + tone + '">' + escapeHtml(day.level || "Filed") + "</span></article>";
+      }).join("") + "</div>";
+    if (!daysRoot) return;
+    daysRoot.innerHTML = '<div class="phead"><h3>Day by day</h3><span class="meta">Forecast activity that might affect operations</span></div>' +
+      '<div class="day-grid">' + days.map(function (day) {
+        const tone = forecastLevelClass(day.level);
+        const items = (day.items || []).map(function (item) {
+          return '<li>' + forecastIcon(item.symbol) + "<span>" + escapeHtml(item.text) + "</span></li>";
+        }).join("");
+        return '<article class="day-card ' + tone + '"><header><span>' + escapeHtml(day.label) +
+          '</span><span class="forecast-pill ' + tone + '">' + escapeHtml(day.level || "Filed") +
+          "</span></header>" + (items ? "<ul>" + items + "</ul>" : '<p class="meta">No filed items for this day.</p>') +
+          (day.areas ? '<p class="day-areas">Areas · ' + escapeHtml(day.areas) + "</p>" : "") +
+          (day.advice ? '<div class="day-advice">' + escapeHtml(day.advice) + "</div>" : "") +
+          "</article>";
+      }).join("") + "</div>";
+  }
+
+  function normalizeRating(value) {
+    const key = String(value || "").trim().toUpperCase();
+    if (RING[key]) return key;
+    if (key.indexOf("EXTREME") >= 0 || key.indexOf("CRITICAL") >= 0 || key.indexOf("SEVERE") >= 0) return "EXTREME";
+    if (key.indexOf("HIGH") >= 0) return "HIGH";
+    if (key.indexOf("MEDIUM") >= 0 || key.indexOf("MODERATE") >= 0 || key.indexOf("ELEVATED") >= 0) return "MEDIUM";
+    if (key.indexOf("LOW") >= 0) return "LOW";
+    return "";
+  }
+
+  function paintCountryChips() {
+    document.querySelectorAll("#area-filters .country-chip").forEach(function (chip) {
+      const areaId = chip.dataset.area;
+      const rating = areaId === "all" ? "" : normalizeRating(areaData(areaId).rating);
+      if (rating) chip.setAttribute("data-rating", rating);
+      else chip.removeAttribute("data-rating");
+    });
+  }
+
+  function renderFeedStatus() {
+    const live = ((state.payload || {}).live) || {};
+    const byArea = live.by_area || {};
+    const areaId = selectedArea();
+    const row = byArea[areaId] || {};
+    const checked = row.last_checked_uk || live.last_checked_uk || live.last_polled_at_uk || "";
+    const text = (row.label || (row.count ? row.count + " live items" : "No new live items")) + (checked ? " · Last checked " + checked : "");
+    if ($("area-feed-status")) $("area-feed-status").textContent = text;
+  }
+
+  function selectArea(areaId) {
+    state.area = areaId;
+    document.querySelectorAll("#area-filters .chip").forEach(function (chip) {
+      chip.classList.toggle("is-active", chip.dataset.area === areaId);
+    });
+    renderPicture();
+    syncCountryReportTabs();
+    if (state.view === "map") renderMap("room-map-full");
+    if (state.view === "reports") renderReports();
+    if (state.view === "risk") renderRisk();
+    if (state.view === "country-reports") renderCountryReports();
+  }
+
   function renderPicture() {
     const payload = state.payload || {};
-    $("status-pill").textContent = payload.callout ? "Live operations picture" : "Waiting for data";
+    if ($("room-skeleton")) $("room-skeleton").hidden = !!payload.ok;
+    if ($("room-ready")) $("room-ready").hidden = !payload.ok;
+    $("status-pill").textContent = payload.callout ? "Live operations picture" : (payload.ok ? "Live operations picture" : "Loading");
     $("date-label").textContent = payload.generated_at_uk || "";
+    paintCountryChips();
+    renderCountryRings();
+    renderExecStrip();
     renderRing();
     renderVitals();
+    renderTodayPulse();
+    renderForecastStrip();
+    renderFeedStatus();
     renderHeadlines();
     renderWatch();
     renderTrend();
@@ -783,8 +1160,25 @@
   }
 
   async function openClient(slug) {
-    const response = await fetch("/portal/api/operations/clients/" + encodeURIComponent(slug), { credentials: "same-origin" });
+    const seq = ++state.clientSeq;
+    state.clientSlug = slug;
+    if (state.clientAbort) state.clientAbort.abort();
+    state.clientAbort = new AbortController();
+    $("client-directory").classList.add("hidden");
+    $("client-section").classList.remove("hidden");
+    $("client-section").innerHTML = '<p class="meta">Loading…</p>';
+    let response;
+    try {
+      response = await fetch("/portal/api/operations/clients/" + encodeURIComponent(slug), {
+        credentials: "same-origin", signal: state.clientAbort.signal,
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      return;
+    }
+    if (seq !== state.clientSeq || state.clientSlug !== slug) return;
     const payload = await response.json();
+    if (seq !== state.clientSeq || state.clientSlug !== slug) return;
     if (!response.ok || !payload.ok) return;
     const client = payload.client || {};
     const brand = (client.branding || {}).logo || "/static/emerald-georiskglobal-dark-horizontal.png";
@@ -910,8 +1304,23 @@
     params.set("region", country);
     params.set("type", kind);
     params.set("page_size", "40");
-    const response = await fetch("/portal/api/operations/library?" + params.toString(), { credentials: "same-origin" });
+    const seq = ++state.reportSeq;
+    if (state.reportAbort) state.reportAbort.abort();
+    state.reportAbort = new AbortController();
+    $("country-report-list").innerHTML = '<p class="meta">Loading…</p>';
+    let response;
+    try {
+      response = await fetch("/portal/api/operations/library?" + params.toString(), {
+        credentials: "same-origin", signal: state.reportAbort.signal,
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
+      return;
+    }
+    if (seq !== state.reportSeq) return;
     const listing = await response.json();
+    if (seq !== state.reportSeq) return;
     if (!response.ok || !listing.ok) {
       $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
       return;
@@ -922,13 +1331,35 @@
       : '<p class="empty">No ' + escapeHtml(label.toLowerCase()) + " reports have been issued for " + escapeHtml(country) + ".</p>";
   }
 
+  function keepLivePayload(nextPayload) {
+    const previous = ((state.payload || {}).live) || {};
+    const incoming = (nextPayload && nextPayload.live) || {};
+    const previousCount = ((previous.events || []).length) + ((previous.operational || []).length);
+    const incomingCount = ((incoming.events || []).length) + ((incoming.operational || []).length);
+    if (previousCount && !incomingCount) {
+      nextPayload.live = previous;
+    }
+    return nextPayload;
+  }
+
   async function load() {
-    const response = await fetch("/portal/api/operations", { credentials: "same-origin" });
+    const seq = ++state.loadSeq;
+    if (state.loadAbort) state.loadAbort.abort();
+    state.loadAbort = new AbortController();
+    let response;
+    try {
+      response = await fetch("/portal/api/operations", { credentials: "same-origin", signal: state.loadAbort.signal });
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      return;
+    }
+    if (seq !== state.loadSeq) return;
     if (response.status === 401) {
       location.href = "/portal/login?next=/operations";
       return;
     }
-    const payload = await response.json();
+    const payload = keepLivePayload(await response.json());
+    if (seq !== state.loadSeq) return;
     if (!response.ok || !payload.ok) return;
     state.payload = payload;
     renderPicture();
@@ -940,23 +1371,26 @@
     syncCountryReportTabs();
   }
 
-  document.querySelectorAll(".tabs .tab").forEach(function (button) {
-    button.addEventListener("click", function () { showView(button.dataset.view); });
+  document.querySelectorAll(".tabs .tab, .bottom-nav .bottom-tab, #more-sheet .tab").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (button.dataset.more) {
+        $("more-sheet").classList.toggle("hidden");
+        return;
+      }
+      if (button.dataset.view) showView(button.dataset.view);
+    });
   });
   document.querySelectorAll("#area-filters .chip").forEach(function (button) {
     button.addEventListener("click", function () {
-      state.area = button.dataset.area;
-      document.querySelectorAll("#area-filters .chip").forEach(function (chip) {
-        chip.classList.toggle("is-active", chip === button);
-      });
-      renderPicture();
-      syncCountryReportTabs();
-      if (state.view === "map") renderMap("room-map-full");
-      if (state.view === "reports") renderReports();
-      if (state.view === "risk") renderRisk();
-      if (state.view === "country-reports") renderCountryReports();
+      selectArea(button.dataset.area);
     });
   });
+  if ($("alert-bell")) {
+    $("alert-bell").addEventListener("click", function () {
+      const ticker = $("headline-ticker");
+      if (ticker) ticker.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
   document.querySelectorAll("#country-report-tabs .chip").forEach(function (button) {
     button.addEventListener("click", function () {
       if (state.area === "all") return;

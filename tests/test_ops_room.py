@@ -135,6 +135,7 @@ class OpsRoomTests(unittest.TestCase):
     def setUp(self):
         portal_store.reset_for_tests(Path(self._tmpdir.name))
         portal_auth.seed_accounts()
+        portal_ops.clear_live_cache()
         self.client = app_module.app.test_client()
 
     def _login(self, email: str, password: str, nxt: str = "/operations"):
@@ -318,7 +319,8 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(self.client.put("/api/v1/portal-records", json={"sent_items": []}).status_code, 403)
         room = self.client.get("/operations").get_data(as_text=True)
         self.assertIn('href="/admin"', room)
-        self.assertIn("Back-end", room)
+        self.assertIn("Operator view", room)
+        self.assertNotIn("Back-end", room)
 
     def test_country_report_tabs_are_on_the_operations_room(self):
         daily = self._upload(title="Example Syria daily", region="Syria", doc_type="daily", filename="daily.pdf")
@@ -886,6 +888,18 @@ class OpsRoomTests(unittest.TestCase):
         js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
         self.assertIn(".live || {}).events", js)
         self.assertIn("setInterval(load, 30000)", js)
+        portal_ops.clear_live_cache()
+        populated = {
+            "ok": True,
+            "events": [{"id": "keep-1", "title": "Keep this live item", "areas": ["syria"]}],
+            "operational": [],
+            "last_polled_at": "2026-12-28T10:05:00Z",
+        }
+        portal_ops._LAST_GOOD_LIVE = populated
+        with patch("portal_ops._build_live_reported_events", return_value={"ok": True, "events": [], "operational": [], "last_polled_at": ""}):
+            kept = portal_ops.live_reported_events(limit=80)
+        self.assertEqual(kept["events"][0]["title"], "Keep this live item")
+        self.assertTrue(kept.get("kept_previous"))
 
     def test_headline_ticker_uses_only_live_map_feed_items(self):
         self._login("dawn@example.test", "admin-test-password")
@@ -899,7 +913,7 @@ class OpsRoomTests(unittest.TestCase):
         self.assertNotIn("headlines", ticker_fn)
         self.assertNotIn("collectVerifiedBriefHeadlines", ticker_fn)
         self.assertNotIn("interleaveTickerRows", ticker_fn)
-        self.assertIn("No live feed items for this area", ticker_fn)
+        self.assertIn("No new live items", ticker_fn)
         cards_fn = js[ticker_end:js.find("function renderWatch")]
         self.assertIn('collect("headlines")', cards_fn)
         html = self.client.get("/operations").get_data(as_text=True)
@@ -990,8 +1004,20 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(portal_ops.operational_category({"title": "Volcanic activity increased overnight"}), "disasters")
         self.assertEqual(
             portal_ops.classify_live_event({"country": "Australia", "title": "Rallies planned after strikes on Havana", "location_name": "Melbourne"}),
-            [],
+            ["cuba"],
         )
+        self.assertEqual(
+            portal_ops.classify_live_event({"country": "Syria", "title": "SANA: talks reported in Havana", "location_name": "Damascus"}),
+            ["cuba"],
+        )
+        self.assertNotIn(
+            "mali",
+            portal_ops.classify_live_event({"country": "Mali", "title": "Clash reported in Mogadishu", "location_name": "Mogadishu"}),
+        )
+        dez_places = portal_ops.classify_live_event({"title": "Incident reported in Al-Mayadin", "location_name": "Al-Mayadin"})
+        self.assertIn("dez", dez_places)
+        iraq_places = portal_ops.classify_live_event({"title": "Blast reported in Erbil", "location_name": "Erbil"})
+        self.assertIn("iraq", iraq_places)
         airport_block = {"title": "Roads blocked to the airport and flights cancelled", "category": "Security", "country": "Lebanon"}
         self.assertFalse(portal_ops.is_security_live_event(airport_block))
         self.assertEqual(portal_ops.operational_category(airport_block), "aviation")
@@ -1107,7 +1133,9 @@ class OpsRoomTests(unittest.TestCase):
         self.assertNotIn("collectVerifiedBriefHeadlines", js)
         self.assertNotIn("interleaveTickerRows", js)
         self.assertNotIn("is-brief", js)
-        self.assertIn("No live feed items for this area", js)
+        self.assertIn("No new live items", js)
+        self.assertIn("AbortController", js)
+        self.assertIn("requestSeq", js)
         self.assertIn("noopener noreferrer", js)
         self.assertIn("mouseenter", js)
         self.assertIn("live-feed", css)
@@ -1189,7 +1217,8 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(empty["area_data"]["uganda"]["tickers"]["protests"]["label"], "Protests & Civil Unrest")
         self.assertEqual(empty["area_data"]["uganda"]["tickers"]["weather"]["label"], "Weather")
         self.assertEqual(empty["area_data"]["uganda"]["tickers"]["utilities"]["label"], "Utilities & Infrastructure")
-        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["borders"]["label"], "Borders & Maritime")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["borders"]["label"], "Land Border Crossings")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["maritime"]["label"], "Maritime")
         self.assertEqual(empty["area_data"]["uganda"]["tickers"]["disasters"]["label"], "Natural Disasters")
         self.assertEqual(empty["area_data"]["uganda"]["tickers"]["health"]["label"], "Health & Medical")
         slots = [item for item in empty["country_slots"] if item["country"] == "Uganda"]
@@ -1276,6 +1305,8 @@ class OpsRoomTests(unittest.TestCase):
         self.assertIn("Example Uganda Country Threat and Risk Assessment", titles)
         page = self.client.get("/operations").get_data(as_text=True)
         self.assertIn('data-area="uganda"', page)
+        self.assertIn("country-chip", page)
+        self.assertIn("🇺🇬", page)
         self.assertIn('value="uganda"', page)
         js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
         self.assertIn("uganda: [[-1.50, 29.50], [4.30, 35.10]]", js)
@@ -1349,6 +1380,81 @@ class OpsRoomTests(unittest.TestCase):
             "title": "Security incident reported in the Strait of Hormuz",
             "location_name": "Strait of Hormuz",
         }))
+
+    def test_country_forecast_schema_renders_only_filed_days(self):
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "syria": {
+                            "rating": "HIGH",
+                            "places": [
+                                {
+                                    "name": "Example Governorate",
+                                    "rating": "HIGH",
+                                    "trend": "Up",
+                                    "trend_tone": "rising",
+                                    "detail": "Fictional governorate note.",
+                                    "count": 3,
+                                    "spark": [1, 2, 3],
+                                }
+                            ],
+                            "threats": [
+                                {
+                                    "name": "Example threat",
+                                    "score": 12,
+                                    "level": "HIGH",
+                                    "detail": "HIGH · STEADY · LIKELIHOOD 3 × IMPACT 4",
+                                }
+                            ],
+                            "pulse": [
+                                {
+                                    "time": "09:27",
+                                    "place": "Example Town",
+                                    "kind": "PROTEST",
+                                    "detail": "Fictional pulse item.",
+                                    "pin": "17",
+                                }
+                            ],
+                            "forecast": {
+                                "title": "The week on a page",
+                                "period": "28 December 2026 to 3 January 2027",
+                                "timezone_label": "Damascus local time",
+                                "bottom_line": "Fictional bottom line for the filed forecast.",
+                                "days": [
+                                    {
+                                        "date": "2026-12-28",
+                                        "label": "Mon 28 Dec",
+                                        "level": "CAUTION",
+                                        "items": [{"text": "Fog on the coast", "symbol": "fog"}],
+                                        "areas": "North and centre",
+                                        "advice": "Leave after the fog lifts",
+                                    }
+                                ],
+                            },
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        self._login("dawn@example.test", "admin-test-password")
+        payload = self.client.get("/portal/api/operations").get_json()
+        syria = payload["area_data"]["syria"]
+        self.assertEqual(syria["places"][0]["spark"], [1.0, 2.0, 3.0])
+        self.assertEqual(syria["pulse"][0]["pin"], "17")
+        self.assertEqual(syria["forecast"]["days"][0]["items"][0]["symbol"], "fog")
+        self.assertEqual(payload["area_data"]["iraq"].get("forecast") or {}, {})
+        html = self.client.get("/operations").get_data(as_text=True)
+        self.assertIn("Governorate vitals", html)
+        self.assertIn("day-forecast", html)
+        js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        self.assertIn("The week on a page", js)
+        self.assertIn("forecast-svg", js)
 
     def test_viewer_cannot_create_another_viewer(self):
         created = self._create_viewer().get_json()
