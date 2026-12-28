@@ -195,6 +195,7 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
         cleaned["label"] = sanitize_text(cleaned.get("label"), 160)
         cleaned["detail"] = sanitize_text(cleaned.get("detail"))
         cleaned["kind"] = sanitize_text(cleaned.get("kind"), 80)
+        cleaned["rating"] = map_rating(cleaned.get("rating") or item.get("rating"))
         pins.append(cleaned)
     area["pins"] = pins
     triggers = []
@@ -615,6 +616,7 @@ def _sanitize_live(live: dict[str, Any]) -> dict[str, Any]:
                 "place": sanitize_text(item.get("place"), 160),
                 "country": sanitize_text(item.get("country"), 80),
                 "category": sanitize_text(item.get("category"), 80),
+                "rating": map_rating(item.get("rating") or item.get("severity")),
                 "timestamp": sanitize_text(item.get("timestamp"), 40),
                 "areas": item.get("areas") or [],
                 "lat": item.get("lat"),

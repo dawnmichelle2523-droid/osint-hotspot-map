@@ -10,7 +10,8 @@
     saudi: [[16.3, 34.5], [32.2, 55.7]],
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
-  const RING_COLOUR = { LOW: "#34D399", MEDIUM: "#FBBF24", HIGH: "#FB923C", EXTREME: "#F87171" };
+  const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
+  const RING_TEXT = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#F3F7F5" };
 
   const state = { area: "syria", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "" };
 
@@ -81,9 +82,17 @@
     const circumference = 578;
     const fraction = RING[rating] || 0;
     progress.style.strokeDashoffset = String(circumference - circumference * fraction);
-    progress.style.stroke = RING_COLOUR[rating] || "#FB923C";
+    const stroke = RING_COLOUR[rating] || "#93ABA1";
+    progress.style.stroke = stroke;
+    progress.style.filter = rating === "EXTREME" ? "none" : "";
+    const outline = $("ring-outline");
+    if (outline) {
+      outline.style.strokeDashoffset = String(circumference - circumference * fraction);
+      outline.style.opacity = rating === "EXTREME" ? "1" : "0";
+    }
     $("ring-level").textContent = rating || "—";
-    $("ring-level").style.color = RING_COLOUR[rating] || "#FB923C";
+    $("ring-level").style.color = RING_TEXT[rating] || "#F3F7F5";
+    $("ring-level").classList.toggle("extreme", rating === "EXTREME");
     $("ring-score").textContent = data.score_note || data.rating_note || "";
     $("hero-title").textContent = state.area === "all" ? "Overall picture" : ((state.payload.areas || []).find(function (item) { return item.id === selectedArea(); }) || {}).name || "Overall picture";
     $("hero-note").textContent = data.trend_label || "";
@@ -93,7 +102,7 @@
       if (counts[key] != null) counts[key] += 1;
     });
     $("tier-row").innerHTML = Object.keys(counts).filter(function (key) { return counts[key]; }).map(function (key) {
-      return '<span class="tier"><i style="background:' + RING_COLOUR[key] + '"></i>' + counts[key] + " " + key + "</span>";
+      return '<span class="tier"><i class="' + key + '" style="background:' + RING_COLOUR[key] + '"></i>' + counts[key] + " " + key + "</span>";
     }).join("");
   }
 
@@ -158,7 +167,7 @@
   function renderPlaces() {
     const places = areaData(selectedArea()).places || [];
     $("place-grid").innerHTML = places.length ? places.map(function (item) {
-      return '<article class="gov"><div class="grow1"><span class="rating-pill ' + escapeHtml(item.rating) + '">' +
+      return '<article class="gov"><div class="grow1"><span class="rating-pill ' + escapeHtml(String(item.rating || "").toUpperCase()) + '">' +
         escapeHtml(item.rating || "—") + '</span><span class="gname">' + escapeHtml(item.name) +
         '</span><span class="trend ' + escapeHtml(item.trend_tone || "steady") + '">' + escapeHtml(item.trend) +
         '</span></div><div class="gdriver">' + escapeHtml(item.detail) + "</div>" + sparkSvg(item.spark) + "</article>";
@@ -169,9 +178,10 @@
     const threats = areaData(selectedArea()).threats || [];
     $("threat-list").innerHTML = threats.length ? threats.map(function (item) {
       const width = Math.min(100, Math.round((Number(item.score) || 0) / 16 * 100));
+      const level = String(item.level || "").toUpperCase();
       return '<div class="th"><div class="thtop"><span class="thname">' + escapeHtml(item.name) +
-        '</span><span class="rating-pill ' + escapeHtml(item.level) + '">' + escapeHtml(item.score || item.level) +
-        '</span></div><div class="thbar"><div class="thfill" style="width:' + width + '%"></div></div><div class="meta">' +
+        '</span><span class="rating-pill ' + escapeHtml(String(item.level || "").toUpperCase()) + '">' + escapeHtml(item.score || item.level) +
+        '</span></div><div class="thbar"><div class="thfill ' + escapeHtml(level) + '" style="width:' + width + '%"></div></div><div class="meta">' +
         escapeHtml(item.detail) + "</div></div>";
     }).join("") : '<p class="meta">No threat-category scores have been filed for this area.</p>';
   }
@@ -210,8 +220,10 @@
     }).join("") || '<p class="meta">No desk production has been recorded yet.</p>';
   }
 
-  function pinIcon(kind) {
-    return L.divIcon({ className: "ops-pin " + kind, html: "<span></span>", iconSize: [14, 14], iconAnchor: [7, 7] });
+  function pinIcon(kind, rating) {
+    const level = String(rating || "").toUpperCase();
+    const rated = RING_COLOUR[level] ? " rated " + level : "";
+    return L.divIcon({ className: "ops-pin " + kind + rated, html: "<span></span>", iconSize: [14, 14], iconAnchor: [7, 7] });
   }
   function ensureMap(id) {
     if (state.maps[id] || typeof L === "undefined") return state.maps[id];
@@ -237,7 +249,7 @@
         const key = pin.lat + "," + pin.lng + "," + pin.label;
         if (seen[key]) return;
         seen[key] = true;
-        const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified"), title: pin.label });
+        const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified", pin.rating), title: pin.label });
         marker.bindPopup("<strong>" + escapeHtml(pin.label) + "</strong><br>Verified desk incident<br>" + escapeHtml(pin.detail || ""));
         marker.on("click", function () {
           if ($("incident-detail")) $("incident-detail").textContent = pin.label + " — " + (pin.detail || "Verified desk incident");
@@ -248,7 +260,7 @@
     (((state.payload || {}).live || {}).events || []).forEach(function (event) {
       if (!matchArea(event.areas) || event.lat == null || event.lng == null) return;
       if (category && String(event.category || "") !== category) return;
-      const marker = L.marker([event.lat, event.lng], { icon: pinIcon("live"), title: event.title });
+      const marker = L.marker([event.lat, event.lng], { icon: pinIcon("live", event.rating), title: event.title });
       marker.bindPopup("<strong>" + escapeHtml(event.place || event.country) + "</strong><br>Unverified live report<br>" + escapeHtml(event.title));
       marker.addTo(map.live);
     });
@@ -432,8 +444,9 @@
       const areas = payload.area_data || {};
       Object.keys(areas).forEach(function (areaId) {
         const area = areas[areaId] || {};
-        body += '<article class="item"><strong>' + escapeHtml(area.name || areaId) + " · " + escapeHtml(area.rating || "No rating stated") +
-          "</strong><span>" + escapeHtml(area.rating_note || area.outlook || "") + "</span></article>";
+        body += '<article class="item"><strong>' + escapeHtml(area.name || areaId) +
+          '</strong><span class="rating-pill ' + escapeHtml(String(area.rating || "").toUpperCase()) + '">' + escapeHtml(area.rating || "No rating stated") +
+          "</span><span>" + escapeHtml(area.rating_note || area.outlook || "") + "</span></article>";
       });
     }
     $("client-section").innerHTML = body;
@@ -514,7 +527,7 @@
     }
     $("risk-empty").classList.add("hidden");
     $("risk-body").innerHTML =
-      '<div class="risk-hero"><div class="score">' + escapeHtml(assessment.overall) + "</div><div><p>" +
+      '<div class="risk-hero"><div class="score ' + escapeHtml(String(assessment.overall || "").toUpperCase()) + '">' + escapeHtml(assessment.overall) + "</div><div><p>" +
       escapeHtml(assessment.title) + " · " + escapeHtml(assessment.revision) + "</p><p>Trend: " +
       escapeHtml(assessment.trend) + " · Next update: " + escapeHtml(assessment.next_update) + "</p><p>" +
       escapeHtml(assessment.residual) + "</p></div></div><p>" + escapeHtml(assessment.summary) +
@@ -522,10 +535,10 @@
       "</ul><h3>Mitigations</h3><ul>" + (assessment.mitigations || []).map(function (item) { return "<li>" + escapeHtml(item) + "</li>"; }).join("") +
       "</ul><h3>Risk matrix</h3><table><thead><tr><th>Threat</th><th>Rating</th><th>Trend</th><th>Most affected</th></tr></thead><tbody>" +
       (assessment.matrix || []).map(function (item) {
-        return "<tr><td>" + escapeHtml(item.threat) + "</td><td>" + escapeHtml(item.rating) + "</td><td>" + escapeHtml(item.trend) + "</td><td>" + escapeHtml(item.areas) + "</td></tr>";
+        return "<tr><td>" + escapeHtml(item.threat) + '</td><td><span class="rating-pill ' + escapeHtml(String(item.rating || "").toUpperCase()) + '">' + escapeHtml(item.rating) + "</span></td><td>" + escapeHtml(item.trend) + "</td><td>" + escapeHtml(item.areas) + "</td></tr>";
       }).join("") + "</tbody></table><h3>Risk register</h3><table><thead><tr><th>Risk</th><th>Before controls</th><th>Controls</th><th>After controls</th></tr></thead><tbody>" +
       (assessment.register || []).map(function (item) {
-        return "<tr><td>" + escapeHtml(item.risk) + "</td><td>" + escapeHtml(item.before) + "</td><td>" + escapeHtml(item.controls) + "</td><td>" + escapeHtml(item.after) + "</td></tr>";
+        return "<tr><td>" + escapeHtml(item.risk) + '</td><td><span class="rating-pill ' + escapeHtml(String(item.before || "").toUpperCase()) + '">' + escapeHtml(item.before) + '</span></td><td>' + escapeHtml(item.controls) + '</td><td><span class="rating-pill ' + escapeHtml(String(item.after || "").toUpperCase()) + '">' + escapeHtml(item.after) + "</span></td></tr>";
       }).join("") + "</tbody></table>";
   }
 

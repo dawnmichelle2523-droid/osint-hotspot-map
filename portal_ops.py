@@ -262,6 +262,7 @@ def _clean_pin(item: object, area_id: str) -> dict[str, Any] | None:
         "label": label,
         "detail": _text(item.get("detail")),
         "kind": _text(item.get("kind"), 80),
+        "rating": _text(item.get("rating"), 40),
         "area": area_id,
         "layer": "verified",
     }
@@ -654,6 +655,7 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
                 "country": _text(props.get("country") or props.get("region"), 80),
                 "governorate": _text(props.get("governorate"), 80),
                 "category": _text(props.get("category"), 80),
+                "severity": _text(props.get("severity") or props.get("rating"), 40),
                 "timestamp": _text(props.get("timestamp"), 40),
                 "sources": int(props.get("corroboration_count") or 1),
                 "areas": areas,
