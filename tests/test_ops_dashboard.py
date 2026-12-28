@@ -257,7 +257,8 @@ class OpsDashboardTests(unittest.TestCase):
         for needle in (
             "Operations centre",
             "Daily picture",
-            "/static/logo-horizontal.png",
+            "/static/emerald-georiskglobal-dark-horizontal.png",
+            'alt="Emerald GeoRiskGlobal"',
             "GeoRiskGlobal",
             "United Kingdom",
             "Damascus",
@@ -273,6 +274,9 @@ class OpsDashboardTests(unittest.TestCase):
             self.assertIn(needle, html)
         for banned in FORBIDDEN_ON_SCREEN:
             self.assertNotIn(banned, html)
+        self.assertNotIn("emerald-solutions-group-logo", html)
+        self.assertNotIn("/static/logo-horizontal.png", html)
+        self.assertNotIn("logo-emerald", html)
         css = self.client.get("/static/portal/ops.css")
         self.assertEqual(css.status_code, 200)
         css_text = css.get_data(as_text=True)
