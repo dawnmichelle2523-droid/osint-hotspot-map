@@ -29,6 +29,7 @@ AREAS: tuple[tuple[str, str], ...] = (
     ("saudi", "Saudi Arabia"),
     ("cuba", "Cuba"),
     ("lebanon", "Lebanon"),
+    ("uganda", "Uganda"),
     ("hormuz", "Strait of Hormuz"),
 )
 AREA_IDS = tuple(item[0] for item in AREAS)
@@ -50,11 +51,17 @@ AREA_ALIASES = {
     "saudi arabia": "saudi",
     "cuba": "cuba",
     "lebanon": "lebanon",
+    "uganda": "uganda",
+    "ug": "uganda",
     "hormuz": "hormuz",
     "strait of hormuz": "hormuz",
     "strait of hormuz / gulf": "hormuz",
     "persian gulf": "hormuz",
     "gulf of oman": "hormuz",
+}
+
+DEFAULT_AREA_RATINGS = {
+    "uganda": "MEDIUM",
 }
 
 AREA_SECTIONS = (
@@ -402,7 +409,7 @@ def _normalise_areas(raw: object) -> dict[str, dict[str, Any]]:
         area_id = _area_id(key)
         if area_id is None:
             raise OpsError(
-                "Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon or hormuz."
+                "Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon, uganda or hormuz."
             )
         patches[area_id] = _clean_area_patch(area_id, value)
     return patches
@@ -451,7 +458,7 @@ def merge_snapshot(current: dict[str, Any] | None, payload: dict[str, Any]) -> d
     area_patches = _normalise_areas(payload.get("areas"))
     shorthand_area = _area_id(payload.get("area")) if payload.get("area") else None
     if payload.get("area") and shorthand_area is None:
-        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon or hormuz.")
+        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon, uganda or hormuz.")
     if shorthand_area:
         shorthand = {key: payload[key] for key in AREA_SECTIONS if key in payload}
         if shorthand:
@@ -718,6 +725,8 @@ def classify_live_event(event: dict[str, Any]) -> list[str]:
         areas.append("cuba")
     if country == "lebanon":
         areas.extend(["lebanon", "me"])
+    if country in {"uganda", "ug"}:
+        areas.append("uganda")
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
     haystack = " ".join(part for part in (country, location, title) if part)
@@ -738,6 +747,10 @@ def classify_live_event(event: dict[str, Any]) -> list[str]:
             areas.append("cuba")
         if (not country or country == "lebanon") and ("lebanon" in haystack or "beirut" in haystack):
             areas.extend(["lebanon", "me"])
+        if (not country or country in {"uganda", "ug"}) and (
+            "uganda" in haystack or "kampala" in haystack or "entebbe" in haystack
+        ):
+            areas.append("uganda")
         if any(token in haystack for token in ("lebanon", "beirut", "israel", "gaza", "hormuz", "red sea", "jordan")):
             if "me" not in areas:
                 areas.append("me")
@@ -768,6 +781,13 @@ def _lebanon_coordinates_ok(point: tuple[float, float] | None) -> bool:
         return True
     lat, lng = point
     return 33.05 <= lat <= 34.70 and 35.05 <= lng <= 36.65
+
+
+def _uganda_coordinates_ok(point: tuple[float, float] | None) -> bool:
+    if point is None:
+        return True
+    lat, lng = point
+    return -1.50 <= lat <= 4.30 and 29.50 <= lng <= 35.10
 
 
 def _feature_point(feature: dict[str, Any]) -> tuple[float, float] | None:
@@ -853,6 +873,8 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
             areas = [area_id for area_id in areas if area_id != "cuba"]
         if "lebanon" in areas and not _lebanon_coordinates_ok(point):
             areas = [area_id for area_id in areas if area_id != "lebanon"]
+        if "uganda" in areas and not _uganda_coordinates_ok(point):
+            areas = [area_id for area_id in areas if area_id != "uganda"]
         if not areas:
             continue
         title = _text(props.get("title") or props.get("summary"), 240)

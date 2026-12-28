@@ -1,6 +1,6 @@
 (function () {
   const AREA_BOUNDS = {
-    all: [[4.2, -12], [38, 60]],
+    all: [[-1.6, -12], [38, 60]],
     syria: [[32.2, 35.5], [37.4, 42.4]],
     dez: [[34.4, 39.6], [36.0, 41.3]],
     me: [[12, 32], [37.5, 60]],
@@ -10,6 +10,7 @@
     saudi: [[16.3, 34.5], [32.2, 55.7]],
     cuba: [[19.5, -85.2], [23.5, -73.8]],
     lebanon: [[33.05, 35.05], [34.70, 36.65]],
+    uganda: [[-1.50, 29.50], [4.30, 35.10]],
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
@@ -45,7 +46,7 @@
     return state.area === "all" ? "syria" : state.area;
   }
   function areaIds() {
-    return state.area === "all" ? ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon"] : [state.area];
+    return state.area === "all" ? ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda"] : [state.area];
   }
   function areaData(id) {
     return ((state.payload && state.payload.area_data) || {})[id] || {};
@@ -273,7 +274,7 @@
 
   function primaryLiveArea(event) {
     const ids = (event && event.areas) || [];
-    const order = ["dez", "syria", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "hormuz", "me"];
+    const order = ["dez", "syria", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "hormuz", "me"];
     for (let index = 0; index < order.length; index += 1) {
       if (ids.indexOf(order[index]) >= 0) return order[index];
     }
