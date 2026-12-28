@@ -44,9 +44,8 @@ html, body { margin: 0; height: 100%; }
   align-items: center;
 }
 .ops-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.ops-brand img { height: 42px; width: auto; }
-.ops-brand .logo-georisk { height: 48px; }
-.ops-brand .logo-emerald { height: 36px; }
+.ops-brand img { height: 56px; width: auto; object-fit: contain; }
+.ops-brand .logo-light { display: none; }
 .kicker {
   margin: 0; letter-spacing: 0.16em; font-size: 12px; font-weight: 800; color: var(--accent);
 }
@@ -74,6 +73,7 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
 .ops-meta p { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
 .stale-banner { color: #1a1204 !important; background: var(--warn); display: inline-block; padding: 3px 8px; border-radius: 999px; font-weight: 800; }
 .ops-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.ops-actions .btn, .ops-actions a.btn { white-space: nowrap; }
 .btn, button.btn, a.btn {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line);
@@ -252,7 +252,7 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   .ops-shell { height: auto; min-height: 100vh; padding: 8px; gap: 10px; }
   .ops-top { grid-template-columns: 1fr; }
   .ops-brand { flex-wrap: wrap; }
-  .ops-brand img, .ops-brand .logo-georisk, .ops-brand .logo-emerald { height: 32px; }
+  .ops-brand img { height: 44px; }
   h1 { font-size: 22px; }
   .ops-clocks { width: 100%; justify-content: space-between; }
   .clock-value { font-size: 22px; }
@@ -263,6 +263,10 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   .record-card, .desk-card { padding: 10px; }
   .recipient-list { padding-left: 18px; }
   #ops-map { min-height: 280px; }
+}
+@media print {
+  .ops-brand .logo-dark { display: none !important; }
+  .ops-brand .logo-light { display: block !important; height: 56px; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ops-live[data-state="live"] .live-dot,

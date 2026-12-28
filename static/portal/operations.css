@@ -20,7 +20,10 @@ body{
   border-radius:22px;
 }
 .topbar{display:flex;align-items:center;gap:14px;padding:12px 16px;flex-wrap:wrap}
-.logo{background:transparent;border-radius:0;padding:0;height:52px;box-shadow:none}
+.topbar .logo{flex:0 0 auto}
+.top-actions .btn{white-space:nowrap}
+.logo{background:transparent;border-radius:0;padding:0;height:58px;width:auto;object-fit:contain;box-shadow:none}
+.logo-light{display:none}
 .divider{width:1px;height:36px;background:rgba(255,255,255,.10)}
 .brand .eyebrow{font-size:11px;letter-spacing:.16em;font-weight:700;color:#34D399;text-transform:uppercase}
 .brand h1{margin:0;font-size:24px;font-weight:750;letter-spacing:-.02em}
@@ -108,7 +111,7 @@ body{
 }
 .report-cover{display:grid;gap:8px}
 .cover-top{display:flex;align-items:center;gap:10px}
-.cover-top img{height:28px;width:auto;background:transparent;border-radius:0;padding:0}
+.cover-top img{height:36px;width:auto;max-width:168px;object-fit:contain;background:transparent;border-radius:0;padding:0}
 .wordmark{font-weight:800;letter-spacing:.04em}
 .slot-card.empty-slot{border-style:dashed;color:#93ABA1}
 .proposal-item{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
@@ -203,10 +206,20 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.
 @media (prefers-reduced-motion:reduce){
   .ticker-track{animation:none}
 }
+@media (min-width:1201px){
+  .topbar{flex-wrap:nowrap}
+  .top-actions{flex-wrap:nowrap}
+  .brand{min-width:0}
+  .brand .eyebrow, .dateblock .dt, .dateblock .wd{white-space:nowrap}
+}
 @media (max-width:1200px){
   .operational-feeds{grid-template-columns:1fr}
   .hero-row,.mid-row,.lower-row,.split-row,.foot-row,.demo-row,.vitals,.ggrid{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){
   .view.is-active,#ring-progress,.btn,.tab,.chip,.bar i{animation:none;transition:none}
+}
+@media print{
+  .logo-dark{display:none !important}
+  .logo-light{display:block !important;height:58px;width:auto}
 }

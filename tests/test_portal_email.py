@@ -285,12 +285,12 @@ class PortalEmailTests(unittest.TestCase):
             portal_url="https://emerald-georisk.com/",
         )
         self.assertIn('src="cid:emerald-hero-logo"', iraq["html"])
-        self.assertIn('alt="Emerald Solutions Group"', iraq["html"])
+        self.assertIn('alt="Emerald GeoRiskGlobal"', iraq["html"])
         self.assertIn("#071A14", iraq["html"])
         self.assertIn("Saturday 26 December 2026", iraq["html"])
         iraq_assets = {item["content_id"]: item["filename"] for item in iraq["inline_assets"]}
-        self.assertEqual(iraq_assets["emerald-hero-logo"], "emerald-solutions-group-logo-dark-horizontal.png")
-        self.assertEqual(iraq.get("_hero_logo"), "emerald-solutions-group-logo-dark-horizontal.png")
+        self.assertEqual(iraq_assets["emerald-hero-logo"], "emerald-georiskglobal-dark-horizontal.png")
+        self.assertEqual(iraq.get("_hero_logo"), "emerald-georiskglobal-dark-horizontal.png")
 
     def test_inline_cid_attachments_include_masthead_and_signature(self):
         payload = portal_mail.build_alert_email(

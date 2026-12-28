@@ -169,10 +169,10 @@ def hero_logo_for(region: str) -> dict[str, Any]:
             "style": "display:block;height:78px;width:82px;border:0;",
         }
     return {
-        "path": PORTAL_ASSET_DIR / "emerald-solutions-group-logo-dark-horizontal.png",
-        "filename": "emerald-solutions-group-logo-dark-horizontal.png",
-        "alt": "Emerald Solutions Group",
-        "width": 168,
+        "path": PORTAL_ASSET_DIR / "emerald-georiskglobal-dark-horizontal.png",
+        "filename": "emerald-georiskglobal-dark-horizontal.png",
+        "alt": "Emerald GeoRiskGlobal",
+        "width": 210,
         "height": None,
         "style": "display:block;height:auto;border:0;",
     }

@@ -34,8 +34,14 @@ img { max-width: 100%; height: auto; }
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 18px 0 8px;
 }
-.brand img { display: block; height: 52px; width: auto; }
+.brand img { display: block; height: 64px; width: auto; object-fit: contain; }
+.brand .logo-light, .login-card img.stacked.logo-light { display: none; }
 .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.top-actions .btn { white-space: nowrap; }
+@media (min-width: 1100px) {
+  .topbar { flex-wrap: nowrap; }
+  .top-actions { flex-wrap: nowrap; }
+}
 .btn, button, input, select, textarea {
   font: inherit;
 }
@@ -85,7 +91,7 @@ textarea { min-height: 96px; resize: vertical; }
 }
 .login-card { width: min(440px, 100%); padding: 28px 24px; text-align: center; }
 .login-card h1 { font-size: clamp(26px, 4.6vw, 34px); }
-.login-card img.stacked { width: min(240px, 70%); margin: 0 auto 16px; display: block; }
+.login-card img.stacked { width: min(280px, 86%); height: auto; margin: 0 auto 14px; display: block; object-fit: contain; }
 .login-card form { text-align: left; display: grid; gap: 12px; margin-top: 18px; }
 .login-card label { font-size: 13px; font-weight: 700; color: var(--muted); }
 .error { color: var(--danger); font-weight: 700; }
@@ -106,7 +112,12 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--lin
 .checks input { width: auto; min-height: 0; }
 @media (max-width: 800px) {
   .filters, .grid { grid-template-columns: 1fr; }
-  .brand img { height: 42px; }
+  .brand img { height: 48px; }
   .topbar { align-items: flex-start; flex-direction: column; }
   .shell { width: min(1120px, calc(100% - 20px)); }
+}
+@media print {
+  .brand .logo-dark, .login-card .logo-dark { display: none !important; }
+  .brand .logo-light { display: block !important; height: 64px; width: auto; }
+  .login-card img.stacked.logo-light { display: block !important; width: min(320px, 92%); height: auto; }
 }

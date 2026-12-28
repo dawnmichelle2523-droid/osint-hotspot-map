@@ -13,7 +13,7 @@ The map stays at `/` and `/map`. The Emerald portal is at `/portal/emerald`.
 
 ## Client portal (Stage 1)
 
-The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071A14` theme and the approved Emerald Solutions Group logos.
+The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071A14` theme and the approved Emerald GeoRiskGlobal logos.
 
 | Surface | URL |
 | --- | --- |
