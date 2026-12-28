@@ -87,7 +87,7 @@ class OpsUpgradeTests(unittest.TestCase):
                 {
                     "mode": "replace",
                     "areas": {
-                        "syria": {"rating": "HIGH", "triggers": [{"place": "Example", "trigger": "Example tripwire", "status": "Active"}]},
+                        "syria": {"rating": "HIGH", "triggers": [{"place": "Border post", "trigger": "Crossing closed to civilian traffic", "status": "Active"}]},
                         "sudan": {"rating": "EXTREME"},
                         "cuba": {"rating": "MEDIUM"},
                         "uganda": {"rating": "LOW"},
@@ -323,3 +323,62 @@ class OpsUpgradeTests(unittest.TestCase):
         switched = self.client.get("/portal/api/operations?client=example-client").get_json()
         self.assertEqual(switched["viewer"]["client_slug"], "example-client")
         self.assertEqual(switched["viewer"]["area_ids"], ["cuba"])
+
+    def test_placeholder_tripwires_are_ignored(self):
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "replace",
+                    "areas": {
+                        "syria": {
+                            "rating": "HIGH",
+                            "triggers": [{"place": "Example", "trigger": "Example tripwire", "status": "Active"}],
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        self._login("dawn@example.test", "admin-test-password")
+        payload = self.client.get("/portal/api/operations").get_json()
+        self.assertEqual(payload["executive"]["tripwire_count"], 0)
+        self.assertEqual(payload["executive"]["tripwires"], [])
+        page = self.client.get("/operations").get_data(as_text=True)
+        self.assertNotIn("Example tripwire", page)
+
+    def test_report_aliases_match_live_region_keys(self):
+        cases = {
+            "me": "me",
+            "iraq": "iraq",
+            "sudan": "sudan",
+            "mali": "mali",
+            "saudi": "ksa",
+            "dez": "dez",
+        }
+        for area_id, region in cases.items():
+            self._upload_pdf("Daily " + area_id, region, "daily")
+        self._upload_pdf("Saudi alias daily", "saudi", "daily")
+        self._login("dawn@example.test", "admin-test-password")
+        payload = self.client.get("/portal/api/operations").get_json()
+        for area_id in cases:
+            latest = payload["area_data"][area_id]["latest_pdf"]
+            self.assertTrue(latest["daily_issued"], area_id)
+            self.assertTrue(latest["open_path"], area_id)
+            self.assertNotEqual(latest["label"], "Daily brief not yet issued")
+        self.assertTrue(portal_ops_home.document_matches_area({"region": "Middle East"}, "me"))
+        self.assertTrue(portal_ops_home.document_matches_area({"region": "Saudi Arabia"}, "saudi"))
+        self.assertTrue(portal_ops_home.document_matches_area({"region": "Mali & Côte d'Ivoire"}, "mali"))
+
+    def test_live_feed_time_uses_snapshot_when_poll_stamp_missing(self):
+        freshness = portal_ops_home.area_freshness(
+            {"updated_at": "2026-12-28T20:10:08Z"},
+            {"last_polled_at": "", "summaries": {"updated_at": "2026-12-28T20:56:55Z"}},
+            area_id="iraq",
+        )
+        self.assertEqual(freshness["live_feed_uk"], "20:56 UK")
+        self.assertEqual(freshness["desk_verified_uk"], "20:10 UK")
+        built = portal_ops._live_map_stamp({"last_polled_at": None, "summaries": {"updated_at": "2026-12-28T20:56:55Z"}})
+        self.assertEqual(built, "2026-12-28T20:56:55Z")

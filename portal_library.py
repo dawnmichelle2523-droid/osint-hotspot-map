@@ -76,6 +76,12 @@ REGION_ALIASES = {
     "lebanon": "Lebanon",
     "uganda": "Uganda",
     "ug": "Uganda",
+    "me": "Middle East",
+    "ksa": "Saudi Arabia",
+    "saudi": "Saudi Arabia",
+    "dez": "Deir ez-Zor",
+    "irq": "Iraq",
+    "sdn": "Sudan",
 }
 REGION_RE = re.compile(r"^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 &'’.,/-]{0,78}$")
 

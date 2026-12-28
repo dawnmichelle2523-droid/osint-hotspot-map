@@ -1018,6 +1018,9 @@ def _sanitize_live(live: dict[str, Any]) -> dict[str, Any]:
         "last_polled_at": live.get("last_polled_at") or "",
         "last_polled_at_uk": live.get("last_polled_at_uk") or "",
         "last_checked_uk": live.get("last_checked_uk") or live.get("last_polled_at_uk") or "",
+        "generated_at": live.get("generated_at") or "",
+        "updated_at": live.get("updated_at") or "",
+        "summaries": live.get("summaries") if isinstance(live.get("summaries"), dict) else {},
         "kept_previous": bool(live.get("kept_previous")),
         "by_area": live.get("by_area") or portal_ops.live_area_status(live),
     }

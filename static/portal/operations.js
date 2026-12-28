@@ -846,18 +846,43 @@
 
   function silhouetteSvg(id) {
     const data = ((window.EMERALD_SILHOUETTES || {})[id]) || { focus: [], neighbours: [] };
-    const grid = '<g stroke="rgba(110,231,183,.12)" stroke-width="0.6">' +
-      [20, 40, 60, 80, 100].map(function (n) { return '<line x1="' + n + '" y1="0" x2="' + n + '" y2="120"/>'; }).join("") +
+    const glowId = "tile-glow-" + id;
+    const grid = '<g stroke="rgba(110,231,183,.16)" stroke-width="0.7">' +
+      [20, 40, 60, 80, 100, 120, 140].map(function (n) { return '<line x1="' + n + '" y1="0" x2="' + n + '" y2="120"/>'; }).join("") +
       [20, 40, 60, 80, 100].map(function (n) { return '<line x1="0" y1="' + n + '" x2="160" y2="' + n + '"/>'; }).join("") +
       "</g>";
     const neighbours = (data.neighbours || []).map(function (d) {
-      return '<path d="' + d + '" fill="none" stroke="rgba(110,231,183,.22)" stroke-width="0.8"/>';
+      return '<path d="' + d + '" fill="none" stroke="rgba(110,231,183,.28)" stroke-width="1"/>';
     }).join("");
     const focus = (data.focus || []).map(function (d) {
-      return '<path d="' + d + '" fill="rgba(16,185,129,.10)" stroke="#34D399" stroke-width="1.6" filter="url(#tile-glow)"/>';
+      return '<path d="' + d + '" fill="rgba(16,185,129,.16)" stroke="#34D399" stroke-width="2.2" filter="url(#' + glowId + ')"/>';
     }).join("");
-    return '<svg class="tile-map" viewBox="0 0 160 120" aria-hidden="true"><rect width="160" height="120" fill="#071A14"/>' +
+    return '<svg class="tile-map" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+      '<defs><filter id="' + glowId + '" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+      '<rect width="160" height="120" fill="#071A14"/>' +
       grid + neighbours + focus + "</svg>";
+  }
+
+  function tileChangeHtml(change, pdf) {
+    if (change.marker) {
+      return '<span class="change-marker ' + escapeHtml(change.marker) + '" title="' + escapeHtml(change.label || "") + '">' + changeGlyph(change.marker) + "</span>";
+    }
+    if (!pdf.daily_issued) return '<span class="tile-meta">Daily brief not yet issued</span>';
+    return '<span class="tile-meta">' + escapeHtml(change.label || "No daily counts filed") + "</span>";
+  }
+
+  function tileTimesHtml(freshness) {
+    const desk = freshness.desk_verified_uk ? ("Desk " + freshness.desk_verified_uk) : "Desk time not filed";
+    const live = freshness.live_feed_uk ? ("Live " + freshness.live_feed_uk) : "Live time not filed";
+    const stale = freshness.desk_stale ? " · Desk older than 24 hours" : "";
+    return '<span class="tile-meta tile-times">' + escapeHtml(desk + " · " + live + stale) + "</span>";
+  }
+
+  function tilePdfHtml(pdf) {
+    if (pdf.open_path) {
+      return '<button type="button" class="pdf-btn" data-pdf="' + escapeHtml(pdf.open_path) + '">' + escapeHtml(pdf.label || "Open latest PDF") + "</button>";
+    }
+    return '<button type="button" class="pdf-btn" disabled>No report on file</button>';
   }
 
   function renderCountryRings() {
@@ -879,20 +904,16 @@
       const change = data.change || {};
       const freshness = data.freshness || {};
       const pdf = data.latest_pdf || {};
-      const dailyMissing = !pdf.daily_issued;
       return '<article class="country-ring' + (rating === "EXTREME" ? " extreme" : "") + '">' +
-        silhouetteSvg(id) +
         '<button type="button" class="country-ring-open" data-area="' + id + '" aria-label="Open ' + escapeHtml(name) + '">' +
+        '<span class="tile-hero">' + silhouetteSvg(id) +
         '<span class="ring-visual' + (rating === "EXTREME" ? " extreme" : "") + '" style="--ring:' + colour + ';--pct:' + Math.round((RING[rating] || 0) * 100) + '%">' +
-        '<span class="ring-inside"><span class="flag">' + (FLAGS[id] || "") + "</span></span></span>" +
+        '<span class="ring-inside"><span class="flag">' + (FLAGS[id] || "") + "</span></span></span></span>" +
         '<span class="cname">' + escapeHtml(name) + "</span></button>" +
         '<span class="rating-pill ' + escapeHtml(rating) + '">' + escapeHtml(ratingLabel(rating)) + "</span>" +
-        (change.marker ? '<span class="change-marker ' + escapeHtml(change.marker) + '" title="' + escapeHtml(change.label || "") + '">' + changeGlyph(change.marker) + "</span>" : '<span class="tile-meta">' + escapeHtml(dailyMissing ? "Daily brief not yet issued" : (change.label || "No daily counts filed")) + "</span>") +
-        '<span class="tile-meta">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") + "</span>" +
-        '<span class="tile-meta">' + escapeHtml(freshness.live_feed_label || "Live feed time not available") + "</span>" +
-        (freshness.desk_stale ? '<span class="freshness-chip stale">Desk data is older than 24 hours</span>' : "") +
-        (pdf.open_path ? '<button type="button" class="pdf-btn" data-pdf="' + escapeHtml(pdf.open_path) + '">' + escapeHtml(pdf.label || "Open latest PDF") + "</button>" : '<span class="tile-meta">Daily brief not yet issued</span>') +
-        (dailyMissing && pdf.open_path ? '<span class="tile-meta">Daily brief not yet issued</span>' : "") +
+        tileChangeHtml(change, pdf) +
+        tileTimesHtml(freshness) +
+        tilePdfHtml(pdf) +
         "</article>";
     }).join("");
     root.querySelectorAll("[data-area]").forEach(function (button) {
@@ -925,17 +946,20 @@
           escapeHtml(item.name) + " · " + escapeHtml(item.previous) + " to " + escapeHtml(item.rating) +
           (item.at_uk ? " · " + escapeHtml(item.at_uk) : "") + "</button>";
       }).join("") : '<span class="meta">No rating changes in the last 24 hours</span>') + "</div>" +
-      '<div class="exec-tripwires" id="tripwire-list">' + (tripwires.length ? tripwires.map(function (item) {
+      '<div class="exec-tripwires hidden" id="tripwire-list">' + (tripwires.length ? tripwires.map(function (item) {
         return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
           escapeHtml(item.name) + " · " + escapeHtml(item.trigger) + "</button>";
-      }).join("") : '<span class="meta">No active escalation tripwires</span>') + "</div>";
+      }).join("") : "") + "</div>";
     root.querySelectorAll("[data-area]").forEach(function (button) {
       button.addEventListener("click", function () { selectArea(button.dataset.area); });
     });
     const jump = $("tripwire-jump");
     if (jump) jump.addEventListener("click", function () {
       const list = $("tripwire-list");
-      if (list) list.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (list) {
+        list.classList.toggle("hidden");
+        if (!list.classList.contains("hidden")) list.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
     });
   }
 

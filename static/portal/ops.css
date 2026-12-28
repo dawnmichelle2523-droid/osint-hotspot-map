@@ -103,27 +103,30 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
 .country-toolbar{position:sticky;top:0;z-index:31}
 .ops-home.hidden, .country-toolbar.hidden, .flash-pin.hidden, .journey-site.hidden, .section-rings.hidden,
 #ops-country-grid.hidden, #ops-bottom.hidden, #ops-records.hidden, #ops-ticker.hidden, #area-filters.hidden { display: none !important; }
-.ring-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 16px; }
+.ring-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(196px, 1fr)); gap: 16px; }
 .country-ring {
   position: relative; overflow: hidden; display: grid; justify-items: center; gap: 8px;
-  padding: 12px 8px; border-radius: 22px; border: 1px solid var(--line); background: #071A14;
+  padding: 0 8px 12px; border-radius: 22px; border: 1px solid var(--line); background: #071A14;
 }
+.country-ring .tile-hero { position: relative; display: block; width: 100%; height: 196px; background: #071A14; }
 .country-ring .tile-map { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; background: #071A14; }
 .country-ring-open, .country-ring .rating-pill, .country-ring .change-marker, .country-ring .tile-meta, .country-ring .freshness-chip, .country-ring .pdf-btn { position: relative; z-index: 1; }
-.country-ring-open { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0; }
+.country-ring-open { display: grid; justify-items: center; gap: 8px; width: 100%; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0; }
 .country-ring .ring-visual {
-  position: relative; display: inline-block; width: 148px; height: 148px; border-radius: 50%;
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  display: inline-block; width: 118px; height: 118px; border-radius: 50%;
   background:
-    radial-gradient(circle at center, rgba(7,26,20,.72) 58%, transparent 59%),
+    radial-gradient(circle at center, rgba(7,26,20,.78) 58%, transparent 59%),
     conic-gradient(var(--ring, #93ABA1) var(--pct, 0%), rgba(255,255,255,.10) 0);
+  box-shadow: 0 8px 18px rgba(0,0,0,.35);
 }
 .country-ring .ring-visual.extreme { box-shadow: inset 0 0 0 3px #F3F7F5, 0 0 0 2px #F3F7F5; }
 .country-ring .ring-inside {
-  position: absolute; inset: 22px; display: flex; align-items: center; justify-content: center;
+  position: absolute; inset: 18px; display: flex; align-items: center; justify-content: center;
   text-align: center; pointer-events: none;
 }
-.country-ring .flag { font-size: 52px; line-height: 1; }
-.country-ring .cname { display: block; margin-top: 6px; font-size: 14px; font-weight: 800; max-width: 150px; line-height: 1.2; text-align: center; color: #F3F7F5; text-shadow: 0 1px 8px #071A14; }
+.country-ring .flag { font-size: 48px; line-height: 1; }
+.country-ring .cname { display: block; margin-top: 2px; font-size: 14px; font-weight: 800; max-width: 160px; line-height: 1.2; text-align: center; color: #F3F7F5; }
 .country-ring .tile-meta { font-size: 11px; color: var(--muted); font-weight: 650; text-align: center; }
 .country-ring .change-marker { font-size: 18px; font-weight: 800; }
 .country-ring .change-marker.up { color: #FF0000; }
@@ -132,6 +135,7 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--glass-strong); color: var(--ink); font-weight: 750; cursor: pointer;
 }
+.country-ring .pdf-btn:disabled { opacity: .7; cursor: default; }
 .rating-pill { font-size: 10px; font-weight: 800; letter-spacing: .06em; border-radius: 999px; padding: 2px 7px; border: 1px solid transparent; }
 .rating-pill.LOW { background: rgba(0,176,80,.16); color: #00B050; border-color: #00B050; }
 .rating-pill.MEDIUM { background: rgba(255,192,0,.16); color: #FFC000; border-color: #FFC000; }
@@ -371,7 +375,8 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   .recipient-list { padding-left: 18px; }
   #ops-map { min-height: 280px; }
   .ring-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .country-ring .ring-visual { width: 124px; height: 124px; }
+  .country-ring .tile-hero { height: 168px; }
+  .country-ring .ring-visual { width: 104px; height: 104px; }
   .country-ring .flag { font-size: 42px; }
 }
 @media (prefers-reduced-motion: reduce) {

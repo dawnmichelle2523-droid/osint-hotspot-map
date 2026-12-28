@@ -21,6 +21,31 @@ RATING_ORDER = ("EXTREME", "HIGH", "MEDIUM", "LOW")
 DESK_STALE_AFTER = timedelta(hours=24)
 HOME_AREAS = portal_ops.AREA_IDS
 INACTIVE_TRIGGER = ("resolved", "stood down", "inactive", "closed", "cleared", "cancelled", "canceled")
+PLACEHOLDER_TRIGGER = ("example tripwire", "example")
+AREA_REPORT_ALIASES = {
+    "syria": ("syria", "syr", "al-hasakah", "al hasakah"),
+    "dez": ("deir ez-zor", "deir ezzor", "deir ez zor", "deirez-zor", "dez"),
+    "me": ("middle east", "me", "levant", "gulf"),
+    "iraq": ("iraq", "irq"),
+    "sudan": ("sudan", "sdn"),
+    "mali": (
+        "mali & côte d'ivoire",
+        "mali & cote d'ivoire",
+        "mali and cote d'ivoire",
+        "mali and côte d'ivoire",
+        "mali",
+        "côte d'ivoire",
+        "cote d'ivoire",
+        "zégoua jcbp",
+        "zegoua jcbp",
+        "zegoua",
+    ),
+    "saudi": ("saudi arabia", "saudi", "ksa", "kingdom of saudi arabia"),
+    "cuba": ("cuba", "cub"),
+    "lebanon": ("lebanon", "lbn"),
+    "uganda": ("uganda", "uga", "ug"),
+    "hormuz": ("strait of hormuz", "hormuz", "persian gulf", "gulf of oman"),
+}
 
 
 class HomeError(ValueError):
@@ -93,12 +118,66 @@ def change_marker(area: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
-def area_freshness(area: dict[str, Any] | None, live: dict[str, Any] | None, *, fallback: object = "") -> dict[str, Any]:
+def parse_any_stamp(value: object) -> datetime | None:
+    stamp = portal_ops.parse_stamp(value)
+    if stamp is not None:
+        return stamp
+    text = _text(value, 48)
+    if not text:
+        return None
+    cleaned = text.replace(" UK", "").replace(" uk", "").strip()
+    for fmt in ("%d %b %Y, %H:%M", "%d %B %Y, %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            moment = datetime.strptime(cleaned, fmt)
+        except ValueError:
+            continue
+        return moment.replace(tzinfo=portal_ops.UK).astimezone(timezone.utc)
+    return None
+
+
+def live_snapshot_stamp(live: dict[str, Any] | None, *, area_id: str = "") -> datetime | None:
+    payload = live if isinstance(live, dict) else {}
+    by_area = payload.get("by_area") if isinstance(payload.get("by_area"), dict) else {}
+    area_live = by_area.get(area_id) if area_id and isinstance(by_area.get(area_id), dict) else {}
+    summaries = payload.get("summaries") if isinstance(payload.get("summaries"), dict) else {}
+    summary = payload.get("summary") if isinstance(payload.get("summary"), dict) else {}
+    candidates = [
+        area_live.get("last_polled_at"),
+        area_live.get("last_checked_at"),
+        area_live.get("updated_at"),
+        area_live.get("last_checked_uk"),
+        payload.get("last_polled_at"),
+        payload.get("last_checked_at"),
+        payload.get("generated_at"),
+        payload.get("updated_at"),
+        payload.get("snapshot_at"),
+        summaries.get("updated_at"),
+        summary.get("updated_at"),
+        payload.get("last_polled_at_uk"),
+        payload.get("last_checked_uk"),
+    ]
+    for value in candidates:
+        stamp = parse_any_stamp(value)
+        if stamp is not None:
+            return stamp
+    return None
+
+
+def area_freshness(
+    area: dict[str, Any] | None,
+    live: dict[str, Any] | None,
+    *,
+    fallback: object = "",
+    area_id: str = "",
+    snapshot_stamp: object = "",
+) -> dict[str, Any]:
     source = area if isinstance(area, dict) else {}
     live_payload = live if isinstance(live, dict) else {}
-    desk_stamp = portal_ops.parse_stamp(source.get("updated_at") or fallback)
-    live_stamp = portal_ops.parse_stamp(
-        live_payload.get("last_polled_at") or live_payload.get("last_checked_at")
+    desk_stamp = parse_any_stamp(source.get("updated_at") or fallback)
+    live_stamp = (
+        parse_any_stamp(source.get("live_updated_at") or source.get("last_live_at") or source.get("live_feed_at"))
+        or live_snapshot_stamp(live_payload, area_id=area_id or _text(source.get("id"), 40))
+        or parse_any_stamp(snapshot_stamp)
     )
     desk_stale = bool(desk_stamp and (_now() - desk_stamp) > DESK_STALE_AFTER)
     return {
@@ -147,7 +226,10 @@ def active_tripwires(areas: dict[str, Any]) -> list[dict[str, Any]]:
             if not isinstance(item, dict):
                 continue
             trigger = portal_ops_room.sanitize_text(item.get("trigger"), 240)
-            if not trigger:
+            if not trigger or trigger.strip().lower() in PLACEHOLDER_TRIGGER:
+                continue
+            place = portal_ops_room.sanitize_text(item.get("place"), 160)
+            if place.strip().lower() in PLACEHOLDER_TRIGGER and trigger.strip().lower() in PLACEHOLDER_TRIGGER:
                 continue
             status = portal_ops_room.sanitize_text(item.get("status"), 80)
             status_key = status.lower()
@@ -157,7 +239,7 @@ def active_tripwires(areas: dict[str, Any]) -> list[dict[str, Any]]:
                 {
                     "area": area_id,
                     "name": portal_ops.AREA_NAMES.get(area_id, area_id),
-                    "place": portal_ops_room.sanitize_text(item.get("place"), 160),
+                    "place": place,
                     "trigger": trigger,
                     "status": status or "Active",
                 }
@@ -251,20 +333,39 @@ def featured_client_reports(client: dict[str, Any] | None, documents: list[dict[
     return featured
 
 
-def latest_pdf_for_area(area_id: str, documents: list[dict[str, Any]]) -> dict[str, Any] | None:
+def _region_key(value: object) -> str:
+    text = _text(value, 80).lower().replace("’", "'").replace("`", "'")
+    return (
+        text.replace("ô", "o")
+        .replace("é", "e")
+        .replace("è", "e")
+        .replace("ê", "e")
+    )
+
+
+def area_report_aliases(area_id: str) -> set[str]:
     name = portal_ops.AREA_NAMES.get(area_id, "")
-    aliases = {name.lower(), area_id}
-    if area_id == "dez":
-        aliases.update({"deir ez-zor", "deir ezzor"})
-    if area_id == "mali":
-        aliases.update({"mali", "mali & côte d'ivoire", "mali and cote d'ivoire"})
-    if area_id == "hormuz":
-        aliases.update({"strait of hormuz", "hormuz"})
-    matches = []
-    for item in documents:
-        region = _text(item.get("region"), 80).lower()
-        if region in aliases or portal_clients.area_matches(item.get("region") or "", [name] if name else []):
-            matches.append(item)
+    aliases = {_region_key(name), _region_key(area_id)}
+    aliases.update(_region_key(item) for item in AREA_REPORT_ALIASES.get(area_id, ()))
+    return {item for item in aliases if item}
+
+
+def document_matches_area(item: dict[str, Any], area_id: str) -> bool:
+    aliases = area_report_aliases(area_id)
+    values = [item.get("region"), item.get("country"), item.get("area"), item.get("area_id")]
+    regions = item.get("regions")
+    if isinstance(regions, list):
+        values.extend(regions)
+    for value in values:
+        key = _region_key(value)
+        if key and key in aliases:
+            return True
+    name = portal_ops.AREA_NAMES.get(area_id, "")
+    return bool(name) and portal_clients.area_matches(item.get("region") or "", [name])
+
+
+def latest_pdf_for_area(area_id: str, documents: list[dict[str, Any]]) -> dict[str, Any] | None:
+    matches = [item for item in documents if isinstance(item, dict) and document_matches_area(item, area_id)]
     daily = [item for item in matches if _text(item.get("doc_type"), 40).lower() == "daily"]
     fallback_types = {"weekly", "monthly", "risk assessment", "situation report", "forecast", "other"}
     fallback = [item for item in matches if _text(item.get("doc_type"), 40).lower() in fallback_types]
@@ -316,7 +417,13 @@ def attach_area_features(
                 "days": marker.get("days") or 0,
             }
         area["change"] = marker
-        area["freshness"] = area_freshness(area, live, fallback=fallback_stamp or area.get("updated_at"))
+        area["freshness"] = area_freshness(
+            area,
+            live,
+            fallback=area.get("updated_at") or fallback_stamp,
+            area_id=area_id,
+            snapshot_stamp=fallback_stamp,
+        )
         filled[area_id] = area
     return filled
 
