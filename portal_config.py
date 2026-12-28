@@ -51,9 +51,12 @@ LIBRARY_DOC_TYPES = (
     "monthly",
     "risk assessment",
     "forecast",
+    "situation report",
+    "proposal",
+    "rfq",
     "other",
 )
-LIBRARY_REGIONS = REGIONS + ("Mali",)
+LIBRARY_REGIONS = REGIONS + ("Mali", "Mali & Côte d'Ivoire", "Cuba", "Lebanon")
 
 TENANTS: dict[str, dict[str, Any]] = {
     "emerald": {

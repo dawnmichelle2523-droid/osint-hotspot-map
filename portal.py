@@ -31,10 +31,14 @@ import portal_config
 import portal_library as document_library
 import portal_mcp
 import portal_ops
+import portal_clients
+import portal_ops_room
+import portal_proposals
 import portal_records
 import portal_reset
 import portal_service
 import portal_store
+import portal_viewers
 
 ROOT = Path(__file__).resolve().parent
 PAGES = ROOT / "static" / "portal"
@@ -102,7 +106,7 @@ def is_portal_request_path(path: str, host: str | None = None) -> bool:
         return True
     if value.startswith("/portal") or value.startswith("/api/v1/"):
         return True
-    if value in {"/emerald", "/admin"} or value.startswith("/emerald/") or value.startswith("/admin/"):
+    if value in {"/emerald", "/admin", "/operations"} or value.startswith("/emerald/") or value.startswith("/admin/") or value.startswith("/operations/"):
         return True
     if value.startswith("/static/portal/"):
         return True
@@ -167,9 +171,12 @@ def portal_login() -> Response:
     email = request.form.get("email") or ""
     password = request.form.get("password") or ""
     user = portal_auth.authenticate(email, password, tenant_slug or None)
-    fallback = "/portal/admin" if user and user.get("role") == "admin" else (
-        "/portal/" + (user["tenant"] if user else tenant_slug or "emerald")
-    )
+    if user and user.get("role") == "admin":
+        fallback = "/portal/admin"
+    elif user and user.get("role") == "viewer":
+        fallback = "/operations"
+    else:
+        fallback = "/portal/" + (user["tenant"] if user else tenant_slug or "emerald")
     nxt = _safe_next(request.form.get("next") or request.args.get("next"), fallback)
     wants_json = "application/json" in (request.headers.get("Accept") or "") or request.is_json
     if user is None:
@@ -179,6 +186,9 @@ def portal_login() -> Response:
     portal_auth.login_user(user)
     if user.get("role") == "admin" and nxt in {"/", "/portal", "/portal/emerald"}:
         nxt = "/portal/admin" if not _host_tenant() else nxt
+    if user.get("role") == "viewer":
+        if nxt.startswith("/admin") or nxt.startswith("/portal/admin") or nxt in {"/", "/portal", "/portal/emerald"}:
+            nxt = "/operations"
     if wants_json:
         return jsonify({"ok": True, "role": user["role"], "tenant": user["tenant"], "next": nxt})
     return redirect(nxt)
@@ -267,8 +277,11 @@ def _library_response(tenant_slug: str) -> Response:
 
 @portal_bp.get("/portal/<tenant_slug>")
 def portal_library(tenant_slug: str) -> Response:
-    if tenant_slug in {"login", "logout", "admin", "api", "reports"}:
+    if tenant_slug in {"login", "logout", "admin", "api", "reports", "operations"}:
         abort(404)
+    user = portal_auth.current_user()
+    if user and user.get("role") == "viewer":
+        return redirect("/operations")
     return _library_response(tenant_slug)
 
 
@@ -320,6 +333,427 @@ def portal_admin_library_view(document_id: str) -> Response:
     if document_id in {"file", "uploads", "documents"}:
         abort(404)
     return _admin_page_or_login(request.path, "admin-library-view.html")
+
+
+def _operations_page_or_login(next_path: str, template: str) -> Response:
+    user = portal_auth.current_user()
+    if user is None:
+        return _login_redirect(next_path)
+    if not portal_auth.can_open_operations_room(user):
+        abort(403)
+    return _html(template)
+
+
+@portal_bp.get("/operations")
+@portal_bp.get("/operations/")
+@portal_bp.get("/portal/operations")
+def portal_operations_room() -> Response:
+    return _operations_page_or_login(request.path, "operations.html")
+
+
+@portal_bp.get("/operations/reports/<document_id>")
+@portal_bp.get("/portal/operations/reports/<document_id>")
+def portal_operations_report_view(document_id: str) -> Response:
+    return _operations_page_or_login(request.path, "operations-view.html")
+
+
+def _operations_actor() -> tuple[dict | None, Response | None]:
+    user = portal_auth.current_user()
+    if user is None:
+        return None, (jsonify({"ok": False, "message": "Sign in is required."}), 401)
+    if not portal_auth.can_open_operations_room(user):
+        return None, (jsonify({"ok": False, "message": "Operations room access is required."}), 403)
+    return user, None
+
+
+@portal_bp.get("/portal/api/operations")
+@portal_bp.get("/operations/api")
+def operations_room_payload() -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    if (user or {}).get("role") == "admin":
+        tenant = (request.args.get("tenant") or tenant or "emerald").strip().lower()
+    payload = portal_ops_room.room_payload(tenant)
+    payload["client_directory"] = portal_clients.directory_payload(tenant)
+    payload["country_slots"] = portal_clients.country_report_slots(tenant)
+    payload["proposals"] = portal_proposals.list_proposals(tenant)
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/portal/api/operations/library")
+def operations_library_list() -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    documents = portal_ops_room.list_showcase_documents(
+        tenant,
+        region=request.args.get("region"),
+        doc_type=request.args.get("doc_type") or request.args.get("type"),
+        date_from=request.args.get("from") or request.args.get("date_from") or request.args.get("date"),
+        date_to=request.args.get("to") or request.args.get("date_to") or request.args.get("date"),
+        query=request.args.get("q"),
+        client=request.args.get("client"),
+    )
+    month = (request.args.get("month") or "").strip()
+    if month:
+        documents = [item for item in documents if str(item.get("document_date") or "").startswith(month[:7])]
+    try:
+        page = max(1, int(request.args.get("page") or 1))
+        page_size = max(1, min(int(request.args.get("page_size") or 40), 100))
+    except ValueError:
+        page, page_size = 1, 40
+    total = len(documents)
+    start = (page - 1) * page_size
+    page_docs = documents[start : start + page_size]
+    response = jsonify(
+        {
+            "ok": True,
+            "documents": page_docs,
+            "clients": portal_ops_room.client_sections(documents),
+            "client_names": sorted({(item.get("client") or "General issue") for item in documents}),
+            "regions": sorted({item.get("region") for item in documents if item.get("region")}),
+            "count": total,
+            "page": page,
+            "page_size": page_size,
+            "pages": max(1, (total + page_size - 1) // page_size),
+        }
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/portal/api/operations/clients")
+def operations_client_directory() -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    response = jsonify(portal_clients.directory_payload(tenant))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/portal/api/operations/clients/<slug>")
+def operations_client_section(slug: str) -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    try:
+        payload = portal_clients.client_section(tenant, slug)
+        payload["proposals"] = portal_proposals.proposals_for_client(tenant, slug)
+    except portal_clients.ClientError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/api/v1/ops-room/clients")
+@portal_bp.get("/portal/api/admin/operations/clients")
+def api_list_ops_clients() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    return jsonify(portal_clients.directory_payload(tenant))
+
+
+@portal_bp.post("/api/v1/ops-room/clients")
+@portal_bp.put("/api/v1/ops-room/clients")
+@portal_bp.post("/portal/api/admin/operations/clients")
+def api_save_ops_client() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "message": "The client body must be a JSON object."}), 400
+    tenant = (payload.get("tenant") or request.args.get("tenant") or "emerald").strip().lower()
+    try:
+        if isinstance(payload.get("clients"), list):
+            stored = portal_clients.save_clients(tenant, payload["clients"])
+            return jsonify({"ok": True, "clients": stored})
+        stored = portal_clients.save_client(tenant, payload)
+    except portal_clients.ClientError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify({"ok": True, "client": stored})
+
+
+@portal_bp.post("/api/v1/ops-room/clients/<slug>/logo")
+@portal_bp.put("/api/v1/ops-room/clients/<slug>/logo")
+@portal_bp.post("/portal/api/admin/operations/clients/<slug>/logo")
+def api_save_ops_client_logo(slug: str) -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    uploaded = request.files.get("file") or request.files.get("logo")
+    if uploaded is None:
+        return jsonify({"ok": False, "message": "A logo file is required."}), 400
+    content_type = (uploaded.mimetype or "").split(";")[0].strip().lower()
+    try:
+        stored = portal_clients.store_logo(tenant, slug, uploaded.read(), content_type)
+    except portal_clients.ClientError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify({"ok": True, "client": stored})
+
+
+@portal_bp.get("/portal/api/operations/clients/<slug>/logo")
+@portal_bp.get("/operations/clients/<slug>/logo")
+def operations_client_logo(slug: str) -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    loaded = portal_clients.read_logo(tenant, slug)
+    if loaded is None:
+        return jsonify({"ok": False, "message": "Logo not found."}), 404
+    payload, content_type = loaded
+    response = Response(payload, mimetype=content_type)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/portal/api/operations/proposals")
+def operations_proposals() -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    response = jsonify({"ok": True, "proposals": portal_proposals.list_proposals(tenant)})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/api/v1/ops-room/proposals")
+@portal_bp.get("/portal/api/admin/operations/proposals")
+def api_list_proposals() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    return jsonify({"ok": True, "proposals": portal_proposals.list_proposals(tenant)})
+
+
+@portal_bp.post("/api/v1/ops-room/proposals")
+@portal_bp.put("/api/v1/ops-room/proposals")
+@portal_bp.post("/portal/api/admin/operations/proposals")
+def api_save_proposal() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "message": "The proposal body must be a JSON object."}), 400
+    tenant = (payload.get("tenant") or request.args.get("tenant") or "emerald").strip().lower()
+    try:
+        if isinstance(payload.get("sections"), list):
+            stored = portal_proposals.save_pack(tenant, payload)
+            return jsonify({"ok": True, "proposals": stored})
+        if isinstance(payload.get("proposals"), list):
+            stored = portal_proposals.save_proposals(tenant, payload["proposals"])
+            return jsonify({"ok": True, "proposals": stored})
+        stored = portal_proposals.save_proposal(tenant, payload)
+    except portal_proposals.ProposalError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify({"ok": True, "proposal": stored})
+
+
+@portal_bp.get("/portal/api/operations/library/<document_id>")
+@portal_bp.get("/operations/library/<document_id>")
+def operations_library_document(document_id: str) -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    document = document_library.get_document(document_id)
+    if document is None or document.get("tenant") != tenant or not portal_ops_room.document_visible(document, tenant):
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    response = jsonify({"ok": True, "document": portal_ops_room.showcase_document(document)})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/portal/api/operations/library/<document_id>/file")
+@portal_bp.get("/operations/library/<document_id>/file")
+def operations_library_file(document_id: str) -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    document = document_library.get_document(document_id)
+    if document is None or document.get("tenant") != tenant or not portal_ops_room.document_visible(document, tenant):
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    return _library_file_response_for_operations(document_id)
+
+
+def _library_file_response_for_operations(document_id: str) -> Response:
+    loaded = document_library.read_document_bytes(document_id)
+    if loaded is None:
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    document, payload = loaded
+    size = len(payload)
+    download = (request.args.get("download") or "").strip() in {"1", "true", "yes"}
+    filename = document.get("filename") or f"{document_id}.pdf"
+    disposition = "attachment" if download else "inline"
+    range_header = request.headers.get("Range") or ""
+    byte_range = _parse_byte_range(range_header, size) if range_header else None
+    if range_header and byte_range is None:
+        response = Response(status=416)
+        response.headers["Content-Range"] = f"bytes */{size}"
+        response.headers["Accept-Ranges"] = "bytes"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    start, end = byte_range if byte_range else (0, size - 1 if size else 0)
+    body = payload[start : end + 1] if size else b""
+    response = Response(
+        body,
+        status=206 if byte_range else 200,
+        mimetype=document.get("content_type") or "application/octet-stream",
+    )
+    response.headers["Content-Disposition"] = f'{disposition}; filename="{filename}"'
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Accept-Ranges"] = "bytes"
+    response.headers["Content-Length"] = str(len(body))
+    if byte_range:
+        response.headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+    return response
+
+
+@portal_bp.post("/api/v1/ops-room")
+@portal_bp.post("/api/v1/operations-room")
+def api_ops_room_ingest() -> Response:
+    if not portal_auth.request_has_api_key():
+        user = portal_auth.current_user()
+        if user is None:
+            return jsonify({"ok": False, "message": "PORTAL_API_KEY is required."}), 401
+        if user.get("role") != "admin":
+            return jsonify({"ok": False, "message": "Administrator access is required."}), 403
+        return jsonify({"ok": False, "message": "PORTAL_API_KEY is required."}), 401
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "message": "The ingest body must be a JSON object."}), 400
+    tenant = (payload.get("tenant") or request.args.get("tenant") or "emerald").strip().lower()
+    try:
+        stored = portal_ops_room.ingest_content(payload, tenant)
+    except portal_ops_room.OpsRoomError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify({"ok": True, "tenant": tenant, "updated_at": stored.get("updated_at"), "content": stored})
+
+
+def _viewer_admin_or_key() -> tuple[dict | None, Response | None]:
+    if portal_auth.request_has_api_key():
+        return {"role": "api", "email": "api", "tenant": "emerald"}, None
+    user = portal_auth.current_user()
+    if user and user.get("role") == "admin":
+        return user, None
+    if user:
+        return None, (jsonify({"ok": False, "message": "Administrator access is required."}), 403)
+    return None, (jsonify({"ok": False, "message": "A portal session or PORTAL_API_KEY is required."}), 401)
+
+
+@portal_bp.get("/api/v1/viewers")
+@portal_bp.get("/portal/api/admin/viewers")
+def api_list_viewers() -> Response:
+    actor, error = _viewer_admin_or_key()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    return jsonify({"ok": True, "viewers": portal_viewers.list_viewers(tenant)})
+
+
+@portal_bp.post("/api/v1/viewers")
+@portal_bp.post("/portal/api/admin/viewers")
+def api_create_viewer() -> Response:
+    actor, error = _viewer_admin_or_key()
+    if error:
+        return error
+    payload = request.get_json(silent=True) or {}
+    send_email = bool(payload.get("send_email"))
+    try:
+        created = portal_viewers.create_viewer(
+            email=str(payload.get("email") or ""),
+            display_name=str(payload.get("display_name") or payload.get("name") or ""),
+            tenant=str(payload.get("tenant") or "emerald"),
+            send_email=send_email,
+        )
+    except portal_viewers.ViewerError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify(created), 201
+
+
+@portal_bp.post("/api/v1/viewers/<user_id>/disable")
+@portal_bp.post("/portal/api/admin/viewers/<user_id>/disable")
+def api_disable_viewer(user_id: str) -> Response:
+    actor, error = _viewer_admin_or_key()
+    if error:
+        return error
+    try:
+        viewer = portal_viewers.set_disabled(user_id, True)
+    except portal_viewers.ViewerError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify({"ok": True, "viewer": viewer})
+
+
+@portal_bp.post("/api/v1/viewers/<user_id>/enable")
+@portal_bp.post("/portal/api/admin/viewers/<user_id>/enable")
+def api_enable_viewer(user_id: str) -> Response:
+    actor, error = _viewer_admin_or_key()
+    if error:
+        return error
+    try:
+        viewer = portal_viewers.set_disabled(user_id, False)
+    except portal_viewers.ViewerError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify({"ok": True, "viewer": viewer})
+
+
+@portal_bp.post("/api/v1/viewers/<user_id>/reset")
+@portal_bp.post("/portal/api/admin/viewers/<user_id>/reset")
+def api_reset_viewer(user_id: str) -> Response:
+    actor, error = _viewer_admin_or_key()
+    if error:
+        return error
+    payload = request.get_json(silent=True) or {}
+    try:
+        result = portal_viewers.reset_viewer(user_id, send_email=bool(payload.get("send_email")))
+    except portal_viewers.ViewerError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify(result)
+
+
+@portal_bp.get("/portal/api/admin/operations/library")
+def api_admin_operations_library() -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    return jsonify({"ok": True, "documents": portal_ops_room.admin_library_flags(tenant)})
+
+
+@portal_bp.post("/portal/api/admin/operations/library/<document_id>")
+@portal_bp.post("/api/v1/ops-room/library/<document_id>")
+def api_admin_toggle_operations_document(document_id: str) -> Response:
+    actor, error = _api_key_or_admin()
+    if error:
+        return error
+    payload = request.get_json(silent=True) or {}
+    hidden = payload.get("hidden")
+    if hidden is None:
+        hidden = not bool(payload.get("shown", True))
+    document = document_library.get_document(document_id)
+    if document is None:
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    tenant = document.get("tenant") or "emerald"
+    stored = portal_store.set_library_document_hidden(tenant, document_id, bool(hidden))
+    return jsonify({"ok": True, "document": stored})
 
 
 @portal_bp.get("/portal/reports/<report_id>")

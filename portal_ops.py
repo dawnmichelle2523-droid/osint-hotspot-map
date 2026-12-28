@@ -7,6 +7,7 @@ reads it. Live OSINT events are attached separately and labelled unverified.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -26,6 +27,8 @@ AREAS: tuple[tuple[str, str], ...] = (
     ("sudan", "Sudan"),
     ("mali", "Mali & Côte d'Ivoire"),
     ("saudi", "Saudi Arabia"),
+    ("cuba", "Cuba"),
+    ("lebanon", "Lebanon"),
 )
 AREA_IDS = tuple(item[0] for item in AREAS)
 AREA_NAMES = {item[0]: item[1] for item in AREAS}
@@ -44,6 +47,8 @@ AREA_ALIASES = {
     "mali and cote d'ivoire": "mali",
     "saudi": "saudi",
     "saudi arabia": "saudi",
+    "cuba": "cuba",
+    "lebanon": "lebanon",
 }
 
 AREA_SECTIONS = (
@@ -84,6 +89,13 @@ ME_COUNTRIES = {
     "syria",
     "iraq",
     "saudi arabia",
+    "saudi & yemen",
+    "saudi and yemen",
+    "levant",
+    "gulf",
+    "middle east",
+    "red sea",
+    "gulf of aden",
 }
 MALI_COUNTRIES = {"mali", "ivory coast", "côte d'ivoire", "cote d'ivoire", "cote divoire"}
 
@@ -255,6 +267,7 @@ def _clean_pin(item: object, area_id: str) -> dict[str, Any] | None:
         "label": label,
         "detail": _text(item.get("detail")),
         "kind": _text(item.get("kind"), 80),
+        "rating": _text(item.get("rating"), 40),
         "area": area_id,
         "layer": "verified",
     }
@@ -378,7 +391,7 @@ def _normalise_areas(raw: object) -> dict[str, dict[str, Any]]:
         area_id = _area_id(key)
         if area_id is None:
             raise OpsError(
-                "Unknown area. Use syria, dez, me, iraq, sudan, mali or saudi."
+                "Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba or lebanon."
             )
         patches[area_id] = _clean_area_patch(area_id, value)
     return patches
@@ -427,7 +440,7 @@ def merge_snapshot(current: dict[str, Any] | None, payload: dict[str, Any]) -> d
     area_patches = _normalise_areas(payload.get("areas"))
     shorthand_area = _area_id(payload.get("area")) if payload.get("area") else None
     if payload.get("area") and shorthand_area is None:
-        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali or saudi.")
+        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba or lebanon.")
     if shorthand_area:
         shorthand = {key: payload[key] for key in AREA_SECTIONS if key in payload}
         if shorthand:
@@ -515,6 +528,160 @@ def _country_key(value: object) -> str:
     return _text(value, 80).lower()
 
 
+NON_SECURITY_LIVE_RE = re.compile(
+    r"\b("
+    r"notam|airport status|airspace status|airport closed|airspace closed|"
+    r"travel advisory|travel advice|embassy notice|embassy alert|embassy advisory|"
+    r"evacuation flight|evacuation notice|evacuation order|weather|hurricane|cyclone|typhoon|storm warning|earthquake|seismic|"
+    r"chemical fire|factory fire|flights cancelled|flights canceled|airport road|"
+    r"extreme heat|heatwave|heat wave|cold snap|freezing|heavy rain|rainfall|fog|visibility|"
+    r"flood\w*|wildfire|bushfire|landslide|mudslide|volcan\w*|eruption|tsunami|"
+    r"power outage|power cut|blackout|water outage|water cut|water shortage|"
+    r"building collapse|facade collapse|collapsed building|"
+    r"sentenc\w*|court ruling|funeral|election|diplomatic statement"
+    r")\b",
+    re.I,
+)
+SECURITY_LIVE_RE = re.compile(
+    r"\b("
+    r"strike|airstrike|air strike|clash|armed attack|attack|shooting|intercept\w*|"
+    r"killed|killing|murder|violent crime|arrest\w*|raid\w*|maritime attack|"
+    r"protest\w*|unrest|riot\w*|deployment|deployed|troops"
+    r")\b",
+    re.I,
+)
+NON_SECURITY_CATEGORIES = {
+    "seismic",
+    "weather",
+    "earthquake",
+    "disaster",
+    "natural disaster",
+    "advisory",
+    "travel",
+    "infrastructure",
+    "politics",
+}
+SECURITY_CATEGORIES = {
+    "conflict",
+    "security",
+    "protest",
+    "crime",
+    "military",
+    "unrest",
+    "attack",
+}
+
+
+OPERATIONAL_SECTIONS = (
+    ("aviation", "Aviation & Airspace"),
+    ("travel", "Travel Advisories"),
+    ("protests", "Protests & Civil Unrest"),
+    ("borders", "Borders & Maritime"),
+    ("utilities", "Utilities & Infrastructure"),
+    ("weather", "Weather"),
+    ("disasters", "Natural Disasters"),
+    ("health", "Health & Medical"),
+)
+OPERATIONAL_PATTERNS = (
+    ("aviation", re.compile(r"\b(notam|airport|airspace|flight ban|flight|flights cancelled|flights canceled|airport road|aviation)\b", re.I)),
+    ("travel", re.compile(r"\b(travel advisory|travel advice|embassy|consular|evacuation flight|evacuation notice|evacuation order|fcdo)\b", re.I)),
+    ("protests", re.compile(r"\b(protest\w*|demonstration|sit-in|roadblock|unrest|riot\w*)\b", re.I)),
+    ("borders", re.compile(r"\b(border crossing|border|port|shipping|maritime restriction)\b", re.I)),
+    ("utilities", re.compile(r"\b(power outage|power cut|blackout|water outage|water cut|water shortage|fuel|telecom\w*|building collapse|facade collapse|chemical fire|factory fire)\b", re.I)),
+    (
+        "disasters",
+        re.compile(
+            r"\b("
+            r"earthquake|seismic|aftershock|flood\w*|wildfire|bushfire|landslide|mudslide|"
+            r"volcan\w*|eruption|tsunami|"
+            r"(?:hurricane|cyclone|typhoon|storm).{0,48}(?:struck|hit|landfall|made landfall|recovery)|"
+            r"(?:struck|hit|landfall|recovery).{0,48}(?:hurricane|cyclone|typhoon|storm)"
+            r")\b",
+            re.I,
+        ),
+    ),
+    ("weather", re.compile(r"\b(weather|forecast|severe weather|storm warning|rain warning|heat warning|cold front|gale warning|hurricane warning|cyclone warning|extreme heat|heatwave|heat wave|cold snap|freezing|heavy rain|rainfall|rain|fog|visibility|cooler weather)\b", re.I)),
+    ("health", re.compile(r"\b(disease|outbreak|hospital|medical|dengue|cholera)\b", re.I)),
+)
+WEATHER_CONDITIONS = (
+    ("heat", "Heat"),
+    ("cold", "Cold"),
+    ("rain", "Rain"),
+    ("fog", "Fog/visibility"),
+)
+WEATHER_CONDITION_PATTERNS = (
+    ("heat", re.compile(r"\b(extreme heat|heatwave|heat wave|heat warning|high temperature)\b", re.I)),
+    ("cold", re.compile(r"\b(cold front|cold snap|freezing|cooler weather|extreme cold|cold warning)\b", re.I)),
+    ("rain", re.compile(r"\b(rain|rainfall|heavy rain|rain warning|shower)\b", re.I)),
+    ("fog", re.compile(r"\b(fog|visibility|mist|reduced visibility)\b", re.I)),
+)
+
+
+def operational_category(event: dict[str, Any] | None) -> str:
+    if not isinstance(event, dict):
+        return ""
+    category = _text(event.get("category") or event.get("feed_category"), 80).lower()
+    text = " ".join(
+        _text(event.get(key), 280)
+        for key in ("title", "summary", "category", "feed_category", "place", "location_name")
+    )
+    if category in {"seismic", "earthquake", "disaster", "natural disaster"}:
+        return "disasters"
+    for key, pattern in OPERATIONAL_PATTERNS:
+        if pattern.search(text):
+            return key
+    if category == "weather":
+        return "weather"
+    return ""
+
+
+def weather_conditions_for(event: dict[str, Any] | None) -> list[str]:
+    if not isinstance(event, dict):
+        return []
+    found: list[str] = []
+    explicit = _text(event.get("condition"), 40).lower()
+    if explicit in {key for key, _label in WEATHER_CONDITIONS}:
+        found.append(explicit)
+    raw_conditions = event.get("conditions")
+    if isinstance(raw_conditions, list):
+        for item in raw_conditions:
+            key = _text(item, 40).lower()
+            if key in {name for name, _label in WEATHER_CONDITIONS} and key not in found:
+                found.append(key)
+    text = " ".join(
+        _text(event.get(key), 280)
+        for key in ("title", "summary", "category", "feed_category", "place", "location_name")
+    )
+    for key, pattern in WEATHER_CONDITION_PATTERNS:
+        if pattern.search(text) and key not in found:
+            found.append(key)
+    return found
+
+
+def weather_condition(event: dict[str, Any] | None) -> str:
+    found = weather_conditions_for(event)
+    return found[0] if found else ""
+
+
+def is_security_live_event(event: dict[str, Any] | None) -> bool:
+    """Keep genuine security incidents and drop non-security live-map items."""
+    if not isinstance(event, dict):
+        return False
+    category = _text(event.get("category") or event.get("feed_category"), 80).lower()
+    text = " ".join(
+        _text(event.get(key), 280)
+        for key in ("title", "summary", "category", "feed_category", "place", "location_name")
+    )
+    if category in NON_SECURITY_CATEGORIES or NON_SECURITY_LIVE_RE.search(text):
+        return False
+    section = operational_category(event)
+    if section and section != "protests":
+        return False
+    if category in SECURITY_CATEGORIES or SECURITY_LIVE_RE.search(text):
+        return True
+    return False
+
+
 def classify_live_event(event: dict[str, Any]) -> list[str]:
     country = _country_key(event.get("country") or event.get("region"))
     governorate = _text(event.get("governorate"), 80)
@@ -532,12 +699,37 @@ def classify_live_event(event: dict[str, Any]) -> list[str]:
         areas.extend(["iraq", "me"])
     if country == "sudan":
         areas.append("sudan")
-    if country in {"saudi arabia", "saudi"}:
+    if country in {"saudi arabia", "saudi", "saudi & yemen", "saudi and yemen"}:
         areas.extend(["saudi", "me"])
     if country in MALI_COUNTRIES:
         areas.append("mali")
+    if country == "cuba":
+        areas.append("cuba")
+    if country == "lebanon":
+        areas.extend(["lebanon", "me"])
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
+    haystack = " ".join(part for part in (country, location, title) if part)
+    if not areas:
+        if "deir ez-zor" in haystack or "deir ezzor" in haystack:
+            areas.extend(["dez", "syria", "me"])
+        elif "syria" in haystack or "damascus" in haystack or "quneitra" in haystack:
+            areas.extend(["syria", "me"])
+        if "iraq" in haystack or "baghdad" in haystack:
+            areas.extend(["iraq", "me"])
+        if "sudan" in haystack and "south sudan" not in haystack:
+            areas.append("sudan")
+        if "saudi" in haystack or "riyadh" in haystack or "jeddah" in haystack or "yemen" in haystack:
+            areas.extend(["saudi", "me"] if "saudi" in haystack or "riyadh" in haystack or "jeddah" in haystack else ["me"])
+        if "mali" in haystack or "bamako" in haystack or "ivoire" in haystack:
+            areas.append("mali")
+        if (not country or country == "cuba") and ("cuba" in haystack or "havana" in haystack):
+            areas.append("cuba")
+        if (not country or country == "lebanon") and ("lebanon" in haystack or "beirut" in haystack):
+            areas.extend(["lebanon", "me"])
+        if any(token in haystack for token in ("lebanon", "beirut", "israel", "gaza", "hormuz", "red sea", "jordan")):
+            if "me" not in areas:
+                areas.append("me")
     # Preserve order and uniqueness.
     seen: set[str] = set()
     ordered = []
@@ -546,6 +738,20 @@ def classify_live_event(event: dict[str, Any]) -> list[str]:
             seen.add(area_id)
             ordered.append(area_id)
     return ordered
+
+
+def _cuba_coordinates_ok(point: tuple[float, float] | None) -> bool:
+    if point is None:
+        return True
+    lat, lng = point
+    return 19.5 <= lat <= 23.5 and -85.2 <= lng <= -73.8
+
+
+def _lebanon_coordinates_ok(point: tuple[float, float] | None) -> bool:
+    if point is None:
+        return True
+    lat, lng = point
+    return 33.05 <= lat <= 34.70 and 35.05 <= lng <= 36.65
 
 
 def _feature_point(feature: dict[str, Any]) -> tuple[float, float] | None:
@@ -561,6 +767,31 @@ def _feature_point(feature: dict[str, Any]) -> tuple[float, float] | None:
     if not (-90 <= lat <= 90 and -180 <= lng <= 180):
         return None
     return lat, lng
+
+
+def _live_features_from_payload(payload: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not isinstance(payload, dict):
+        return []
+    features = payload.get("features") if isinstance(payload.get("features"), list) else []
+    return [item for item in features if isinstance(item, dict)]
+
+
+def _stored_osint_features() -> list[dict[str, Any]]:
+    """Read stored OSINT rows when the 72-hour live window is empty."""
+    features: list[dict[str, Any]] = []
+    try:
+        import serve_map
+
+        features.extend(item for item in (serve_map.combined_features() or []) if isinstance(item, dict))
+    except Exception:
+        pass
+    try:
+        import global_feeds
+
+        features.extend(item for item in (global_feeds.features() or []) if isinstance(item, dict))
+    except Exception:
+        pass
+    return features
 
 
 def live_reported_events(limit: int = 40) -> dict[str, Any]:
@@ -581,37 +812,53 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
             "error": exc.__class__.__name__,
         }
 
-    features = payload.get("features") if isinstance(payload.get("features"), list) else []
+    features = _live_features_from_payload(payload)
+    if not features:
+        features = _stored_osint_features()
     events_out: list[dict[str, Any]] = []
+    operational_out: list[dict[str, Any]] = []
     for feature in features:
         if not isinstance(feature, dict):
             continue
         props = feature.get("properties") if isinstance(feature.get("properties"), dict) else {}
         areas = classify_live_event(props)
+        point = _feature_point(feature)
+        if "cuba" in areas and not _cuba_coordinates_ok(point):
+            areas = [area_id for area_id in areas if area_id != "cuba"]
+        if "lebanon" in areas and not _lebanon_coordinates_ok(point):
+            areas = [area_id for area_id in areas if area_id != "lebanon"]
         if not areas:
             continue
-        point = _feature_point(feature)
         title = _text(props.get("title") or props.get("summary"), 240)
         if not title:
             continue
-        events_out.append(
-            {
-                "id": _text(props.get("source_url") or title, 80),
-                "title": title,
-                "summary": _text(props.get("summary"), 280),
-                "place": _text(props.get("location_name") or props.get("country") or props.get("region"), MAX_LABEL),
-                "country": _text(props.get("country") or props.get("region"), 80),
-                "governorate": _text(props.get("governorate"), 80),
-                "category": _text(props.get("category"), 80),
-                "timestamp": _text(props.get("timestamp"), 40),
-                "sources": int(props.get("corroboration_count") or 1),
-                "areas": areas,
-                "lat": point[0] if point else None,
-                "lng": point[1] if point else None,
-                "layer": "unverified",
-                "label": "Unverified reported event",
-            }
-        )
+        row = {
+            "id": _text(props.get("source_url") or title, 80),
+            "title": title,
+            "summary": _text(props.get("summary"), 280),
+            "place": _text(props.get("location_name") or props.get("country") or props.get("region"), MAX_LABEL),
+            "country": _text(props.get("country") or props.get("region"), 80),
+            "governorate": _text(props.get("governorate"), 80),
+            "category": _text(props.get("category"), 80),
+            "severity": _text(props.get("severity") or props.get("rating"), 40),
+            "timestamp": _text(props.get("timestamp"), 40),
+            "source_name": _text(props.get("source_name") or props.get("source"), 120),
+            "source_url": _text(props.get("source_url") or props.get("url"), 400),
+            "sources": int(props.get("corroboration_count") or 1),
+            "areas": areas,
+            "lat": point[0] if point else None,
+            "lng": point[1] if point else None,
+            "layer": "unverified",
+            "label": "Unverified reported event",
+        }
+        section = operational_category(props)
+        if is_security_live_event(props):
+            events_out.append(row)
+            if section == "protests":
+                operational_out.append({**row, "section": section})
+            continue
+        if section:
+            operational_out.append({**row, "section": section})
     events_out.sort(key=lambda item: item.get("timestamp") or "", reverse=True)
     last_polled = _text(payload.get("last_polled_at"), 40)
     polled_at = parse_stamp(last_polled)
@@ -623,6 +870,7 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
         "label": "Unverified reported events",
         "message": "Unverified reported events from the live OSINT feed. These are not desk findings.",
         "events": events_out[:limit],
+        "operational": operational_out[:limit],
         "count": len(events_out),
         "last_polled_at": last_polled,
         "last_polled_at_uk": format_uk(polled_at) if polled_at else "",

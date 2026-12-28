@@ -16,6 +16,7 @@
         <img src="/static/portal/emerald-solutions-group-logo-dark-horizontal.png" alt="Emerald Solutions Group">
       </a>
       <div class="top-actions">
+        <a class="btn ghost" href="/operations">Client operations room</a>
         <a class="btn ghost" href="/admin/ops">Operations centre</a>
         <a class="btn ghost" href="/admin/reports">Reports dispatch</a>
         <a class="btn ghost" href="/admin/library">Document library</a>
@@ -34,6 +35,9 @@
       <button class="btn" type="button" data-tab="subscribers" aria-selected="false">Subscribers</button>
       <button class="btn" type="button" data-tab="logs" aria-selected="false">Delivery logs</button>
       <button class="btn" type="button" data-tab="settings" aria-selected="false">Email settings</button>
+      <button class="btn" type="button" data-tab="viewers" aria-selected="false">Viewer accounts</button>
+      <button class="btn" type="button" data-tab="clients" aria-selected="false">Clients</button>
+      <button class="btn" type="button" data-tab="proposals" aria-selected="false">Proposals and RFQs</button>
     </div>
     <main id="admin-main">
       <section id="tab-drafts" class="stack"></section>
@@ -97,6 +101,71 @@
           <button class="btn primary" type="submit">Save email settings</button>
           <p id="settings-status" class="muted"></p>
         </form>
+      </section>
+      <section id="tab-viewers" class="hidden">
+        <form id="viewer-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
+          <p class="muted">Create a read-only viewer for the client operations room. A password is never set here. Copy the one-time set-password link, or tick the box to email it.</p>
+          <label>Name <input name="display_name" maxlength="80" placeholder="Operations viewer"></label>
+          <label>Email <input name="email" type="email" required></label>
+          <label class="checks"><input type="checkbox" name="send_email"> Email the set-password link</label>
+          <button class="btn primary" type="submit">Create viewer</button>
+          <p id="viewer-status" class="muted"></p>
+          <p id="viewer-link" class="muted"></p>
+        </form>
+        <div class="table-wrap panel" style="padding:12px;">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Status</th><th></th></tr></thead>
+            <tbody id="viewer-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="tab-clients" class="hidden">
+        <form id="client-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
+          <p class="muted">Add or edit a client for the operations room. Areas can include Syria, Deir ez-Zor, Saudi Arabia, Mali &amp; Côte d'Ivoire, Cuba, or another named region.</p>
+          <label>Name <input name="name" required maxlength="120"></label>
+          <label>Emerald entity <input name="entity" maxlength="120" placeholder="Emerald Solutions Syria"></label>
+          <label>Areas <input name="areas" placeholder="Syria, Deir ez-Zor"></label>
+          <label>Aliases <input name="aliases" placeholder="Example alias"></label>
+          <label>Context <input name="context" maxlength="240"></label>
+          <label>Group <input name="group" placeholder="Leave blank, or Weekly report recipients"></label>
+          <label>Logo path <input name="logo" placeholder="Leave blank and upload the logo through the API"></label>
+          <button class="btn primary" type="submit">Save client</button>
+          <p id="client-status" class="muted"></p>
+        </form>
+        <div class="table-wrap panel" style="padding:12px;">
+          <table>
+            <thead><tr><th>Name</th><th>Entity</th><th>Areas</th><th>Group</th></tr></thead>
+            <tbody id="client-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section id="tab-proposals" class="hidden">
+        <form id="proposal-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
+          <p class="muted">Update a proposal or RFQ. Leave a field blank until the detail is known. Load a full pack, including nested items and categorised documents, through the API. Attach library document ids for PDF, Word or Excel files.</p>
+          <label>Slug <input name="slug" required placeholder="example-proposal"></label>
+          <label>Title <input name="title" required></label>
+          <label>Kind
+            <select name="kind"><option value="proposal">Proposal</option><option value="rfq">RFQ</option></select>
+          </label>
+          <label>Client slug <input name="client_slug" placeholder="example-client"></label>
+          <label>Commercial headline <textarea name="commercial_headline" rows="2"></textarea></label>
+          <label>Reference <input name="reference"></label>
+          <label>Subtitle <input name="subtitle"></label>
+          <label>Summary <textarea name="summary" rows="3"></textarea></label>
+          <label>Scope <textarea name="scope" rows="3"></textarea></label>
+          <label>Locations <input name="locations" placeholder="Comma-separated"></label>
+          <label>Key dates <input name="key_dates" placeholder="Comma-separated"></label>
+          <label>Status <input name="status"></label>
+          <label>Document ids <input name="document_ids" placeholder="Comma-separated library ids"></label>
+          <button class="btn primary" type="submit">Save proposal or RFQ</button>
+          <p id="proposal-status" class="muted"></p>
+        </form>
+        <div class="table-wrap panel" style="padding:12px;">
+          <table>
+            <thead><tr><th>Title</th><th>Kind</th><th>Client</th><th>State</th></tr></thead>
+            <tbody id="proposal-rows"></tbody>
+          </table>
+        </div>
       </section>
     </main>
   </div>

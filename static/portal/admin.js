@@ -1,12 +1,12 @@
 (function () {
   const tabs = document.querySelectorAll("[data-tab]");
-  const state = { reports: [], subscribers: [], logs: [], regions: [], tiers: [], settings: {} };
+  const state = { reports: [], subscribers: [], logs: [], regions: [], tiers: [], settings: {}, viewers: [] };
 
   function showTab(name) {
     tabs.forEach(function (button) {
       button.setAttribute("aria-selected", button.dataset.tab === name ? "true" : "false");
     });
-    ["drafts", "upload", "subscribers", "logs", "settings"].forEach(function (tab) {
+    ["drafts", "upload", "subscribers", "logs", "settings", "viewers", "clients", "proposals"].forEach(function (tab) {
       document.getElementById("tab-" + tab).classList.toggle("hidden", tab !== name);
     });
   }
@@ -115,6 +115,63 @@
     });
   }
 
+  function renderViewers() {
+    const rows = document.getElementById("viewer-rows");
+    if (!rows) return;
+    rows.innerHTML = "";
+    state.viewers.forEach(function (item) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td></td><td></td><td></td><td></td>";
+      tr.children[0].textContent = item.display_name || "";
+      tr.children[1].textContent = item.email;
+      tr.children[2].textContent = item.disabled ? "Disabled" : "Active";
+      const actions = document.createElement("div");
+      const toggle = document.createElement("button");
+      toggle.className = "btn";
+      toggle.type = "button";
+      toggle.textContent = item.disabled ? "Enable" : "Disable";
+      toggle.addEventListener("click", function () { toggleViewer(item.id, item.disabled); });
+      const reset = document.createElement("button");
+      reset.className = "btn";
+      reset.type = "button";
+      reset.textContent = "Reset password";
+      reset.addEventListener("click", function () { resetViewer(item.id); });
+      actions.appendChild(toggle);
+      actions.appendChild(reset);
+      tr.children[3].appendChild(actions);
+      rows.appendChild(tr);
+    });
+  }
+
+  async function loadViewers() {
+    const response = await fetch("/portal/api/admin/viewers?tenant=emerald", { credentials: "same-origin" });
+    const payload = await response.json();
+    state.viewers = payload.viewers || [];
+    renderViewers();
+  }
+
+  async function toggleViewer(id, disabled) {
+    await fetch("/portal/api/admin/viewers/" + encodeURIComponent(id) + (disabled ? "/enable" : "/disable"), {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    await loadViewers();
+  }
+
+  async function resetViewer(id) {
+    const response = await fetch("/portal/api/admin/viewers/" + encodeURIComponent(id) + "/reset", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ send_email: false }),
+    });
+    const payload = await response.json();
+    const status = document.getElementById("viewer-link");
+    status.textContent = payload.set_password_url ? "One-time set-password link: " + payload.set_password_url : (payload.message || "Reset failed.");
+  }
+
   async function refresh() {
     const response = await fetch("/portal/api/admin/overview?tenant=emerald", { credentials: "same-origin" });
     if (response.status === 401) {
@@ -127,6 +184,9 @@
     state.logs = payload.logs || [];
     state.settings = payload.settings || {};
     renderDrafts();
+    await loadViewers();
+    await loadClients();
+    await loadProposals();
     renderSubscribers();
     renderLogs();
     renderSettings();
@@ -199,6 +259,149 @@
     });
     form.reset();
     await refresh();
+  });
+
+  async function loadClients() {
+    const response = await fetch("/portal/api/admin/operations/clients?tenant=emerald", { credentials: "same-origin" });
+    const payload = await response.json();
+    const rows = document.getElementById("client-rows");
+    if (!rows) return;
+    rows.innerHTML = "";
+    [].concat(payload.clients || [], payload.weekly_recipients || []).forEach(function (item) {
+      const tr = document.createElement("tr");
+      [item.name, item.entity, (item.areas || []).join(", ") || "None yet", item.group || ""].forEach(function (value) {
+        const td = document.createElement("td");
+        td.textContent = value || "";
+        tr.appendChild(td);
+      });
+      tr.addEventListener("click", function () {
+        const form = document.getElementById("client-form");
+        form.name.value = item.name || "";
+        form.entity.value = item.entity || "";
+        form.areas.value = (item.areas || []).join(", ");
+        form.aliases.value = (item.aliases || []).join(", ");
+        form.context.value = item.context || "";
+        form.group.value = item.group || "";
+        form.logo.value = item.logo || "";
+      });
+      rows.appendChild(tr);
+    });
+  }
+
+  async function loadProposals() {
+    const response = await fetch("/portal/api/admin/operations/proposals?tenant=emerald", { credentials: "same-origin" });
+    const payload = await response.json();
+    const rows = document.getElementById("proposal-rows");
+    if (!rows) return;
+    rows.innerHTML = "";
+    (payload.proposals || []).forEach(function (item) {
+      const tr = document.createElement("tr");
+      [item.title, item.kind, item.client_name, item.documents_to_follow ? "Documents to follow" : (item.status || "Updated")].forEach(function (value) {
+        const td = document.createElement("td");
+        td.textContent = value || "";
+        tr.appendChild(td);
+      });
+      tr.addEventListener("click", function () {
+        const form = document.getElementById("proposal-form");
+        form.slug.value = item.slug || "";
+        form.title.value = item.title || "";
+        form.kind.value = item.kind || "proposal";
+        form.client_slug.value = item.client_slug || "";
+        form.reference.value = item.reference || "";
+        form.subtitle.value = item.subtitle || "";
+        form.summary.value = item.summary || "";
+        form.scope.value = Array.isArray(item.scope) ? item.scope.join("\n") : (item.scope || "");
+        form.locations.value = (item.locations || []).join(", ");
+        form.key_dates.value = (item.key_dates || []).map(function (entry) {
+          if (entry && typeof entry === "object") return [entry.date, entry.event].filter(Boolean).join(" — ");
+          return entry;
+        }).join("; ");
+        if (form.commercial_headline) form.commercial_headline.value = item.commercial_headline || "";
+        form.status.value = item.status || "";
+        form.document_ids.value = (item.document_ids || []).join(", ");
+      });
+      rows.appendChild(tr);
+    });
+  }
+
+  document.getElementById("proposal-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = document.getElementById("proposal-status");
+    const response = await fetch("/portal/api/admin/operations/proposals", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tenant: "emerald",
+        slug: form.slug.value,
+        title: form.title.value,
+        kind: form.kind.value,
+        client_slug: form.client_slug.value,
+        reference: form.reference.value,
+        subtitle: form.subtitle.value,
+        summary: form.summary.value,
+        scope: form.scope.value.split("\n").map(function (item) { return item.trim(); }).filter(Boolean),
+        locations: form.locations.value.split(",").map(function (item) { return item.trim(); }).filter(Boolean),
+        key_dates: form.key_dates.value.split(";").map(function (item) { return item.trim(); }).filter(Boolean),
+        commercial_headline: form.commercial_headline ? form.commercial_headline.value : "",
+        status: form.status.value,
+        document_ids: form.document_ids.value.split(",").map(function (item) { return item.trim(); }).filter(Boolean),
+      }),
+    });
+    const payload = await response.json();
+    status.textContent = payload.ok ? "Proposal or RFQ saved." : (payload.message || "Could not save.");
+    if (payload.ok) await loadProposals();
+  });
+
+  document.getElementById("client-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = document.getElementById("client-status");
+    const response = await fetch("/portal/api/admin/operations/clients", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tenant: "emerald",
+        name: form.name.value,
+        entity: form.entity.value,
+        areas: form.areas.value.split(",").map(function (item) { return item.trim(); }).filter(Boolean),
+        aliases: form.aliases.value.split(",").map(function (item) { return item.trim(); }).filter(Boolean),
+        context: form.context.value,
+        group: form.group.value,
+        logo: form.logo.value,
+      }),
+    });
+    const payload = await response.json();
+    status.textContent = payload.ok ? "Client saved." : (payload.message || "Could not save client.");
+    if (payload.ok) await loadClients();
+  });
+
+  document.getElementById("viewer-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const status = document.getElementById("viewer-status");
+    const link = document.getElementById("viewer-link");
+    status.textContent = "Creating viewer…";
+    const response = await fetch("/portal/api/admin/viewers", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tenant: "emerald",
+        email: form.email.value,
+        display_name: form.display_name.value,
+        send_email: form.send_email.checked,
+      }),
+    });
+    const payload = await response.json();
+    status.textContent = payload.ok ? "Viewer created. No email was sent unless you asked for it." : (payload.message || "Could not create viewer.");
+    link.textContent = payload.set_password_url ? "One-time set-password link: " + payload.set_password_url : "";
+    if (payload.ok) {
+      form.reset();
+      await loadViewers();
+    }
   });
 
   document.getElementById("settings-form").addEventListener("submit", async function (event) {

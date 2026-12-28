@@ -108,6 +108,9 @@ function renderDocuments(documents) {
           ? '<a class="btn primary" href="/admin/library/' + encodeURIComponent(item.id) + '">Open</a>'
           : '<button class="btn primary" type="button" data-download="' + escapeHtml(item.id) + '">Open</button>') +
         '<button class="btn" type="button" data-download="' + escapeHtml(item.id) + '">Download</button>' +
+        '<button class="btn" type="button" data-hide="' + escapeHtml(item.id) + '">' +
+          (item.hidden_from_operations ? "Show in operations room" : "Hide from operations room") +
+        "</button>" +
       "</div>";
     list.appendChild(card);
   });
@@ -123,6 +126,13 @@ async function loadDocuments() {
     return;
   }
   state.documents = payload.documents || [];
+  try {
+    const flags = await api("/portal/api/admin/operations/library");
+    const flagPayload = await flags.json();
+    const hidden = {};
+    (flagPayload.documents || []).forEach(function (item) { hidden[item.id] = item.hidden; });
+    state.documents.forEach(function (item) { item.hidden_from_operations = !!hidden[item.id]; });
+  } catch (error) {}
   state.regions = payload.regions || [];
   state.docTypes = payload.doc_types || [];
   fillSelect(document.getElementById("filter-region"), state.regions, "", "", "All regions");
@@ -237,6 +247,18 @@ document.getElementById("filter-q").addEventListener("keydown", (event) => {
   }
 });
 document.getElementById("document-list").addEventListener("click", (event) => {
+  const hideId = event.target.getAttribute("data-hide");
+  if (hideId) {
+    const item = state.documents.find((entry) => entry.id === hideId);
+    api("/portal/api/admin/operations/library/" + encodeURIComponent(hideId), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hidden: !(item && item.hidden_from_operations) }),
+    }).then(() => loadDocuments()).catch((error) => {
+      document.getElementById("library-status").textContent = error.message;
+    });
+    return;
+  }
   const downloadId = event.target.getAttribute("data-download");
   if (!downloadId) return;
   downloadDocument(downloadId).catch((error) => {

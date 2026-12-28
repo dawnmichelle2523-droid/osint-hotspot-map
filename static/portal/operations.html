@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Client operations room — Emerald Solutions</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;650;700;800&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/portal/operations.css">
+</head>
+<body>
+  <a class="skip" href="#room-main">Skip to operations room</a>
+  <div class="page" id="room-main">
+    <header class="card topbar">
+      <img class="logo" src="/static/portal/emerald-solutions-group-logo-dark-horizontal.png" alt="Emerald Solutions Group">
+      <div class="divider"></div>
+      <div class="brand">
+        <div class="eyebrow">Emerald Solutions · Client operations room</div>
+        <h1>Live picture</h1>
+      </div>
+      <div class="spacer"></div>
+      <span class="pill status"><span class="dot"></span><span id="status-pill">Ratings from today's briefs</span></span>
+      <span class="pill cls">Official / Client Use</span>
+      <div class="divider"></div>
+      <div class="dateblock">
+        <div class="wd" id="clock-uk">--:--:-- UK</div>
+        <div class="dt" id="date-label">28 December 2026</div>
+      </div>
+      <div class="top-actions">
+        <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
+        <a class="btn ghost" id="admin-ops-link" href="/admin/ops" hidden>Admin centre</a>
+        <a class="btn ghost" href="/portal/logout">Sign out</a>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Operations room views">
+      <button class="tab is-active" type="button" data-view="picture">Picture</button>
+      <button class="tab" type="button" data-view="map">Map</button>
+      <button class="tab" type="button" data-view="clients">Clients</button>
+      <button class="tab" type="button" data-view="proposals">Proposals and RFQs</button>
+      <button class="tab" type="button" data-view="reports">Reports</button>
+      <button class="tab" type="button" data-view="risk">Risk assessment</button>
+      <button class="tab" type="button" data-view="journey">Journey check</button>
+      <button class="tab" type="button" data-view="request">Request assessment</button>
+    </nav>
+
+    <nav class="areas" id="area-filters" aria-label="Areas">
+      <button class="chip is-active" type="button" data-area="all">All areas</button>
+      <button class="chip" type="button" data-area="syria">Syria</button>
+      <button class="chip" type="button" data-area="dez">Deir ez-Zor</button>
+      <button class="chip" type="button" data-area="me">Middle East</button>
+      <button class="chip" type="button" data-area="iraq">Iraq</button>
+      <button class="chip" type="button" data-area="sudan">Sudan</button>
+      <button class="chip" type="button" data-area="mali">Mali &amp; Côte d'Ivoire</button>
+      <button class="chip" type="button" data-area="saudi">Saudi Arabia</button>
+      <button class="chip" type="button" data-area="cuba">Cuba</button>
+      <button class="chip" type="button" data-area="lebanon">Lebanon</button>
+    </nav>
+
+    <section class="view is-active" id="view-picture">
+      <div class="hero-row">
+        <section class="card hero">
+          <div class="kicker">Daily risk ring</div>
+          <h2 id="hero-title">Overall picture</h2>
+          <div class="ringwrap">
+            <svg id="risk-ring" width="250" height="250" viewBox="0 0 250 250" aria-hidden="true">
+              <defs>
+                <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              </defs>
+              <circle cx="125" cy="125" r="92" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="14"/>
+              <circle id="ring-outline" cx="125" cy="125" r="92" fill="none" stroke="#F3F7F5" stroke-width="18" stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="578" transform="rotate(-90 125 125)" opacity="0"/>
+              <circle id="ring-progress" cx="125" cy="125" r="92" fill="none" stroke="#FF0000" filter="url(#glow)" stroke-width="14" stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="578" transform="rotate(-90 125 125)"/>
+            </svg>
+            <div class="ringcenter">
+              <div class="lbl">Overall risk</div>
+              <div class="lvl" id="ring-level">—</div>
+              <div class="score" id="ring-score"></div>
+            </div>
+          </div>
+          <div class="herofoot" id="tier-row"></div>
+          <p class="hero-note" id="hero-note"></p>
+        </section>
+        <section class="vitals" id="vital-grid"></section>
+      </div>
+
+      <div class="mid-row">
+        <section class="card panel">
+          <div class="phead"><h3>Top headlines</h3><span class="meta">Verified desk findings</span></div>
+          <div class="insights" id="headline-list"></div>
+        </section>
+        <section class="card mapcard">
+          <div class="phead">
+            <h3>Activity map</h3>
+            <span class="meta" id="map-caption">Verified desk incidents and unverified live reports</span>
+          </div>
+          <div class="mapframe"><div id="room-map" class="room-map"></div></div>
+          <div class="legend">
+            <span><i style="background:#34D399"></i>Verified desk incident</span>
+            <span><i style="background:#FBBF24"></i>Unverified live report</span>
+          </div>
+        </section>
+        <section class="card watch">
+          <div class="phead"><h3>Watch today</h3><span class="meta">Escalation triggers</span></div>
+          <div class="pills" id="watch-list"></div>
+          <div class="posture">
+            <div class="kicker">Client movement posture</div>
+            <p id="movement-copy"></p>
+          </div>
+        </section>
+      </div>
+
+      <div id="operational-feeds" class="operational-feeds"></div>
+
+      <div class="lower-row">
+        <section class="card panel">
+          <div class="phead"><h3>7-day incident trend</h3><span class="meta">Mapped items per day</span></div>
+          <div id="trend-bars" class="bars"></div>
+        </section>
+        <section class="card panel">
+          <div class="phead"><h3>Mapped items</h3><span class="meta">Pins on the maps</span></div>
+          <div id="mapped-bars" class="hbars"></div>
+        </section>
+        <section class="card panel emerald">
+          <div class="phead"><h3>Emerald View</h3></div>
+          <p id="emerald-view"></p>
+        </section>
+      </div>
+
+      <div class="split-row">
+        <section class="card panel">
+          <div class="phead"><h3>Area vitals</h3><span class="meta">Rating, daily change and 7-day count</span></div>
+          <div class="ggrid" id="place-grid"></div>
+        </section>
+        <section class="card panel">
+          <div class="phead"><h3>Threat categories</h3><span class="meta">Likelihood × impact</span></div>
+          <div id="threat-list"></div>
+        </section>
+        <section class="card panel pulse">
+          <div class="phead"><h3>Today's pulse</h3><span class="meta">Local time</span></div>
+          <div class="feed" id="pulse-list"></div>
+        </section>
+      </div>
+
+      <div class="foot-row">
+        <section class="card panel">
+          <div class="phead"><h3>Airports, airspace and crossings</h3></div>
+          <div id="air-list" class="stack"></div>
+        </section>
+        <section class="card panel">
+          <div class="phead"><h3>Key judgements and outlook</h3></div>
+          <div id="judgement-list" class="stack"></div>
+        </section>
+        <section class="card panel">
+          <div class="phead"><h3>Reporting schedule</h3></div>
+          <div id="schedule-list" class="stack"></div>
+        </section>
+        <section class="card panel">
+          <div class="phead"><h3>Operations picture</h3><span class="meta">What the desks have produced</span></div>
+          <div id="desk-list" class="stack"></div>
+        </section>
+      </div>
+
+      <div class="demo-row">
+        <section class="card panel demo">
+          <div class="phead"><h3>Staff tracking</h3><span class="meta">Example / demonstration</span></div>
+          <p id="staff-demo">Staff tracking is shown as a demonstration panel. No live personnel locations are connected.</p>
+        </section>
+        <section class="card panel demo">
+          <div class="phead"><h3>Journey monitoring</h3><span class="meta">Example / demonstration</span></div>
+          <p id="journey-demo">Journey monitoring is shown as a demonstration panel. No live traveller positions are connected.</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="view" id="view-map">
+      <section class="card mapcard tall">
+        <div class="phead">
+          <h3>Live incident map</h3>
+          <label class="filter-inline">Category <select id="map-category"><option value="">All categories</option></select></label>
+        </div>
+        <div class="mapframe tall"><div id="room-map-full" class="room-map tall"></div></div>
+        <p class="incident-detail" id="incident-detail">Select a pin to read the incident detail.</p>
+      </section>
+    </section>
+
+    <section class="view" id="view-clients">
+      <section class="card panel" id="client-directory">
+        <div class="phead"><h3>Clients</h3><span class="meta">Each client has its own operations section</span></div>
+        <div id="client-main" class="client-grid"></div>
+        <div class="phead" style="margin-top:16px"><h3>Weekly report recipients</h3></div>
+        <div id="client-weekly" class="client-grid"></div>
+      </section>
+      <section class="card panel hidden" id="client-section"></section>
+    </section>
+
+    <section class="view" id="view-proposals">
+      <section class="card panel">
+        <div class="phead"><h3>Proposals and RFQs</h3><span class="meta">Visible to the operations room only</span></div>
+        <div id="proposal-list" class="stack"></div>
+      </section>
+    </section>
+
+    <section class="view" id="view-reports">
+      <section class="card panel">
+        <div class="phead"><h3>Report library</h3><span class="meta">Daily, weekly, monthly, risk assessments and forecasts</span></div>
+        <div class="tabs inner" id="report-tabs">
+          <button class="chip is-active" type="button" data-type="">All</button>
+          <button class="chip" type="button" data-type="daily">Daily</button>
+          <button class="chip" type="button" data-type="weekly">Weekly</button>
+          <button class="chip" type="button" data-type="monthly">Monthly</button>
+          <button class="chip" type="button" data-type="risk assessment">Risk assessments</button>
+          <button class="chip" type="button" data-type="forecast">Forecasts</button>
+          <button class="chip" type="button" data-type="situation report">Situation reports</button>
+        </div>
+        <div class="report-filters">
+          <label>Search <input id="report-q" type="search" placeholder="Title, client or region"></label>
+          <label>Country <select id="report-region"><option value="">All countries</option></select></label>
+          <label>Client <select id="report-client"><option value="">All clients</option></select></label>
+          <label>Month <input id="report-month" type="month"></label>
+          <label>From <input id="report-from" type="date"></label>
+          <label>To <input id="report-to" type="date"></label>
+          <button class="btn" type="button" id="report-apply">Apply</button>
+        </div>
+        <div id="country-slots" class="slot-grid"></div>
+        <div id="client-sections" class="client-sections"></div>
+        <div class="pager">
+          <button class="btn" type="button" id="report-prev">Previous</button>
+          <span class="meta" id="report-page">Page 1</span>
+          <button class="btn" type="button" id="report-next">Next</button>
+        </div>
+      </section>
+    </section>
+
+    <section class="view" id="view-risk">
+      <section class="card panel" id="risk-panel">
+        <div class="phead"><h3>Weekly risk assessment</h3><span class="meta" id="risk-subtitle">Select an area</span></div>
+        <div id="risk-empty" class="empty hidden">No weekly risk assessment has been filed for this area.</div>
+        <div id="risk-body"></div>
+      </section>
+    </section>
+
+    <section class="view" id="view-journey">
+      <section class="card panel">
+        <div class="phead"><h3>Journey and travel risk check</h3><span class="meta">Uses the current area ratings held in this room</span></div>
+        <form id="journey-form" class="form">
+          <label>From <input name="origin" required placeholder="Riyadh"></label>
+          <label>To <input name="destination" required placeholder="Jeddah"></label>
+          <label>Area
+            <select name="area">
+              <option value="saudi">Saudi Arabia</option>
+              <option value="syria">Syria</option>
+              <option value="dez">Deir ez-Zor</option>
+              <option value="me">Middle East</option>
+              <option value="iraq">Iraq</option>
+              <option value="sudan">Sudan</option>
+              <option value="mali">Mali &amp; Côte d'Ivoire</option>
+              <option value="cuba">Cuba</option>
+              <option value="lebanon">Lebanon</option>
+            </select>
+          </label>
+          <button class="btn primary" type="submit">Check route</button>
+        </form>
+        <div id="journey-result" class="stack"></div>
+      </section>
+    </section>
+
+    <section class="view" id="view-request">
+      <section class="card panel">
+        <div class="phead"><h3>Request a custom assessment</h3><span class="meta">This form stays on this screen. It does not send email.</span></div>
+        <form id="request-form" class="form">
+          <label>Area or site <input name="site" required placeholder="Jeddah project site"></label>
+          <label>Purpose <input name="purpose" required placeholder="Site visit, 6 January"></label>
+          <label>Notes <textarea name="notes" rows="4" placeholder="What you need assessed"></textarea></label>
+          <button class="btn primary" type="submit">Prepare request</button>
+        </form>
+        <p id="request-status" class="meta"></p>
+      </section>
+    </section>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/portal/operations.js" defer></script>
+</body>
+</html>
