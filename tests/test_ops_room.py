@@ -238,6 +238,9 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(room.status_code, 200)
         html = room.get_data(as_text=True)
         self.assertIn("Client operations room", html)
+        self.assertIn("/static/emerald-georiskglobal-dark-horizontal.png", html)
+        self.assertIn('alt="Emerald GeoRiskGlobal"', html)
+        self.assertNotIn("emerald-solutions-group-logo", html)
         self.assertIn("Daily risk ring", html)
         for banned in FORBIDDEN:
             self.assertNotIn(banned, html)

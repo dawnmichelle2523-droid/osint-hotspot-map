@@ -60,7 +60,7 @@ SIGNATURE_HTML = """<div style="margin-top: 22px; font-family: Arial, Helvetica,
   <table cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse; margin-bottom: 12px;">
     <tr>
       <td style="vertical-align: middle; padding-right: 26px;">
-        <img src="cid:emerald-sig-logo" alt="Emerald Solutions Group" width="165" style="display: block; height: auto; border: 0;" />
+        <img src="cid:emerald-sig-logo" alt="Emerald GeoRiskGlobal" width="210" style="display: block; height: auto; border: 0;" />
       </td>
       <td style="vertical-align: middle;">
         <table cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
@@ -159,22 +159,13 @@ def is_syria_region(region: str) -> bool:
 
 
 def hero_logo_for(region: str) -> dict[str, Any]:
-    if is_syria_region(region):
-        return {
-            "path": EMAIL_ASSET_DIR / "emerald-solutions-syria-logo-dark.png",
-            "filename": "emerald-solutions-syria-logo-dark.png",
-            "alt": "Emerald Solutions Syria",
-            "width": 82,
-            "height": 78,
-            "style": "display:block;height:78px;width:82px;border:0;",
-        }
     return {
-        "path": PORTAL_ASSET_DIR / "emerald-georiskglobal-dark-horizontal.png",
+        "path": ROOT / "static" / "emerald-georiskglobal-dark-horizontal.png",
         "filename": "emerald-georiskglobal-dark-horizontal.png",
         "alt": "Emerald GeoRiskGlobal",
         "width": 210,
         "height": None,
-        "style": "display:block;height:auto;border:0;",
+        "style": "display:block;height:auto;max-width:210px;border:0;",
     }
 
 
@@ -453,7 +444,7 @@ def inline_email_assets(
         assets.append(_inline_file(logo["path"], "emerald-hero-logo"))
     assets.extend(
         [
-            _inline_file(EMAIL_ASSET_DIR / "emerald-logo-sig.png", "emerald-sig-logo"),
+            _inline_file(ROOT / "static" / "emerald-georiskglobal-light-horizontal.png", "emerald-sig-logo"),
             _inline_file(EMAIL_ASSET_DIR / "icon-mail.png", "emerald-sig-mail"),
             _inline_file(EMAIL_ASSET_DIR / "icon-globe.png", "emerald-sig-globe"),
             _inline_file(EMAIL_ASSET_DIR / "social-icons.png", "emerald-sig-social"),

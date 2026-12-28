@@ -99,8 +99,9 @@ class PortalTests(unittest.TestCase):
         login = self.client.get("/portal/login")
         self.assertEqual(login.status_code, 200)
         html = login.get_data(as_text=True)
-        self.assertIn("/static/portal/emerald-georiskglobal-dark-crest.png", html)
+        self.assertIn("/static/emerald-georiskglobal-dark-crest.png", html)
         self.assertIn('alt="Emerald GeoRiskGlobal"', html)
+        self.assertNotIn("emerald-solutions-group-logo", html)
         css = self.client.get("/static/portal/portal.css")
         self.assertIn("#071A14", css.get_data(as_text=True))
         css.close()
@@ -109,8 +110,9 @@ class PortalTests(unittest.TestCase):
         library = self.client.get("/portal/emerald")
         self.assertEqual(library.status_code, 200)
         body = library.get_data(as_text=True)
-        self.assertIn("emerald-georiskglobal-dark-horizontal.png", body)
+        self.assertIn("/static/emerald-georiskglobal-dark-horizontal.png", body)
         self.assertIn('alt="Emerald GeoRiskGlobal"', body)
+        self.assertNotIn("emerald-solutions-group-logo", body)
         self.assertIn("Intelligence library", body)
 
     def test_client_cannot_open_admin_or_other_tenant(self):

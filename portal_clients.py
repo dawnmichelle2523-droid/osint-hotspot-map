@@ -46,7 +46,7 @@ def _text(value: object, limit: int = 160) -> str:
     return " ".join(str(value or "").split())[:limit]
 
 
-BRAND_LOGO = "/static/portal/emerald-georiskglobal-dark-horizontal.png"
+BRAND_LOGO = "/static/emerald-georiskglobal-dark-horizontal.png"
 BRAND_ALT = "Emerald GeoRiskGlobal"
 
 

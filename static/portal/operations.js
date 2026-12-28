@@ -370,7 +370,7 @@
   }
 
   function coverCard(item, clientName) {
-    const brand = "/static/portal/emerald-georiskglobal-dark-horizontal.png";
+    const brand = "/static/emerald-georiskglobal-dark-horizontal.png";
     return '<article class="report-cover"><div class="cover-top"><img src="' + brand + '" alt="Emerald GeoRiskGlobal" width="1064" height="330">' +
       (clientName ? '<span class="wordmark">' + escapeHtml(clientName) + "</span>" : "") +
       "</div><h3>" + escapeHtml(item.title) + "</h3><p>" + escapeHtml(item.region) + " · " +
@@ -485,7 +485,7 @@
     const payload = await response.json();
     if (!response.ok || !payload.ok) return;
     const client = payload.client || {};
-    const brand = (client.branding || {}).logo || "/static/portal/emerald-georiskglobal-dark-horizontal.png";
+    const brand = (client.branding || {}).logo || "/static/emerald-georiskglobal-dark-horizontal.png";
     const logo = client.logo ? '<img class="client-logo" src="' + escapeHtml(client.logo) + '" alt="">' : "";
     let body = '<div class="cobrand"><img src="' + escapeHtml(brand) + '" alt="Emerald GeoRiskGlobal" width="1064" height="330"><span>+</span>' + logo +
       '</div><div class="phead"><h3>' + escapeHtml(client.name) + '</h3><button class="btn" type="button" id="client-back">Back to clients</button></div>' +
