@@ -795,6 +795,98 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(detail.get_json()["document"]["id"], later_id)
         self.assertEqual(self.client.get("/portal/api/operations/library/" + later_id + "/file").status_code, 200)
 
+    def test_operations_payload_exposes_brief_headlines_and_live_feed_events(self):
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "syria": {
+                            "rating": "HIGH",
+                            "headlines": [
+                                {
+                                    "title": "Example verified corridor finding",
+                                    "detail": "Fictional desk headline for the ticker.",
+                                    "source": "Daily brief",
+                                }
+                            ],
+                        },
+                        "sudan": {
+                            "rating": "EXTREME",
+                            "headlines": [
+                                {
+                                    "title": "Example verified aid-route finding",
+                                    "detail": "Fictional Sudan desk headline for the ticker.",
+                                    "source": "Daily brief",
+                                }
+                            ],
+                        },
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        features = [
+            {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [36.3, 33.5]},
+                "properties": {
+                    "title": "Example live checkpoint clash",
+                    "summary": "Fictional live map security incident.",
+                    "category": "Security",
+                    "country": "Syria",
+                    "location_name": "Example City",
+                    "severity": "HIGH",
+                    "timestamp": "2026-12-28T09:00:00Z",
+                    "source_name": "Example live desk",
+                    "source": "https://example.test/live-syria",
+                },
+            },
+            {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [32.5, 15.5]},
+                "properties": {
+                    "title": "Example live market incident",
+                    "summary": "Fictional Sudan live map security incident.",
+                    "category": "Conflict",
+                    "country": "Sudan",
+                    "location_name": "Example Town",
+                    "severity": "EXTREME",
+                    "timestamp": "2026-12-28T10:00:00Z",
+                    "source_name": "Example live desk",
+                    "source_url": "https://example.test/live-sudan",
+                },
+            },
+        ]
+        self._login("dawn@example.test", "admin-test-password")
+        with patch("portal_ops._live_features_from_payload", return_value=features), patch(
+            "serve_map.data_response", return_value={"features": features, "last_polled_at": "2026-12-28T10:05:00Z"}
+        ):
+            payload = self.client.get("/portal/api/operations").get_json()
+        self.assertEqual(payload["area_data"]["syria"]["headlines"][0]["title"], "Example verified corridor finding")
+        self.assertEqual(payload["area_data"]["syria"]["headlines"][0]["source"], "Daily brief")
+        self.assertEqual(payload["area_data"]["sudan"]["headlines"][0]["title"], "Example verified aid-route finding")
+        live_events = (payload.get("live") or {}).get("events") or []
+        live_titles = [item["title"] for item in live_events]
+        self.assertIn("Example live checkpoint clash", live_titles)
+        self.assertIn("Example live market incident", live_titles)
+        syria_live = next(item for item in live_events if item["title"] == "Example live checkpoint clash")
+        self.assertIn("syria", syria_live["areas"])
+        self.assertEqual(syria_live["country"], "Syria")
+        self.assertEqual(syria_live["rating"], "HIGH")
+        self.assertEqual(syria_live["source_url"], "https://example.test/live-syria")
+        self.assertEqual(portal_ops.live_source_url({"source": "https://example.test/from-source"}), "https://example.test/from-source")
+        self.assertEqual(portal_ops.live_source_url({"source": "Example desk"}), "")
+        sudan_live = next(item for item in live_events if item["title"] == "Example live market incident")
+        self.assertIn("sudan", sudan_live["areas"])
+        self.assertEqual(sudan_live["rating"], "EXTREME")
+        js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        self.assertIn(".live || {}).events", js)
+        self.assertIn("setInterval(load, 30000)", js)
+
     def test_live_maps_keep_security_incidents_and_drop_non_security_items(self):
         kept = [
             {"title": "Armed attack on a checkpoint", "category": "Security", "country": "Syria"},
@@ -988,6 +1080,17 @@ class OpsRoomTests(unittest.TestCase):
         self.assertIn("ticker-pill", js)
         self.assertIn("is-paused", js)
         self.assertIn("touchstart", js)
+        self.assertIn("LIVE FEED", js)
+        self.assertIn("collectLiveFeedTickerItems", js)
+        self.assertIn("collectVerifiedBriefHeadlines", js)
+        self.assertIn("interleaveTickerRows", js)
+        self.assertIn("noopener noreferrer", js)
+        self.assertIn("mouseenter", js)
+        self.assertIn("live-feed", css)
+        self.assertIn("ticker-badge.brief", css)
+        payload = self.client.get("/portal/api/operations").get_json()
+        self.assertIsInstance(payload.get("live"), dict)
+        self.assertIsInstance((payload.get("live") or {}).get("events"), list)
 
     def test_lebanon_is_a_full_operations_area(self):
         uploaded = self._upload(title="Example Lebanon daily", region="Lebanon", doc_type="daily", filename="lebanon.pdf")

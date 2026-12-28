@@ -232,6 +232,19 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.
 .ticker-item{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .ticker-title{font-weight:700;color:#F8FFFB}
 .ticker-item a,.ticker-source{color:#F5C16C;font-weight:700;text-decoration:none}
+.ticker-badge{
+  display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:800;
+  letter-spacing:.06em;text-transform:uppercase;border:1px solid transparent;white-space:nowrap;
+}
+.ticker-badge.brief{background:rgba(196,149,74,.22);color:#F5C16C;border-color:#C4954A}
+.ticker-badge.live-feed{
+  background:linear-gradient(90deg,rgba(16,185,129,.30),rgba(34,211,238,.28));
+  color:#67E8F9;border-color:#22D3EE;box-shadow:0 0 10px rgba(34,211,238,.28);
+}
+.ticker-area{color:#A7F3D0;font-weight:750;font-size:11.5px}
+.ticker-item.is-live .ticker-title,.ticker-item.is-live a.ticker-title{color:#ECFEFF}
+.ticker-item a.ticker-title{color:#F8FFFB;font-weight:700;text-decoration:none}
+.ticker-item a.ticker-title:hover{text-decoration:underline}
 .ticker-pill{
   display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:800;
   letter-spacing:.04em;text-transform:uppercase;border:1px solid transparent;
