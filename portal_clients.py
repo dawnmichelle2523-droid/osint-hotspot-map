@@ -46,29 +46,25 @@ def _text(value: object, limit: int = 160) -> str:
     return " ".join(str(value or "").split())[:limit]
 
 
-BRAND_LOGO = "/static/emerald-georiskglobal-dark-horizontal.png"
-BRAND_ALT = "Emerald GeoRiskGlobal"
-
-
 def branding_for(entity: str, areas: list[str]) -> dict[str, str]:
     syria_areas = {"Syria", "Deir ez-Zor"}
     use_syria = "Syria" in (entity or "") and (not areas or any(area in syria_areas for area in areas))
     if use_syria and all(area in syria_areas or not area for area in areas):
         return {
             "entity": entity or "Emerald Solutions Syria",
-            "logo": BRAND_LOGO,
-            "logo_alt": BRAND_ALT,
+            "logo": "/static/emerald-georiskglobal-dark-horizontal.png",
+            "logo_alt": "Emerald GeoRiskGlobal",
         }
     if use_syria and any(area in syria_areas for area in areas) and any(area not in syria_areas for area in areas):
         return {
             "entity": entity or "Emerald Solutions Syria and Emerald Solutions Group",
-            "logo": BRAND_LOGO,
-            "logo_alt": BRAND_ALT,
+            "logo": "/static/emerald-georiskglobal-dark-horizontal.png",
+            "logo_alt": "Emerald GeoRiskGlobal",
         }
     return {
         "entity": entity or "Emerald Solutions Group",
-        "logo": BRAND_LOGO,
-        "logo_alt": BRAND_ALT,
+        "logo": "/static/emerald-georiskglobal-dark-horizontal.png",
+        "logo_alt": "Emerald GeoRiskGlobal",
     }
 
 
