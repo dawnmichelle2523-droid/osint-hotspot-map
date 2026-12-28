@@ -455,34 +455,67 @@
     }).join("") : '<p class="meta">No mapped-item split has been filed for this area.</p>';
   }
 
+  function trendMark(item) {
+    const tone = String(item.trend_tone || "").toLowerCase();
+    const text = item.trend || "";
+    if (!text && item.count == null) return "";
+    const arrow = tone === "rising" || /^up\b/i.test(text) ? "▲" : (tone === "falling" || /^down\b/i.test(text) ? "▼" : "▶");
+    const count = item.count != null ? " · " + item.count + " in 7 days" : "";
+    return '<span class="trend ' + escapeHtml(tone || "steady") + '">' + arrow + " " + escapeHtml(text || "Steady") + escapeHtml(count) + "</span>";
+  }
+
   function renderPlaces() {
     const places = areaData(selectedArea()).places || [];
-    $("place-grid").innerHTML = places.length ? places.map(function (item) {
-      return '<article class="gov"><div class="grow1"><span class="rating-pill ' + escapeHtml(String(item.rating || "").toUpperCase()) + '">' +
-        escapeHtml(item.rating || "—") + '</span><span class="gname">' + escapeHtml(item.name) +
-        '</span><span class="trend ' + escapeHtml(item.trend_tone || "steady") + '">' + escapeHtml(item.trend) +
-        '</span></div><div class="gdriver">' + escapeHtml(item.detail) + "</div>" + sparkSvg(item.spark) + "</article>";
-    }).join("") : '<p class="meta">No area vitals have been filed.</p>';
+    if (!places.length) {
+      $("place-grid").innerHTML = '<p class="meta">No area vitals have been filed.</p>';
+      return;
+    }
+    const groups = { EXTREME: [], HIGH: [], MEDIUM: [], LOW: [], OTHER: [] };
+    places.forEach(function (item) {
+      const level = normalizeRating(item.rating) || "OTHER";
+      (groups[level] || groups.OTHER).push(item);
+    });
+    $("place-grid").innerHTML = ["EXTREME", "HIGH", "MEDIUM", "LOW", "OTHER"].filter(function (level) {
+      return groups[level].length;
+    }).map(function (level) {
+      return '<div class="vital-tier"><span class="rating-pill ' + escapeHtml(level === "OTHER" ? "" : level) + '">' +
+        escapeHtml(level === "OTHER" ? "Rating pending" : level) + '</span><div class="vital-cards">' +
+        groups[level].map(function (item) {
+          return '<article class="gov"><div class="grow1"><span class="gname">' + escapeHtml(item.name) + "</span>" +
+            trendMark(item) + '</div><div class="gdriver">' + escapeHtml(item.detail) + "</div>" +
+            sparkSvg(item.spark) + "</article>";
+        }).join("") + "</div></div>";
+    }).join("");
   }
 
   function renderThreats() {
     const threats = areaData(selectedArea()).threats || [];
     $("threat-list").innerHTML = threats.length ? threats.map(function (item) {
       const width = Math.min(100, Math.round((Number(item.score) || 0) / 16 * 100));
-      const level = String(item.level || "").toUpperCase();
+      const level = normalizeRating(item.level) || String(item.level || "").toUpperCase();
       return '<div class="th"><div class="thtop"><span class="thname">' + escapeHtml(item.name) +
-        '</span><span class="rating-pill ' + escapeHtml(String(item.level || "").toUpperCase()) + '">' + escapeHtml(item.score || item.level) +
+        '</span><span class="thscore ' + escapeHtml(level) + '">' + escapeHtml(item.score || item.level) +
         '</span></div><div class="thbar"><div class="thfill ' + escapeHtml(level) + '" style="width:' + width + '%"></div></div><div class="meta">' +
         escapeHtml(item.detail) + "</div></div>";
     }).join("") : '<p class="meta">No threat-category scores have been filed for this area.</p>';
+  }
+
+  function pulseTone(kind) {
+    const key = String(kind || "").toLowerCase();
+    if (/protest|teacher/.test(key)) return "protest";
+    if (/israeli|entry/.test(key)) return "entry";
+    if (/arrest|drug|seizure/.test(key)) return "arrest";
+    if (/water|utility/.test(key)) return "utility";
+    return "security";
   }
 
   function renderPulse() {
     const pulse = areaData(selectedArea()).pulse || [];
     $("pulse-list").innerHTML = pulse.length ? pulse.map(function (item) {
       return '<article class="pe"><div class="ptime">' + escapeHtml(item.time) + '</div><div><div class="gname">' +
-        escapeHtml(item.place) + " · " + escapeHtml(item.kind) + '</div><div class="gdriver">' +
-        escapeHtml(item.detail) + "</div></div></article>";
+        escapeHtml(item.place) + ' <span class="pulse-tag ' + pulseTone(item.kind) + '">' + escapeHtml(item.kind) +
+        "</span>" + (item.pin ? ' <span class="pulse-pin">pin ' + escapeHtml(item.pin) + "</span>" : "") +
+        '</div><div class="gdriver">' + escapeHtml(item.detail) + "</div></div></article>";
     }).join("") : '<p class="meta">No timed pulse has been filed for this area.</p>';
   }
 
@@ -811,6 +844,13 @@
 
   function renderTodayPulse() {
     const buckets = hourBuckets();
+    const filedPulse = areaData(selectedArea()).pulse || [];
+    filedPulse.forEach(function (item) {
+      const match = String(item.time || "").match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return;
+      const hour = Number(match[1]);
+      if (hour >= 0 && hour < 24) buckets[hour] += 1;
+    });
     const total = buckets.reduce(function (sum, value) { return sum + value; }, 0);
     if ($("pulse-total")) $("pulse-total").textContent = String(total);
     const max = Math.max.apply(null, buckets.concat([1]));
@@ -836,6 +876,13 @@
         else if (/conflict|clash/i.test(key)) cats.Conflict += 1;
         else cats.Security += 1;
       });
+      (areaData(id).pulse || []).forEach(function (item) {
+        const key = String(item.kind || "Security");
+        if (/protest|sit-in/i.test(key)) cats.Protest += 1;
+        else if (/drug|seizure|arrest|crime/i.test(key)) cats.Crime += 1;
+        else if (/shell|ied|gunfire|clash|conflict/i.test(key)) cats.Conflict += 1;
+        else cats.Security += 1;
+      });
     });
     const catMax = Math.max.apply(null, Object.keys(cats).map(function (key) { return cats[key]; }).concat([1]));
     if ($("category-split")) {
@@ -854,30 +901,79 @@
   }
 
   function forecastIcon(kind) {
-    if (kind === "heat") return '<svg viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M5 19l1.5-1.5"/></svg>';
-    if (kind === "rain") return '<svg viewBox="0 0 24 24" fill="none" stroke="#7DD3FC" stroke-width="2"><path d="M7 15a5 5 0 1 1 1-9 6 6 0 0 1 11 2 4 4 0 0 1 0 8H7z"/><path d="M8 19v2M12 18v3M16 19v2"/></svg>';
-    if (kind === "fog") return '<svg viewBox="0 0 24 24" fill="none" stroke="#C9D8D1" stroke-width="2"><path d="M4 10h16M6 14h12M5 18h14"/></svg>';
-    if (kind === "wind") return '<svg viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2"><path d="M4 10h11a3 3 0 1 0-3-3M4 14h13a3 3 0 1 1-3 3"/></svg>';
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="#93ABA1" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>';
+    const stroke = {
+      rain: "#7DD3FC", fog: "#C9D8D1", heat: "#FBBF24", wind: "#6EE7B7", protest: "#6EE7B7",
+      fuel: "#FBBF24", building: "#C9D8D1", crowd: "#FCD34D", warning: "#FF0000", health: "#00B050",
+      traffic: "#FBBF24", holiday: "#C9D8D1", office: "#C9D8D1", security: "#FF0000",
+    }[kind] || "#93ABA1";
+    const paths = {
+      rain: '<path d="M7 15a5 5 0 1 1 1-9 6 6 0 0 1 11 2 4 4 0 0 1 0 8H7z"/><path d="M8 19v2M12 18v3M16 19v2"/>',
+      fog: '<path d="M4 10h16M6 14h12M5 18h14"/>',
+      heat: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
+      wind: '<path d="M4 10h11a3 3 0 1 0-3-3M4 14h13a3 3 0 1 1-3 3"/>',
+      protest: '<path d="M4 10v4h3l6 4V6L7 10H4z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
+      fuel: '<path d="M12 3c3 4 6 7 6 11a6 6 0 1 1-12 0c0-4 3-7 6-11z"/>',
+      building: '<path d="M5 20V6l7-3 7 3v14"/><path d="M9 20v-6h6v6"/>',
+      crowd: '<circle cx="9" cy="8" r="2.5"/><circle cx="16" cy="9" r="2"/><path d="M4 19c.5-3 2.5-5 5-5s4.5 2 5 5M14 19c.3-2 1.6-3.5 3.5-3.5 1.6 0 2.8 1 3.5 2.5"/>',
+      warning: '<path d="M12 4 3 20h18L12 4z"/><path d="M12 10v4M12 17h.01"/>',
+      health: '<path d="M12 5v14M5 12h14"/>',
+      traffic: '<path d="M4 16h16M7 16V9h10v7M9 9V6h6v3"/>',
+      holiday: '<path d="M5 20V6l7-3 7 3v14"/><path d="M9 11h6"/>',
+      office: '<rect x="5" y="4" width="14" height="16" rx="1"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h6"/>',
+      security: '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6l-7-3z"/>',
+    };
+    return '<svg class="forecast-svg" viewBox="0 0 24 24" fill="none" stroke="' + stroke + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      (paths[kind] || '<circle cx="12" cy="12" r="8"/>') + "</svg>";
+  }
+
+  function forecastLevelClass(level) {
+    const key = String(level || "").toUpperCase();
+    if (key === "HIGHEST RISK" || key === "EXTREME" || key === "HIGH") return "highest";
+    if (key === "HIGH CAUTION") return "high-caution";
+    if (key === "CAUTION" || key === "MEDIUM") return "caution";
+    if (key === "LOW") return "low";
+    return "caution";
+  }
+
+  function areaForecast() {
+    return areaData(selectedArea()).forecast || {};
   }
 
   function renderForecastStrip() {
     const root = $("forecast-strip");
+    const daysRoot = $("day-forecast");
     if (!root) return;
-    const weather = ((areaData(selectedArea()).tickers || {}).weather) || {};
-    const conditions = weather.conditions || [];
-    const rating = ratingLabel(areaData(selectedArea()).rating);
-    if (!conditions.length && !(weather.items || []).length) {
-      root.innerHTML = '<div class="phead"><h3>Near-term outlook</h3><span class="meta">No forecast data filed yet</span></div>' +
-        '<div class="forecast-row"><div class="forecast-item">' + forecastIcon("none") + "<span>Neutral</span><span class=\"meta\">No sourced forecast</span></div></div>";
+    const forecast = areaForecast();
+    const days = forecast.days || [];
+    if (!days.length) {
+      root.innerHTML = '<div class="phead"><h3>The week on a page</h3><span class="meta">No forecast data filed yet</span></div>' +
+        '<p class="meta">No sourced forecast has been filed for this country.</p>';
+      if (daysRoot) daysRoot.innerHTML = "";
       return;
     }
-    root.innerHTML = '<div class="phead"><h3>Near-term outlook</h3><span class="meta">From filed operational and weather reports</span></div><div class="forecast-row">' +
-      conditions.map(function (row) {
-        return '<div class="forecast-item">' + forecastIcon(row.key) + "<span>" + escapeHtml(row.label) + "</span><span class=\"meta\">" +
-          escapeHtml(row.sourced ? (row.status || "Reported") : "No sourced report") + "</span></div>";
-      }).join("") +
-      '<div class="forecast-item">' + forecastIcon("wind") + "<span>Threat posture</span><span class=\"meta\">" + escapeHtml(rating) + "</span></div></div>";
+    root.innerHTML = '<div class="phead"><h3>' + escapeHtml(forecast.title || "The week on a page") +
+      '</h3><span class="meta">' + escapeHtml([forecast.period, forecast.timezone_label].filter(Boolean).join(" · ")) +
+      "</span></div>" +
+      (forecast.bottom_line ? '<div class="bottom-line"><span>Bottom line</span><p>' + escapeHtml(forecast.bottom_line) + "</p></div>" : "") +
+      '<div class="week-strip">' + days.map(function (day) {
+        const tone = forecastLevelClass(day.level);
+        return '<article class="week-day ' + tone + '"><strong>' + escapeHtml(day.label) +
+          '</strong><span class="forecast-pill ' + tone + '">' + escapeHtml(day.level || "Filed") + "</span></article>";
+      }).join("") + "</div>";
+    if (!daysRoot) return;
+    daysRoot.innerHTML = '<div class="phead"><h3>Day by day</h3><span class="meta">Forecast activity that might affect operations</span></div>' +
+      '<div class="day-grid">' + days.map(function (day) {
+        const tone = forecastLevelClass(day.level);
+        const items = (day.items || []).map(function (item) {
+          return '<li>' + forecastIcon(item.symbol) + "<span>" + escapeHtml(item.text) + "</span></li>";
+        }).join("");
+        return '<article class="day-card ' + tone + '"><header><span>' + escapeHtml(day.label) +
+          '</span><span class="forecast-pill ' + tone + '">' + escapeHtml(day.level || "Filed") +
+          "</span></header>" + (items ? "<ul>" + items + "</ul>" : '<p class="meta">No filed items for this day.</p>') +
+          (day.areas ? '<p class="day-areas">Areas · ' + escapeHtml(day.areas) + "</p>" : "") +
+          (day.advice ? '<div class="day-advice">' + escapeHtml(day.advice) + "</div>" : "") +
+          "</article>";
+      }).join("") + "</div>";
   }
 
   function normalizeRating(value) {

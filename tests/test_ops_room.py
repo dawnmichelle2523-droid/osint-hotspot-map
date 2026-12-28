@@ -1381,6 +1381,81 @@ class OpsRoomTests(unittest.TestCase):
             "location_name": "Strait of Hormuz",
         }))
 
+    def test_country_forecast_schema_renders_only_filed_days(self):
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "syria": {
+                            "rating": "HIGH",
+                            "places": [
+                                {
+                                    "name": "Example Governorate",
+                                    "rating": "HIGH",
+                                    "trend": "Up",
+                                    "trend_tone": "rising",
+                                    "detail": "Fictional governorate note.",
+                                    "count": 3,
+                                    "spark": [1, 2, 3],
+                                }
+                            ],
+                            "threats": [
+                                {
+                                    "name": "Example threat",
+                                    "score": 12,
+                                    "level": "HIGH",
+                                    "detail": "HIGH · STEADY · LIKELIHOOD 3 × IMPACT 4",
+                                }
+                            ],
+                            "pulse": [
+                                {
+                                    "time": "09:27",
+                                    "place": "Example Town",
+                                    "kind": "PROTEST",
+                                    "detail": "Fictional pulse item.",
+                                    "pin": "17",
+                                }
+                            ],
+                            "forecast": {
+                                "title": "The week on a page",
+                                "period": "28 December 2026 to 3 January 2027",
+                                "timezone_label": "Damascus local time",
+                                "bottom_line": "Fictional bottom line for the filed forecast.",
+                                "days": [
+                                    {
+                                        "date": "2026-12-28",
+                                        "label": "Mon 28 Dec",
+                                        "level": "CAUTION",
+                                        "items": [{"text": "Fog on the coast", "symbol": "fog"}],
+                                        "areas": "North and centre",
+                                        "advice": "Leave after the fog lifts",
+                                    }
+                                ],
+                            },
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        self._login("dawn@example.test", "admin-test-password")
+        payload = self.client.get("/portal/api/operations").get_json()
+        syria = payload["area_data"]["syria"]
+        self.assertEqual(syria["places"][0]["spark"], [1.0, 2.0, 3.0])
+        self.assertEqual(syria["pulse"][0]["pin"], "17")
+        self.assertEqual(syria["forecast"]["days"][0]["items"][0]["symbol"], "fog")
+        self.assertEqual(payload["area_data"]["iraq"].get("forecast") or {}, {})
+        html = self.client.get("/operations").get_data(as_text=True)
+        self.assertIn("Governorate vitals", html)
+        self.assertIn("day-forecast", html)
+        js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        self.assertIn("The week on a page", js)
+        self.assertIn("forecast-svg", js)
+
     def test_viewer_cannot_create_another_viewer(self):
         created = self._create_viewer().get_json()
         self._set_password(created["set_password_url"])

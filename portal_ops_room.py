@@ -127,6 +127,83 @@ def _newer(left: object, right: object) -> bool:
     return a > b
 
 
+FORECAST_SYMBOLS = {
+    "rain",
+    "fog",
+    "heat",
+    "wind",
+    "protest",
+    "fuel",
+    "building",
+    "crowd",
+    "warning",
+    "health",
+    "traffic",
+    "holiday",
+    "office",
+    "security",
+}
+
+
+def _forecast_level(value: object) -> str:
+    raw = _text(value, 40).upper()
+    if raw in {"CAUTION", "HIGH CAUTION", "HIGHEST RISK", "LOW", "MEDIUM", "HIGH", "EXTREME"}:
+        return raw
+    mapped = map_rating(value)
+    if mapped == "MEDIUM":
+        return "CAUTION"
+    if mapped == "HIGH":
+        return "HIGH CAUTION"
+    if mapped == "EXTREME":
+        return "HIGHEST RISK"
+    if mapped == "LOW":
+        return "LOW"
+    return raw
+
+
+def _clean_forecast(raw: object) -> dict[str, Any]:
+    source = raw if isinstance(raw, dict) else {}
+    days = []
+    for item in source.get("days") or []:
+        if not isinstance(item, dict):
+            continue
+        label = sanitize_text(item.get("label") or item.get("date"), 40)
+        if not label:
+            continue
+        bullets = []
+        for bullet in item.get("items") or []:
+            if isinstance(bullet, str):
+                text = sanitize_text(bullet, 180)
+                symbol = ""
+            elif isinstance(bullet, dict):
+                text = sanitize_text(bullet.get("text") or bullet.get("title"), 180)
+                symbol = _text(bullet.get("symbol"), 20).lower()
+            else:
+                continue
+            if not text:
+                continue
+            bullets.append({"text": text, "symbol": symbol if symbol in FORECAST_SYMBOLS else ""})
+        days.append(
+            {
+                "date": sanitize_text(item.get("date"), 20),
+                "label": label,
+                "level": _forecast_level(item.get("level") or item.get("rating")),
+                "items": bullets,
+                "areas": sanitize_text(item.get("areas"), 160),
+                "advice": sanitize_text(item.get("advice"), 240),
+            }
+        )
+    if not days and not sanitize_text(source.get("bottom_line"), 600):
+        return {}
+    return {
+        "title": sanitize_text(source.get("title"), 80) or "The week on a page",
+        "period": sanitize_text(source.get("period"), 80),
+        "timezone_label": sanitize_text(source.get("timezone_label"), 40),
+        "bottom_line": sanitize_text(source.get("bottom_line"), 600),
+        "days": days,
+    }
+
+
 def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
     source = raw if isinstance(raw, dict) else {}
     empty = portal_ops._empty_area(area_id)
@@ -305,10 +382,12 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
             "place": sanitize_text(item.get("place"), 80),
             "kind": sanitize_text(item.get("kind"), 40),
             "detail": sanitize_text(item.get("detail"), 240),
+            "pin": sanitize_text(item.get("pin"), 12),
         }
         for item in (source.get("pulse") or [])
         if isinstance(item, dict) and sanitize_text(item.get("detail"), 240)
     ]
+    area["forecast"] = _clean_forecast(source.get("forecast"))
     area["trend_days"] = [
         {"label": sanitize_text(item.get("label"), 40), "value": float(item.get("value") or 0)}
         for item in (source.get("trend_days") or [])
@@ -590,7 +669,7 @@ def _overlay_snapshot(content: dict[str, Any], snapshot: dict[str, Any] | None) 
         current_stamp = current.get("updated_at") or seed_as_of
         if _newer(area_stamp, current_stamp) or (not current.get("headlines") and raw.get("headlines")):
             cleaned = _clean_area(area_id, raw)
-            for key in ("vitals", "places", "threats", "pulse", "trend_days", "watch", "movement", "emerald_view", "score", "score_note"):
+            for key in ("vitals", "places", "threats", "pulse", "forecast", "trend_days", "watch", "movement", "emerald_view", "score", "score_note"):
                 if not cleaned.get(key) and current.get(key):
                     cleaned[key] = current.get(key)
             current_tickers = current.get("tickers") if isinstance(current.get("tickers"), dict) else {}
