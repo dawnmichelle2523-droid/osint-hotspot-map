@@ -52,20 +52,19 @@ def branding_for(entity: str, areas: list[str]) -> dict[str, str]:
     if use_syria and all(area in syria_areas or not area for area in areas):
         return {
             "entity": entity or "Emerald Solutions Syria",
-            "logo": "/static/portal/email/emerald-solutions-syria-logo-dark.png",
-            "logo_alt": "Emerald Solutions Syria",
+            "logo": "/static/emerald-georiskglobal-dark-horizontal.png",
+            "logo_alt": "Emerald GeoRiskGlobal",
         }
     if use_syria and any(area in syria_areas for area in areas) and any(area not in syria_areas for area in areas):
         return {
             "entity": entity or "Emerald Solutions Syria and Emerald Solutions Group",
-            "logo": "/static/portal/emerald-solutions-group-logo-dark-horizontal.png",
-            "logo_alt": "Emerald Solutions Group",
-            "syria_logo": "/static/portal/email/emerald-solutions-syria-logo-dark.png",
+            "logo": "/static/emerald-georiskglobal-dark-horizontal.png",
+            "logo_alt": "Emerald GeoRiskGlobal",
         }
     return {
         "entity": entity or "Emerald Solutions Group",
-        "logo": "/static/portal/emerald-solutions-group-logo-dark-horizontal.png",
-        "logo_alt": "Emerald Solutions Group",
+        "logo": "/static/emerald-georiskglobal-dark-horizontal.png",
+        "logo_alt": "Emerald GeoRiskGlobal",
     }
 
 
