@@ -45,8 +45,7 @@ html, body { margin: 0; height: 100%; }
 }
 .ops-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ops-brand img { height: 42px; width: auto; }
-.ops-brand .logo-georisk { height: 48px; }
-.ops-brand .logo-emerald { height: 36px; }
+.ops-brand .logo-mark { height: 60px; width: auto; max-width: min(260px, 36vw); object-fit: contain; flex: 0 0 auto; }
 .kicker {
   margin: 0; letter-spacing: 0.16em; font-size: 12px; font-weight: 800; color: var(--accent);
 }
@@ -252,7 +251,7 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   .ops-shell { height: auto; min-height: 100vh; padding: 8px; gap: 10px; }
   .ops-top { grid-template-columns: 1fr; }
   .ops-brand { flex-wrap: wrap; }
-  .ops-brand img, .ops-brand .logo-georisk, .ops-brand .logo-emerald { height: 32px; }
+  .ops-brand img, .ops-brand .logo-mark { height: 44px; max-width: min(220px, 72vw); }
   h1 { font-size: 22px; }
   .ops-clocks { width: 100%; justify-content: space-between; }
   .clock-value { font-size: 22px; }
