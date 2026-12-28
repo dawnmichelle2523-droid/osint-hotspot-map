@@ -104,6 +104,7 @@ class OpsDashboardTests(unittest.TestCase):
     def setUp(self):
         portal_store.reset_for_tests(Path(self._tmpdir.name))
         portal_auth.seed_accounts()
+        portal_ops.clear_live_cache()
         self.client = app_module.app.test_client()
 
     def _login(self, email: str, password: str, tenant: str = "emerald"):
@@ -264,6 +265,13 @@ class OpsDashboardTests(unittest.TestCase):
             "Damascus",
             "Deir ez-Zor",
             "Mali &amp; Côte d'Ivoire",
+            "Cuba",
+            "Lebanon",
+            "Uganda",
+            "country-chip",
+            "🇨🇺",
+            "🇱🇧",
+            "🇺🇬",
             "Unverified reported events",
             "Verified desk findings",
             "Full screen",
@@ -290,6 +298,12 @@ class OpsDashboardTests(unittest.TestCase):
         self.assertIn("Europe/London", js_text)
         self.assertIn("Asia/Damascus", js_text)
         self.assertIn("Unverified reported event", js_text)
+        self.assertIn('LOW: "#00B050"', js_text)
+        self.assertIn('MEDIUM: "#FFC000"', js_text)
+        self.assertIn('HIGH: "#FF0000"', js_text)
+        self.assertIn('EXTREME: "#000000"', js_text)
+        self.assertNotIn("#F0B429", js_text)
+        self.assertNotIn("#F07167", js_text)
         for banned in FORBIDDEN_ON_SCREEN:
             self.assertNotIn(banned, css_text)
             self.assertNotIn(banned, js_text)

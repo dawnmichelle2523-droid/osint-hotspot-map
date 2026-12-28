@@ -6287,12 +6287,49 @@ def _refresh_snapshot() -> None:
 
 
 def _schedule_snapshot(max_age: float = 20.0) -> None:
+    if (os.environ.get("DISABLE_BACKGROUND") or "").strip() == "1":
+        return
     with _snapshot_lock:
         fresh = isinstance(_snapshot_payload, dict) and time.time() - _snapshot_at < max_age
         busy = _snapshot_refreshing
     if fresh or busy:
         return
     threading.Thread(target=_refresh_snapshot, name="data-snapshot", daemon=True).start()
+
+
+def _lightweight_data_payload() -> dict:
+    """Stored rows only. Used on a cold start so request handlers never wait on annotation."""
+    now = datetime.now(timezone.utc)
+    features = [feature for feature in combined_features() if within_live_window(feature, now)]
+    try:
+        import global_feeds
+
+        features.extend(item for item in (global_feeds.features() or []) if isinstance(item, dict))
+    except Exception as exc:
+        print(f"Global feeds were not added: {exc.__class__.__name__}.")
+    events = live_events_from(features)
+    with _db_lock:
+        conn = db_connect()
+        try:
+            last_polled_at = read_last_polled(conn)
+        finally:
+            conn.close()
+    mapped_count, total_count = coordinate_counts(now)
+    return {
+        "events": events,
+        "features": features,
+        "counts_by_region": region_counts(events),
+        "counts_by_governorate": governorate_counts(events),
+        "summary": read_cache(),
+        "summaries": read_summaries(),
+        "last_polled_at": last_polled_at,
+        "feed_health": feed_health_payload(),
+        "region_trends": region_escalation(now),
+        "briefing_window": format_briefing_window(*briefing_window("daily", now)),
+        "mapped_count": mapped_count,
+        "total_count": total_count,
+        "lightweight": True,
+    }
 
 
 def data_response() -> dict:
@@ -6302,8 +6339,8 @@ def data_response() -> dict:
         _schedule_snapshot()
         return cached
     try:
-        payload = data_payload()
-        _store_snapshot(payload)
+        payload = _lightweight_data_payload()
+        _schedule_snapshot()
         return payload
     except Exception as exc:
         print(f"GET /api/data failed: {exc.__class__.__name__}")

@@ -8,6 +8,9 @@
     sudan: [[8.5, 21.8], [22.2, 38.6]],
     mali: [[4.3, -8.6], [25.0, 4.3]],
     saudi: [[16.3, 34.5], [32.2, 55.7]],
+    cuba: [[19.5, -85.2], [23.5, -73.8]],
+    lebanon: [[33.05, 35.05], [34.70, 36.65]],
+    uganda: [[-1.50, 29.50], [4.30, 35.10]],
   };
   const RATING_SCORE = {
     low: 18,
@@ -101,22 +104,37 @@
     return rating ? 30 : 0;
   }
 
-  function ratingColour(score) {
-    if (score >= 90) return "#F07167";
-    if (score >= 70) return "#F0B429";
-    if (score >= 45) return "#E6C36A";
-    if (score > 0) return "#3DDC97";
-    return "#1F4A3A";
+  const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
+  const RING_TEXT = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#F3F7F5" };
+
+  function canonicalRating(value) {
+    const key = String(value || "").trim().toUpperCase();
+    if (RING_COLOUR[key]) return key;
+    if (key.indexOf("EXTREME") >= 0 || key.indexOf("CRITICAL") >= 0 || key.indexOf("SEVERE") >= 0) return "EXTREME";
+    if (key.indexOf("HIGH") >= 0) return "HIGH";
+    if (key.indexOf("MEDIUM") >= 0 || key.indexOf("MODERATE") >= 0 || key.indexOf("ELEVATED") >= 0 || key.indexOf("CAUTION") >= 0) return "MEDIUM";
+    if (key.indexOf("LOW") >= 0) return "LOW";
+    return "";
   }
 
-  function gaugeSvg(score) {
+  function ratingColour(rating) {
+    return RING_COLOUR[canonicalRating(rating)] || "#93ABA1";
+  }
+
+  function gaugeSvg(score, rating) {
     const radius = 20;
     const circ = 2 * Math.PI * radius;
     const offset = circ - (Math.max(0, Math.min(score, 100)) / 100) * circ;
-    const colour = ratingColour(score);
+    const level = canonicalRating(rating);
+    const colour = ratingColour(level);
+    const extreme = level === "EXTREME";
     return (
       '<svg viewBox="0 0 54 54" aria-hidden="true">' +
-      '<circle cx="27" cy="27" r="20" fill="none" stroke="rgba(61,220,151,0.15)" stroke-width="6"></circle>' +
+      '<circle cx="27" cy="27" r="20" fill="none" stroke="rgba(243,247,245,0.28)" stroke-width="6"></circle>' +
+      (extreme
+        ? '<circle cx="27" cy="27" r="20" fill="none" stroke="#F3F7F5" stroke-width="8" stroke-linecap="round" stroke-dasharray="' +
+          circ.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 27 27)"></circle>'
+        : "") +
       '<circle cx="27" cy="27" r="20" fill="none" stroke="' + colour + '" stroke-width="6" ' +
       'stroke-linecap="round" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" ' +
       'transform="rotate(-90 27 27)"></circle></svg>'
@@ -128,7 +146,7 @@
   }
 
   function areaIds() {
-    if (state.area === "all") return ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi"];
+    if (state.area === "all") return ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda"];
     return [state.area];
   }
 
@@ -171,11 +189,13 @@
     els.gauges.innerHTML = ids.map((id) => {
       const area = areaData(id);
       const rating = area.rating || ((area.ratings || [])[0] && area.ratings[0].rating) || "No rating";
+      const level = canonicalRating(area.rating || rating);
       const score = ratingScore(area.rating || rating);
+      const labelColour = RING_TEXT[level] || "#F4FFF9";
       return (
-        '<article class="gauge">' + gaugeSvg(score) +
+        '<article class="gauge' + (level === "EXTREME" ? " extreme" : "") + '">' + gaugeSvg(score, level || rating) +
         '<div><p class="area">' + escapeHtml(area.name || id) + '</p>' +
-        '<p class="rating">' + escapeHtml(rating) + "</p></div></article>"
+        '<p class="rating ' + escapeHtml(level) + '" style="color:' + labelColour + '">' + escapeHtml(level || rating) + "</p></div></article>"
       );
     }).join("");
   }
@@ -433,7 +453,7 @@
     });
     const live = ((state.payload && state.payload.live) || {}).events || [];
     live.forEach((event) => {
-      if (!matchArea(event.areas) || event.lat == null || event.lng == null) return;
+      if (!matchArea((event && event.areas) || []) || event.lat == null || event.lng == null) return;
       const marker = L.marker([event.lat, event.lng], { icon: pinIcon("unverified"), title: event.title });
       marker.bindPopup(
         "<strong>" + escapeHtml(event.place || event.country) + "</strong><br>Unverified reported event<br>" +
@@ -442,7 +462,7 @@
       marker.addTo(state.liveLayer);
     });
     const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
-    const liveCount = live.filter((event) => matchArea(event.areas)).length;
+    const liveCount = live.filter((event) => matchArea((event && event.areas) || [])).length;
     els.caption.textContent = "Verified desk pins and unverified reported events. Live reported events in view: " + liveCount + ". Positions are approximate.";
     const fit = () => {
       state.map.invalidateSize();
@@ -465,7 +485,7 @@
     const live = ((state.payload && state.payload.live) || {}).events || [];
     const rows = live.filter((event) => {
       const title = String(event.title || "").trim();
-      return matchArea(event.areas) && title && title.toLowerCase() !== "incident";
+      return matchArea((event && event.areas) || []) && title && title.toLowerCase() !== "incident";
     }).slice(0, 18);
     if (!rows.length) {
       els.ticker.innerHTML = '<p class="ticker-empty">No unverified reported events are available for this area.</p>';
@@ -513,7 +533,17 @@
     }
   }
 
+  function paintCountryChips() {
+    document.querySelectorAll("#area-filters .country-chip").forEach((chip) => {
+      const areaId = chip.getAttribute("data-area");
+      const rating = areaId === "all" ? "" : canonicalRating((areaData(areaId) || {}).rating);
+      if (rating) chip.setAttribute("data-rating", rating);
+      else chip.removeAttribute("data-rating");
+    });
+  }
+
   function renderAll() {
+    paintCountryChips();
     renderStatus();
     renderGauges();
     renderSpark();

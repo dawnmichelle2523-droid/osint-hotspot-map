@@ -713,13 +713,14 @@ def _sanitize_live(live: dict[str, Any]) -> dict[str, Any]:
             "title": sanitize_text(item.get("title"), 240),
             "summary": sanitize_text(item.get("summary"), 280),
             "place": sanitize_text(item.get("place"), 160),
-            "country": sanitize_text(item.get("country"), 80),
+            "country": sanitize_text(item.get("country") or item.get("area_name"), 80),
+            "area_name": sanitize_text(item.get("area_name") or item.get("country"), 80),
             "category": sanitize_text(item.get("category"), 80),
             "rating": map_rating(item.get("rating") or item.get("severity")),
             "timestamp": sanitize_text(item.get("timestamp"), 40),
             "source_name": sanitize_text(item.get("source_name"), 120),
             "source_url": safe_http_url(item.get("source_url")),
-            "areas": item.get("areas") or [],
+            "areas": [area_id for area_id in (item.get("areas") or []) if area_id],
             "lat": item.get("lat"),
             "lng": item.get("lng"),
             "layer": "unverified",
@@ -749,6 +750,9 @@ def _sanitize_live(live: dict[str, Any]) -> dict[str, Any]:
         "count": len(events),
         "last_polled_at": live.get("last_polled_at") or "",
         "last_polled_at_uk": live.get("last_polled_at_uk") or "",
+        "last_checked_uk": live.get("last_checked_uk") or live.get("last_polled_at_uk") or "",
+        "kept_previous": bool(live.get("kept_previous")),
+        "by_area": live.get("by_area") or portal_ops.live_area_status(live),
     }
 
 
@@ -769,6 +773,17 @@ def _ensure_room_areas(areas: dict[str, Any] | None) -> dict[str, Any]:
             current["rating"] = default_rating
         filled[area_id] = current
     return filled
+
+
+def client_area_picture(tenant: str, area_ids: list[str] | None = None) -> dict[str, Any]:
+    """Area ratings for a client section without rebuilding the live feed."""
+    slug = (tenant or "emerald").strip().lower() or "emerald"
+    content = ensure_seeded(slug)
+    snapshot = portal_store.get_ops_snapshot(slug)
+    merged = _overlay_snapshot(content, snapshot)
+    areas = _ensure_room_areas(merged.get("areas") if isinstance(merged.get("areas"), dict) else {})
+    wanted = [area_id for area_id in (area_ids or []) if area_id]
+    return {area_id: areas.get(area_id) or {} for area_id in wanted}
 
 
 def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> dict[str, Any]:
@@ -917,8 +932,11 @@ def _hormuz_incident_from_live(event: dict[str, Any]) -> dict[str, Any] | None:
 def hormuz_map_payload(content: dict[str, Any] | None = None, live: dict[str, Any] | None = None, tenant: str = "emerald") -> dict[str, Any]:
     now = datetime.now(timezone.utc)
     if content is None or live is None:
-        payload = room_payload(tenant, include_picture=False)
-        return payload.get("hormuz") or {}
+        slug = (tenant or "emerald").strip().lower() or "emerald"
+        seeded = ensure_seeded(slug)
+        snapshot = portal_store.get_ops_snapshot(slug)
+        content = _overlay_snapshot(seeded, snapshot)
+        live = _sanitize_live(portal_ops.live_reported_events(limit=80))
     incidents = []
     seen: set[str] = set()
     area = ((content or {}).get("areas") or {}).get("hormuz") or {}

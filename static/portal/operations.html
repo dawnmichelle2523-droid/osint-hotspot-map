@@ -13,15 +13,16 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/portal/operations.css">
 </head>
-<body>
+<body class="ops-room">
   <a class="skip" href="#room-main">Skip to operations room</a>
   <div class="page" id="room-main">
     <header class="card topbar">
-      <img class="logo" src="/static/emerald-georiskglobal-dark-horizontal.png" width="1064" height="330" alt="Emerald GeoRiskGlobal">
+      <img class="logo logo-desktop" src="/static/emerald-georiskglobal-dark-horizontal.png" width="1064" height="330" alt="Emerald GeoRiskGlobal">
+      <img class="logo-mark" src="/static/emerald-georiskglobal-dark-crest.png" width="72" height="72" alt="">
       <div class="divider"></div>
       <div class="brand">
         <div class="eyebrow">Emerald Solutions · Client operations room</div>
-        <h1>Live picture</h1>
+        <h1 id="mobile-title">Live picture</h1>
       </div>
       <div class="spacer"></div>
       <span class="pill status"><span class="dot"></span><span id="status-pill">Ratings from today's briefs</span></span>
@@ -31,63 +32,77 @@
         <div class="wd" id="clock-uk">--:--:-- UK</div>
         <div class="dt" id="date-label">28 December 2026</div>
       </div>
+      <button class="icon-btn alert-bell" type="button" id="alert-bell" aria-label="Live feed status">
+        <span class="bell-dot" id="alert-bell-dot"></span>
+      </button>
       <div class="top-actions">
         <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
-        <a class="btn ghost" id="admin-ops-link" href="/admin" hidden>Back-end</a>
+        <a class="btn ghost" id="admin-ops-link" href="/admin" hidden>Operator view</a>
         <a class="btn ghost" href="/portal/logout">Sign out</a>
       </div>
     </header>
 
-    <nav class="tabs" aria-label="Operations room views">
-      <button class="tab is-active" type="button" data-view="picture">Picture</button>
-      <button class="tab" type="button" data-view="map">Map</button>
-      <button class="tab" type="button" data-view="hormuz">Strait of Hormuz</button>
-      <button class="tab" type="button" data-view="clients">Clients</button>
-      <button class="tab" type="button" data-view="proposals">Proposals and RFQs</button>
-      <button class="tab" type="button" data-view="reports">Reports</button>
-      <button class="tab" type="button" data-view="risk">Risk assessment</button>
-      <button class="tab" type="button" data-view="journey">Journey check</button>
-      <button class="tab" type="button" data-view="request">Request assessment</button>
-      <button class="tab" type="button" data-view="commercial">Commercial model</button>
+    <nav class="tabs ring-nav" aria-label="Operations room views">
+      <button class="tab is-active" type="button" data-view="picture"><span class="nav-ring" aria-hidden="true"></span><span>Picture</span></button>
+      <button class="tab" type="button" data-view="map"><span class="nav-ring" aria-hidden="true"></span><span>Map</span></button>
+      <button class="tab" type="button" data-view="hormuz"><span class="nav-ring" aria-hidden="true"></span><span>Strait of Hormuz</span></button>
+      <button class="tab" type="button" data-view="clients"><span class="nav-ring" aria-hidden="true"></span><span>Clients</span></button>
+      <button class="tab" type="button" data-view="proposals"><span class="nav-ring" aria-hidden="true"></span><span>Proposals and RFQs</span></button>
+      <button class="tab" type="button" data-view="reports"><span class="nav-ring" aria-hidden="true"></span><span>Reports</span></button>
+      <button class="tab" type="button" data-view="risk"><span class="nav-ring" aria-hidden="true"></span><span>Risk assessment</span></button>
+      <button class="tab" type="button" data-view="journey"><span class="nav-ring" aria-hidden="true"></span><span>Journey check</span></button>
+      <button class="tab" type="button" data-view="request"><span class="nav-ring" aria-hidden="true"></span><span>Request assessment</span></button>
+      <button class="tab" type="button" data-view="commercial"><span class="nav-ring" aria-hidden="true"></span><span>Commercial model</span></button>
     </nav>
 
-    <nav class="areas" id="area-filters" aria-label="Areas">
-      <button class="chip is-active" type="button" data-area="all">All areas</button>
-      <button class="chip" type="button" data-area="syria">Syria</button>
-      <button class="chip" type="button" data-area="dez">Deir ez-Zor</button>
-      <button class="chip" type="button" data-area="me">Middle East</button>
-      <button class="chip" type="button" data-area="iraq">Iraq</button>
-      <button class="chip" type="button" data-area="sudan">Sudan</button>
-      <button class="chip" type="button" data-area="mali">Mali &amp; Côte d'Ivoire</button>
-      <button class="chip" type="button" data-area="saudi">Saudi Arabia</button>
-      <button class="chip" type="button" data-area="cuba">Cuba</button>
-      <button class="chip" type="button" data-area="lebanon">Lebanon</button>
-      <button class="chip" type="button" data-area="uganda">Uganda</button>
+    <nav class="areas ring-nav country-nav" id="area-filters" aria-label="Areas">
+      <button class="chip country-chip is-active" type="button" data-area="all"><span class="nav-ring" aria-hidden="true"><span class="flag">🌍</span></span><span class="chip-label">All areas</span></button>
+      <button class="chip country-chip" type="button" data-area="syria"><span class="nav-ring" aria-hidden="true"><span class="flag">🇸🇾</span></span><span class="chip-label">Syria</span></button>
+      <button class="chip country-chip" type="button" data-area="dez"><span class="nav-ring" aria-hidden="true"><span class="flag">🇸🇾</span></span><span class="chip-label">Deir ez-Zor</span></button>
+      <button class="chip country-chip" type="button" data-area="me"><span class="nav-ring" aria-hidden="true"><span class="flag">🌍</span></span><span class="chip-label">Middle East</span></button>
+      <button class="chip country-chip" type="button" data-area="iraq"><span class="nav-ring" aria-hidden="true"><span class="flag">🇮🇶</span></span><span class="chip-label">Iraq</span></button>
+      <button class="chip country-chip" type="button" data-area="sudan"><span class="nav-ring" aria-hidden="true"><span class="flag">🇸🇩</span></span><span class="chip-label">Sudan</span></button>
+      <button class="chip country-chip" type="button" data-area="mali"><span class="nav-ring" aria-hidden="true"><span class="flag">🇲🇱</span></span><span class="chip-label">Mali &amp; Côte d'Ivoire</span></button>
+      <button class="chip country-chip" type="button" data-area="saudi"><span class="nav-ring" aria-hidden="true"><span class="flag">🇸🇦</span></span><span class="chip-label">Saudi Arabia</span></button>
+      <button class="chip country-chip" type="button" data-area="cuba"><span class="nav-ring" aria-hidden="true"><span class="flag">🇨🇺</span></span><span class="chip-label">Cuba</span></button>
+      <button class="chip country-chip" type="button" data-area="lebanon"><span class="nav-ring" aria-hidden="true"><span class="flag">🇱🇧</span></span><span class="chip-label">Lebanon</span></button>
+      <button class="chip country-chip" type="button" data-area="uganda"><span class="nav-ring" aria-hidden="true"><span class="flag">🇺🇬</span></span><span class="chip-label">Uganda</span></button>
     </nav>
 
-    <nav class="country-report-tabs" id="country-report-tabs" aria-label="Country reports">
-      <button class="chip" type="button" data-country-report="daily">Daily</button>
-      <button class="chip" type="button" data-country-report="weekly">Weekly</button>
-      <button class="chip" type="button" data-country-report="monthly">Monthly</button>
-      <button class="chip" type="button" data-country-report="risk assessment">Country Threat and Risk Assessment</button>
+    <nav class="country-report-tabs ring-nav" id="country-report-tabs" aria-label="Country reports">
+      <button class="chip" type="button" data-country-report="daily"><span class="nav-ring" aria-hidden="true"></span><span>Daily</span></button>
+      <button class="chip" type="button" data-country-report="weekly"><span class="nav-ring" aria-hidden="true"></span><span>Weekly</span></button>
+      <button class="chip" type="button" data-country-report="monthly"><span class="nav-ring" aria-hidden="true"></span><span>Monthly</span></button>
+      <button class="chip" type="button" data-country-report="risk assessment"><span class="nav-ring" aria-hidden="true"></span><span>Country Threat and Risk Assessment</span></button>
     </nav>
 
     <section class="headline-bar card" id="headline-ticker" aria-label="Live headline ticker">
       <div class="headline-bar-label">Headlines</div>
       <div class="ticker headline-ticker" tabindex="0">
         <div class="ticker-track" id="headline-ticker-track">
-          <span class="ticker-item"><span class="ticker-pill steady">Live</span> Waiting for headlines</span>
+          <span class="ticker-item skeleton-line">Loading live headlines</span>
         </div>
       </div>
     </section>
 
     <section class="view is-active" id="view-picture">
+      <div id="room-skeleton" class="skeleton-stack" aria-hidden="true">
+        <div class="card skeleton-card"></div>
+        <div class="ring-row skeleton-rings"><span></span><span></span><span></span><span></span></div>
+        <div class="card skeleton-card short"></div>
+      </div>
+      <div id="room-ready" hidden>
+      <section class="card exec-strip" id="exec-strip" aria-label="Executive overview"></section>
+      <section class="card country-rings-card">
+        <div class="phead"><h3>Country risk</h3><span class="meta">Tap a country to open its dashboard</span></div>
+        <div class="ring-row" id="country-rings"></div>
+      </section>
       <div class="hero-row">
         <section class="card hero">
           <div class="kicker">Daily risk ring</div>
           <h2 id="hero-title">Overall picture</h2>
           <div class="ringwrap">
-            <svg id="risk-ring" width="250" height="250" viewBox="0 0 250 250" aria-hidden="true">
+            <svg id="risk-ring" width="220" height="220" viewBox="0 0 250 250" aria-hidden="true">
               <defs>
                 <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
               </defs>
@@ -96,16 +111,33 @@
               <circle id="ring-progress" cx="125" cy="125" r="92" fill="none" stroke="#FF0000" filter="url(#glow)" stroke-width="14" stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="578" transform="rotate(-90 125 125)"/>
             </svg>
             <div class="ringcenter">
-              <div class="lbl">Overall risk</div>
-              <div class="lvl" id="ring-level">—</div>
+              <div class="flag" id="ring-flag" aria-hidden="true"></div>
+              <div class="lbl" id="ring-country">Overall risk</div>
+              <div class="lvl" id="ring-level">Rating pending</div>
               <div class="score" id="ring-score"></div>
             </div>
           </div>
           <div class="herofoot" id="tier-row"></div>
           <p class="hero-note" id="hero-note"></p>
+          <p class="feed-status" id="area-feed-status"></p>
         </section>
         <section class="vitals" id="vital-grid"></section>
       </div>
+      <section class="card pulse-card" id="today-pulse">
+        <div class="phead"><h3>Today's pulse</h3><span class="meta">Local time · verified timestamps only</span></div>
+        <div class="pulse-hero">
+          <span class="icon-badge walk" aria-hidden="true"></span>
+          <div>
+            <div class="vnum" id="pulse-total">0</div>
+            <div class="vsub">security incidents with a recorded time today</div>
+          </div>
+        </div>
+        <div class="hour-strip" id="hour-strip" aria-label="24-hour incident tempo"></div>
+        <div class="hour-labels"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+        <div class="category-split" id="category-split"></div>
+        <div class="threshold" id="threat-gauge"></div>
+      </section>
+      <section class="card forecast-strip" id="forecast-strip"></section>
 
       <div class="mid-row">
         <section class="card panel">
@@ -115,12 +147,11 @@
         <section class="card mapcard">
           <div class="phead">
             <h3>Activity map</h3>
-            <span class="meta" id="map-caption">Verified desk incidents and unverified live reports</span>
+            <span class="meta" id="map-caption">Verified security incidents</span>
           </div>
           <div class="mapframe"><div id="room-map" class="room-map"></div></div>
           <div class="legend">
-            <span><i style="background:#34D399"></i>Verified desk incident</span>
-            <span><i style="background:#FBBF24"></i>Unverified live report</span>
+            <span><i style="background:#34D399"></i>Verified security incident</span>
           </div>
         </section>
         <section class="card watch">
@@ -183,6 +214,7 @@
           <div id="desk-list" class="stack"></div>
         </section>
       </div>
+      </div>
 
       <div class="demo-row">
         <section class="card panel demo">
@@ -214,7 +246,7 @@
           <span class="meta" id="hormuz-meta">Live security incidents · last 3 months</span>
         </div>
         <div class="hormuz-stats">
-          <span class="pill status" id="hormuz-count">0 incidents</span>
+          <span class="pill status" id="hormuz-count">Loading…</span>
           <span class="meta" id="hormuz-range">Last 3 months</span>
         </div>
         <div class="mapframe tall"><div id="room-map-hormuz" class="room-map tall"></div></div>
@@ -223,10 +255,9 @@
           <span><i style="background:#FFC000"></i>MEDIUM</span>
           <span><i style="background:#FF0000"></i>HIGH</span>
           <span><i style="background:#000000;box-shadow:0 0 0 1px #F3F7F5"></i>EXTREME</span>
-          <span><i style="background:#34D399"></i>Verified desk incident</span>
-          <span><i style="background:#FBBF24"></i>Unverified live report</span>
+          <span><i style="background:#34D399"></i>Verified security incident</span>
         </div>
-        <p class="incident-detail" id="hormuz-detail">Select a pin to read the incident title, date, location, severity, summary and source.</p>
+        <p class="incident-detail" id="hormuz-detail">Loading…</p>
       </section>
     </section>
 
@@ -496,6 +527,21 @@
         </div>
       </section>
     </section>
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile operations views">
+      <button class="bottom-tab is-active" type="button" data-view="picture">Dashboard</button>
+      <button class="bottom-tab" type="button" data-view="map">Map</button>
+      <button class="bottom-tab" type="button" data-view="reports">Reports</button>
+      <button class="bottom-tab" type="button" data-view="clients">Clients</button>
+      <button class="bottom-tab" type="button" data-more="1">More</button>
+    </nav>
+    <div class="more-sheet hidden" id="more-sheet">
+      <button class="tab" type="button" data-view="hormuz">Strait of Hormuz</button>
+      <button class="tab" type="button" data-view="proposals">Proposals and RFQs</button>
+      <button class="tab" type="button" data-view="risk">Risk assessment</button>
+      <button class="tab" type="button" data-view="journey">Journey check</button>
+      <button class="tab" type="button" data-view="request">Request assessment</button>
+      <button class="tab" type="button" data-view="commercial">Commercial model</button>
+    </div>
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/portal/operations.js" defer></script>

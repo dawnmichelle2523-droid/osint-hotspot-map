@@ -173,8 +173,7 @@ def client_section(tenant: str, slug: str) -> dict[str, Any]:
         area_id = AREA_IDS.get(area.lower())
         if area_id and area_id not in area_ids:
             area_ids.append(area_id)
-    room = portal_ops_room.room_payload(tenant, include_picture=False)
-    area_data = {area_id: (room.get("area_data") or {}).get(area_id) or {} for area_id in area_ids}
+    area_data = portal_ops_room.client_area_picture(tenant, area_ids)
     return {
         "ok": True,
         "client": client,
@@ -217,8 +216,8 @@ def report_slots(documents: list[dict[str, Any]], areas: list[str]) -> list[dict
     return slots
 
 
-def country_report_slots(tenant: str) -> list[dict[str, Any]]:
-    documents = portal_ops_room.list_showcase_documents(tenant)
+def country_report_slots(tenant: str, documents: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    documents = documents if documents is not None else portal_ops_room.list_showcase_documents(tenant)
     countries = [
         "Syria",
         "Deir ez-Zor",

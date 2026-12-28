@@ -7,7 +7,10 @@ reads it. Live OSINT events are attached separately and labelled unverified.
 
 from __future__ import annotations
 
+import copy
 import re
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -594,7 +597,8 @@ OPERATIONAL_SECTIONS = (
     ("aviation", "Aviation & Airspace"),
     ("travel", "Travel Advisories"),
     ("protests", "Protests & Civil Unrest"),
-    ("borders", "Borders & Maritime"),
+    ("borders", "Land Border Crossings"),
+    ("maritime", "Maritime"),
     ("utilities", "Utilities & Infrastructure"),
     ("weather", "Weather"),
     ("disasters", "Natural Disasters"),
@@ -604,7 +608,8 @@ OPERATIONAL_PATTERNS = (
     ("aviation", re.compile(r"\b(notam|airport|airspace|flight ban|flight|flights cancelled|flights canceled|airport road|aviation)\b", re.I)),
     ("travel", re.compile(r"\b(travel advisory|travel advice|embassy|consular|evacuation flight|evacuation notice|evacuation order|fcdo)\b", re.I)),
     ("protests", re.compile(r"\b(protest\w*|demonstration|sit-in|roadblock|unrest|riot\w*)\b", re.I)),
-    ("borders", re.compile(r"\b(border crossing|border|port|shipping|maritime restriction)\b", re.I)),
+    ("maritime", re.compile(r"\b(maritime|shipping|strait of hormuz|persian gulf|gulf of oman|red sea|port restriction|vessel|tanker)\b", re.I)),
+    ("borders", re.compile(r"\b(border crossing|land border|border post|border)\b", re.I)),
     ("utilities", re.compile(r"\b(power outage|power cut|blackout|water outage|water cut|water shortage|fuel|telecom\w*|building collapse|facade collapse|chemical fire|factory fire)\b", re.I)),
     (
         "disasters",
@@ -700,18 +705,143 @@ def is_security_live_event(event: dict[str, Any] | None) -> bool:
     return False
 
 
-def classify_live_event(event: dict[str, Any]) -> list[str]:
+GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("dez", (
+        "deir ez-zor", "deir ezzor", "deir ez zor", "deirez-zor", "دير الزور",
+        "al-mayadin", "al mayadin", "mayadin", "الميادين",
+        "subaykhan", "al-subaykhan", "al subaykhan",
+        "al-bukamal", "al bukamal", "bukamal", "abu kamal", "albukamal", "البوكمال",
+    )),
+    ("syria", (
+        "syria", "syrian", "damascus", "aleppo", "homs", "hama", "latakia", "lattakia",
+        "tartus", "tartous", "idlib", "raqqa", "raqqa", "quneitra", "daraa", "dara'a",
+        "suwayda", "sweida", "hasakah", "hasaka", "qamishli", "palmyra", "tadmur",
+    )),
+    ("iraq", (
+        "iraq", "iraqi", "baghdad", "basra", "basrah", "erbil", "irbil", "mosul",
+        "kirkuk", "najaf", "karbala", "sulaymaniyah", "sulaimaniya", "fallujah",
+        "ramadi", "nasiriyah", "nineveh",
+    )),
+    ("sudan", (
+        "sudan", "khartoum", "omdurman", "darfur", "port sudan", "kassala",
+    )),
+    ("mali", (
+        "mali", "bamako", "cote d'ivoire", "côte d'ivoire", "cote divoire",
+        "ivory coast", "abidjan", "yamoussoukro",
+    )),
+    ("saudi", (
+        "saudi", "saudi arabia", "riyadh", "jeddah", "jiddah", "mecca", "makkah",
+        "medina", "madinah", "dammam",
+    )),
+    ("cuba", (
+        "cuba", "cuban", "havana", "la habana", "santiago de cuba", "holguin", "camaguey",
+    )),
+    ("lebanon", (
+        "lebanon", "lebanese", "beirut", "sidon", "saida", "tyre", "sour",
+    )),
+    ("uganda", (
+        "uganda", "ugandan", "kampala", "entebbe", "jinja", "gulu", "mbarara",
+    )),
+    ("hormuz", (
+        "hormuz", "strait of hormuz", "persian gulf", "arabian gulf", "gulf of oman",
+    )),
+    ("me", (
+        "middle east", "israel", "israeli", "gaza", "palestine", "palestinian",
+        "jordan", "amman", "iran", "tehran", "yemen", "sanaa", "bahrain", "kuwait",
+        "qatar", "doha", "uae", "dubai", "abu dhabi", "oman", "muscat", "red sea",
+        "levant", "gulf of aden",
+    )),
+)
+SOMALIA_TOKENS = ("somalia", "somali", "mogadishu", "hargeisa", "puntland", "kismayo")
+PRIMARY_AREA_ORDER = ("dez", "cuba", "lebanon", "uganda", "iraq", "sudan", "mali", "saudi", "syria", "hormuz", "me")
+LIVE_CACHE_TTL = 15.0
+_LIVE_LOCK = threading.Lock()
+_LIVE_CACHE: dict[str, Any] = {"at": 0.0, "limit": 0, "payload": None}
+_LAST_GOOD_LIVE: dict[str, Any] | None = None
+
+
+def _has_phrase(haystack: str, phrase: str) -> bool:
+    token = (phrase or "").strip().lower()
+    if not token or not haystack:
+        return False
+    if any(ord(char) > 127 for char in token) or " " in token or "-" in token or "'" in token:
+        return token in haystack
+    return re.search(r"(?<![a-z0-9])" + re.escape(token) + r"(?![a-z0-9])", haystack) is not None
+
+
+def _field_haystack(event: dict[str, Any], keys: tuple[str, ...]) -> str:
+    parts = [_text(event.get(key), 400).lower() for key in keys]
+    return " ".join(part for part in parts if part)
+
+
+def _geography_haystack(event: dict[str, Any]) -> str:
+    return _field_haystack(
+        event,
+        ("title", "summary", "location_name", "place", "governorate", "original_text"),
+    )
+
+
+def _match_geography(haystack: str) -> list[str]:
+    title = haystack
+    if "south sudan" in haystack:
+        return []
+    areas: list[str] = []
+    somalia = any(_has_phrase(haystack, token) for token in SOMALIA_TOKENS)
+    places = dict(GEOGRAPHY_PLACES)
+    for area_id, phrases in GEOGRAPHY_PLACES:
+        if area_id == "mali" and somalia and not any(_has_phrase(haystack, token) for token in ("mali", "bamako", "ivoire", "abidjan")):
+            continue
+        if any(_has_phrase(haystack, phrase) for phrase in phrases):
+            areas.append(area_id)
+    if "dez" in areas:
+        areas.extend(["syria", "me"])
+    if any(area_id in areas for area_id in ("syria", "iraq", "saudi", "lebanon", "hormuz")):
+        areas.append("me")
+    if "cuba" in areas:
+        syria_named = any(_has_phrase(haystack, phrase) for phrase in places["syria"] + places["dez"])
+        if not syria_named:
+            areas = [area_id for area_id in areas if area_id not in {"syria", "dez"}]
+    return _unique_areas(areas)
+
+
+def _unique_areas(areas: list[str]) -> list[str]:
+    seen: set[str] = set()
+    ordered = []
+    for area_id in areas:
+        if area_id and area_id not in seen:
+            seen.add(area_id)
+            ordered.append(area_id)
+    return ordered
+
+
+def geography_areas(event: dict[str, Any] | None) -> list[str]:
+    """Classify from headline and body geography, ignoring the source outlet country."""
+    item = event if isinstance(event, dict) else {}
+    title = _text(item.get("title"), 240).lower()
+    headline = _field_haystack(item, ("title", "summary", "original_text"))
+    located = _field_haystack(item, ("location_name", "place", "governorate"))
+    if "south sudan" in headline or "south sudan" in located or title.startswith("south sudan"):
+        return []
+    headline_areas = _match_geography(headline) if headline else []
+    if headline_areas:
+        return headline_areas
+    return _match_geography(located) if located else []
+
+
+def _country_fallback_areas(event: dict[str, Any]) -> list[str]:
     country = _country_key(event.get("country") or event.get("region"))
     governorate = _text(event.get("governorate"), 80)
-    location = _text(event.get("location_name") or event.get("place") or event.get("title"), 200).lower()
     title = _text(event.get("title"), 240).lower()
-    areas: list[str] = []
-    if country in {"south sudan", "ssd"} or title.startswith("south sudan"):
+    haystack = _geography_haystack(event)
+    if country in {"south sudan", "ssd"} or title.startswith("south sudan") or "south sudan" in haystack:
         return []
-    dez = governorate == "Deir ez-Zor" or "deir ez-zor" in location or "deir ezzor" in location or "دير الزور" in location
+    if any(_has_phrase(haystack, token) for token in SOMALIA_TOKENS) and country in MALI_COUNTRIES:
+        return []
+    areas: list[str] = []
+    dez = governorate == "Deir ez-Zor" or _has_phrase(haystack, "deir ez-zor") or _has_phrase(haystack, "deir ezzor")
     if dez:
         areas.extend(["dez", "syria", "me"])
-    elif country == "syria" or governorate:
+    elif country == "syria" or (governorate and country in {"", "syria"}):
         areas.extend(["syria", "me"])
     if country == "iraq":
         areas.extend(["iraq", "me"])
@@ -729,44 +859,70 @@ def classify_live_event(event: dict[str, Any]) -> list[str]:
         areas.append("uganda")
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
-    haystack = " ".join(part for part in (country, location, title) if part)
-    if not areas:
-        if "deir ez-zor" in haystack or "deir ezzor" in haystack:
-            areas.extend(["dez", "syria", "me"])
-        elif "syria" in haystack or "damascus" in haystack or "quneitra" in haystack:
-            areas.extend(["syria", "me"])
-        if "iraq" in haystack or "baghdad" in haystack:
-            areas.extend(["iraq", "me"])
-        if "sudan" in haystack and "south sudan" not in haystack:
-            areas.append("sudan")
-        if "saudi" in haystack or "riyadh" in haystack or "jeddah" in haystack or "yemen" in haystack:
-            areas.extend(["saudi", "me"] if "saudi" in haystack or "riyadh" in haystack or "jeddah" in haystack else ["me"])
-        if "mali" in haystack or "bamako" in haystack or "ivoire" in haystack:
-            areas.append("mali")
-        if (not country or country == "cuba") and ("cuba" in haystack or "havana" in haystack):
-            areas.append("cuba")
-        if (not country or country == "lebanon") and ("lebanon" in haystack or "beirut" in haystack):
-            areas.extend(["lebanon", "me"])
-        if (not country or country in {"uganda", "ug"}) and (
-            "uganda" in haystack or "kampala" in haystack or "entebbe" in haystack
-        ):
-            areas.append("uganda")
-        if any(token in haystack for token in ("lebanon", "beirut", "israel", "gaza", "hormuz", "red sea", "jordan")):
-            if "me" not in areas:
-                areas.append("me")
-    if any(token in haystack for token in ("hormuz", "persian gulf", "arabian gulf", "gulf of oman", "strait of hormuz")):
-        if "hormuz" not in areas:
-            areas.append("hormuz")
-        if "me" not in areas:
-            areas.append("me")
-    # Preserve order and uniqueness.
-    seen: set[str] = set()
-    ordered = []
-    for area_id in areas:
-        if area_id not in seen:
-            seen.add(area_id)
-            ordered.append(area_id)
-    return ordered
+    return _unique_areas(areas)
+
+
+def classify_live_event(event: dict[str, Any]) -> list[str]:
+    item = event if isinstance(event, dict) else {}
+    geo = geography_areas(item)
+    if geo:
+        haystack = _geography_haystack(item)
+        if any(token in haystack for token in ("hormuz", "persian gulf", "arabian gulf", "gulf of oman", "strait of hormuz")):
+            if "hormuz" not in geo:
+                geo.append("hormuz")
+            if "me" not in geo:
+                geo.append("me")
+        return _unique_areas(geo)
+    return _country_fallback_areas(item)
+
+
+def primary_area_id(areas: list[str] | None) -> str:
+    ids = list(areas or [])
+    for area_id in PRIMARY_AREA_ORDER:
+        if area_id in ids:
+            return area_id
+    return ids[0] if ids else ""
+
+
+def area_display_name(area_id: str) -> str:
+    return AREA_NAMES.get(area_id, area_id)
+
+
+def live_payload_populated(payload: dict[str, Any] | None) -> bool:
+    item = payload if isinstance(payload, dict) else {}
+    return bool(item.get("events") or item.get("operational"))
+
+
+def clear_live_cache() -> None:
+    global _LAST_GOOD_LIVE
+    with _LIVE_LOCK:
+        _LIVE_CACHE["at"] = 0.0
+        _LIVE_CACHE["limit"] = 0
+        _LIVE_CACHE["payload"] = None
+        _LAST_GOOD_LIVE = None
+
+
+def live_area_status(live: dict[str, Any] | None) -> dict[str, Any]:
+    payload = live if isinstance(live, dict) else {}
+    checked = payload.get("last_polled_at_uk") or payload.get("last_checked_uk") or ""
+    events = [item for item in (payload.get("events") or []) if isinstance(item, dict)]
+    operational = [item for item in (payload.get("operational") or []) if isinstance(item, dict)]
+    status = {}
+    for area_id, name in AREAS:
+        if area_id == "hormuz":
+            continue
+        count = sum(1 for item in events if area_id in (item.get("areas") or []))
+        op_count = sum(1 for item in operational if area_id in (item.get("areas") or []))
+        status[area_id] = {
+            "id": area_id,
+            "name": name,
+            "count": count,
+            "operational_count": op_count,
+            "last_checked_uk": checked,
+            "state": "live" if count else "quiet",
+            "label": (str(count) + " live item" + ("" if count == 1 else "s")) if count else "No new live items",
+        }
+    return status
 
 
 def _cuba_coordinates_ok(point: tuple[float, float] | None) -> bool:
@@ -840,19 +996,30 @@ def live_source_url(props: dict[str, Any] | None) -> str:
     return ""
 
 
-def live_reported_events(limit: int = 40) -> dict[str, Any]:
+def _keep_area_despite_coordinates(event: dict[str, Any], area_id: str) -> bool:
+    geo = geography_areas(event)
+    return area_id in geo
+
+
+def _live_source_payload() -> dict[str, Any]:
+    import serve_map
+
+    payload = serve_map.data_response() or {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _build_live_reported_events(limit: int = 40) -> dict[str, Any]:
     """Read the existing OSINT snapshot and keep covered-area events only."""
     payload: dict[str, Any] = {}
     try:
-        import serve_map
-
-        payload = serve_map.data_response() or {}
+        payload = _live_source_payload()
     except Exception as exc:
         return {
             "ok": False,
             "label": "Unverified reported events",
             "message": "The live reported-events feed could not be read.",
             "events": [],
+            "operational": [],
             "last_polled_at": "",
             "stale": True,
             "error": exc.__class__.__name__,
@@ -869,11 +1036,11 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
         props = feature.get("properties") if isinstance(feature.get("properties"), dict) else {}
         areas = classify_live_event(props)
         point = _feature_point(feature)
-        if "cuba" in areas and not _cuba_coordinates_ok(point):
+        if "cuba" in areas and not _cuba_coordinates_ok(point) and not _keep_area_despite_coordinates(props, "cuba"):
             areas = [area_id for area_id in areas if area_id != "cuba"]
-        if "lebanon" in areas and not _lebanon_coordinates_ok(point):
+        if "lebanon" in areas and not _lebanon_coordinates_ok(point) and not _keep_area_despite_coordinates(props, "lebanon"):
             areas = [area_id for area_id in areas if area_id != "lebanon"]
-        if "uganda" in areas and not _uganda_coordinates_ok(point):
+        if "uganda" in areas and not _uganda_coordinates_ok(point) and not _keep_area_despite_coordinates(props, "uganda"):
             areas = [area_id for area_id in areas if area_id != "uganda"]
         if not areas:
             continue
@@ -881,12 +1048,15 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
         if not title:
             continue
         source_url = live_source_url(props)
+        primary = primary_area_id(areas)
+        source_country = _text(props.get("country") or props.get("region"), 80)
         row = {
             "id": _text(source_url or title, 80),
             "title": title,
             "summary": _text(props.get("summary"), 280),
-            "place": _text(props.get("location_name") or props.get("country") or props.get("region"), MAX_LABEL),
-            "country": _text(props.get("country") or props.get("region"), 80),
+            "place": _text(props.get("location_name") or props.get("place") or area_display_name(primary) or source_country, MAX_LABEL),
+            "country": area_display_name(primary) or source_country,
+            "source_country": source_country,
             "governorate": _text(props.get("governorate"), 80),
             "category": _text(props.get("category"), 80),
             "severity": _text(props.get("severity") or props.get("rating"), 40),
@@ -900,6 +1070,7 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
             "source_url": source_url,
             "sources": int(props.get("corroboration_count") or 1),
             "areas": areas,
+            "area_name": area_display_name(primary),
             "lat": point[0] if point else None,
             "lng": point[1] if point else None,
             "layer": "unverified",
@@ -919,7 +1090,8 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
     stale = True
     if polled_at is not None:
         stale = _now() - polled_at > LIVE_STALE_AFTER
-    return {
+    checked_uk = format_uk(polled_at) if polled_at else format_uk(_now())
+    result = {
         "ok": True,
         "label": "Unverified reported events",
         "message": "Unverified reported events from the live OSINT feed. These are not desk findings.",
@@ -928,8 +1100,48 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
         "count": len(events_out),
         "last_polled_at": last_polled,
         "last_polled_at_uk": format_uk(polled_at) if polled_at else "",
+        "last_checked_uk": checked_uk,
         "stale": stale if events_out or last_polled else True,
     }
+    result["by_area"] = live_area_status(result)
+    return result
+
+
+def live_reported_events(limit: int = 40) -> dict[str, Any]:
+    """Return classified live events, serving a recent cache and never replacing a populated feed with an empty poll."""
+    global _LAST_GOOD_LIVE
+    now = time.time()
+    with _LIVE_LOCK:
+        cached = _LIVE_CACHE.get("payload")
+        if (
+            isinstance(cached, dict)
+            and _LIVE_CACHE.get("limit") == limit
+            and now - float(_LIVE_CACHE.get("at") or 0) < LIVE_CACHE_TTL
+        ):
+            return copy.deepcopy(cached)
+    fresh = _build_live_reported_events(limit=limit)
+    with _LIVE_LOCK:
+        if live_payload_populated(fresh):
+            _LAST_GOOD_LIVE = copy.deepcopy(fresh)
+            _LIVE_CACHE["payload"] = copy.deepcopy(fresh)
+            _LIVE_CACHE["at"] = time.time()
+            _LIVE_CACHE["limit"] = limit
+            return copy.deepcopy(fresh)
+        if live_payload_populated(_LAST_GOOD_LIVE):
+            kept = copy.deepcopy(_LAST_GOOD_LIVE)
+            kept["stale"] = True
+            kept["kept_previous"] = True
+            if fresh.get("last_checked_uk"):
+                kept["last_checked_uk"] = fresh.get("last_checked_uk")
+            kept["by_area"] = live_area_status(kept)
+            _LIVE_CACHE["payload"] = copy.deepcopy(kept)
+            _LIVE_CACHE["at"] = time.time()
+            _LIVE_CACHE["limit"] = limit
+            return kept
+        _LIVE_CACHE["payload"] = copy.deepcopy(fresh)
+        _LIVE_CACHE["at"] = time.time()
+        _LIVE_CACHE["limit"] = limit
+        return copy.deepcopy(fresh)
 
 
 def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:
