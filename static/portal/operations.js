@@ -93,9 +93,9 @@
     $("ring-level").textContent = rating || "—";
     $("ring-level").style.color = RING_TEXT[rating] || "#F3F7F5";
     $("ring-level").classList.toggle("extreme", rating === "EXTREME");
-    $("ring-score").textContent = data.score_note || data.rating_note || "";
+    $("ring-score").textContent = data.score_note || "";
     $("hero-title").textContent = state.area === "all" ? "Overall picture" : ((state.payload.areas || []).find(function (item) { return item.id === selectedArea(); }) || {}).name || "Overall picture";
-    $("hero-note").textContent = data.trend_label || "";
+    $("hero-note").textContent = data.trend_label || data.rating_note || "";
     const counts = { EXTREME: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
     (data.places || data.ratings || []).forEach(function (item) {
       const key = String(item.rating || "").toUpperCase();
