@@ -84,6 +84,13 @@ ME_COUNTRIES = {
     "syria",
     "iraq",
     "saudi arabia",
+    "saudi & yemen",
+    "saudi and yemen",
+    "levant",
+    "gulf",
+    "middle east",
+    "red sea",
+    "gulf of aden",
 }
 MALI_COUNTRIES = {"mali", "ivory coast", "côte d'ivoire", "cote d'ivoire", "cote divoire"}
 
@@ -532,12 +539,29 @@ def classify_live_event(event: dict[str, Any]) -> list[str]:
         areas.extend(["iraq", "me"])
     if country == "sudan":
         areas.append("sudan")
-    if country in {"saudi arabia", "saudi"}:
+    if country in {"saudi arabia", "saudi", "saudi & yemen", "saudi and yemen"}:
         areas.extend(["saudi", "me"])
     if country in MALI_COUNTRIES:
         areas.append("mali")
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
+    haystack = " ".join(part for part in (country, location, title) if part)
+    if not areas:
+        if "deir ez-zor" in haystack or "deir ezzor" in haystack:
+            areas.extend(["dez", "syria", "me"])
+        elif "syria" in haystack or "damascus" in haystack or "quneitra" in haystack:
+            areas.extend(["syria", "me"])
+        if "iraq" in haystack or "baghdad" in haystack:
+            areas.extend(["iraq", "me"])
+        if "sudan" in haystack and "south sudan" not in haystack:
+            areas.append("sudan")
+        if "saudi" in haystack or "riyadh" in haystack or "jeddah" in haystack or "yemen" in haystack:
+            areas.extend(["saudi", "me"] if "saudi" in haystack or "riyadh" in haystack or "jeddah" in haystack else ["me"])
+        if "mali" in haystack or "bamako" in haystack or "ivoire" in haystack:
+            areas.append("mali")
+        if any(token in haystack for token in ("lebanon", "beirut", "israel", "gaza", "hormuz", "red sea", "jordan")):
+            if "me" not in areas:
+                areas.append("me")
     # Preserve order and uniqueness.
     seen: set[str] = set()
     ordered = []
@@ -563,6 +587,31 @@ def _feature_point(feature: dict[str, Any]) -> tuple[float, float] | None:
     return lat, lng
 
 
+def _live_features_from_payload(payload: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not isinstance(payload, dict):
+        return []
+    features = payload.get("features") if isinstance(payload.get("features"), list) else []
+    return [item for item in features if isinstance(item, dict)]
+
+
+def _stored_osint_features() -> list[dict[str, Any]]:
+    """Read stored OSINT rows when the 72-hour live window is empty."""
+    features: list[dict[str, Any]] = []
+    try:
+        import serve_map
+
+        features.extend(item for item in (serve_map.combined_features() or []) if isinstance(item, dict))
+    except Exception:
+        pass
+    try:
+        import global_feeds
+
+        features.extend(item for item in (global_feeds.features() or []) if isinstance(item, dict))
+    except Exception:
+        pass
+    return features
+
+
 def live_reported_events(limit: int = 40) -> dict[str, Any]:
     """Read the existing OSINT snapshot and keep covered-area events only."""
     payload: dict[str, Any] = {}
@@ -581,7 +630,9 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
             "error": exc.__class__.__name__,
         }
 
-    features = payload.get("features") if isinstance(payload.get("features"), list) else []
+    features = _live_features_from_payload(payload)
+    if not features:
+        features = _stored_osint_features()
     events_out: list[dict[str, Any]] = []
     for feature in features:
         if not isinstance(feature, dict):

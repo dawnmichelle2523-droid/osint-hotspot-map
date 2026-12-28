@@ -1,0 +1,711 @@
+"""Client operations-room payload and library visibility.
+
+The showcase is read-only. It never sends email, publishes to the client
+library, or creates subscribers. Hidden library documents stay hidden on
+listing and file download.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from typing import Any
+
+import portal_config
+import portal_library as document_library
+import portal_ops
+import portal_records
+import portal_store
+
+RATING_MAP = {
+    "low": "LOW",
+    "medium": "MEDIUM",
+    "moderate": "MEDIUM",
+    "caution": "MEDIUM",
+    "elevated": "MEDIUM",
+    "high": "HIGH",
+    "severe": "EXTREME",
+    "critical": "EXTREME",
+    "extreme": "EXTREME",
+    "extreme / critical": "EXTREME",
+    "extreme/critical": "EXTREME",
+}
+
+BANNED_PATTERNS = (
+    (re.compile(r"\bclaude\b", re.I), "the drafting tool"),
+    (re.compile(r"intel mapper", re.I), "the mapping tool"),
+    (re.compile(r"\bmapbox\b", re.I), "the map"),
+    (re.compile(r"\besri\b", re.I), "the map"),
+    (re.compile(r"\bcarto\b", re.I), "the map"),
+    (re.compile(r"/workspace\S*", re.I), ""),
+    (re.compile(r"\bM20\b"), ""),
+    (re.compile(r"desk notes", re.I), "daily brief"),
+    (re.compile(r"\bGMT\b"), "UK"),
+    (re.compile(r"militia\w*", re.I), "armed group"),
+    (re.compile(r"terror\w*", re.I), "security threat"),
+    (re.compile(r"iran-backed", re.I), "aligned"),
+    (re.compile(r"ceasefire", re.I), "pause in fighting"),
+    (re.compile(r"occupied", re.I), "held"),
+    (re.compile(r"\bregime\b", re.I), "authorities"),
+    (re.compile(r"militants?", re.I), "armed fighters"),
+    (re.compile(r"rebels?", re.I), "armed opposition"),
+    (re.compile(r"saudi-led", re.I), "coalition"),
+    (re.compile(r"aggression", re.I), "attack"),
+    (re.compile(r"eliminated", re.I), "killed"),
+    (re.compile(r"violat\w*", re.I), "breach"),
+    (re.compile(r"extremist\w*", re.I), "armed attack"),
+    (re.compile(r"genocid\w*", re.I), "mass killing"),
+    (re.compile(r"hostilities", re.I), "fighting"),
+)
+
+EMAIL_RE = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I)
+PATH_RE = re.compile(r"(?:/workspace|/home|/tmp|/var|/opt)[^\s]*", re.I)
+MAX_TEXT = 800
+
+
+class OpsRoomError(ValueError):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+def _text(value: object, limit: int = MAX_TEXT) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def sanitize_text(value: object, limit: int = MAX_TEXT) -> str:
+    text = _text(value, limit * 2)
+    text = EMAIL_RE.sub("", text)
+    text = PATH_RE.sub("", text)
+    for pattern, replacement in BANNED_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return " ".join(text.split())[:limit]
+
+
+def map_rating(value: object) -> str:
+    raw = _text(value, 40)
+    if not raw:
+        return ""
+    key = raw.lower()
+    if key in {"no rating stated", "none", "n/a"}:
+        return ""
+    if key in RATING_MAP:
+        return RATING_MAP[key]
+    for token, mapped in (
+        ("extreme", "EXTREME"),
+        ("critical", "EXTREME"),
+        ("severe", "EXTREME"),
+        ("high", "HIGH"),
+        ("elevated", "MEDIUM"),
+        ("caution", "MEDIUM"),
+        ("moderate", "MEDIUM"),
+        ("medium", "MEDIUM"),
+        ("low", "LOW"),
+    ):
+        if token in key:
+            return mapped
+    return raw.upper()
+
+
+def _stamp(value: object) -> datetime | None:
+    return portal_ops.parse_stamp(value)
+
+
+def _newer(left: object, right: object) -> bool:
+    a = _stamp(left)
+    b = _stamp(right)
+    if a is None:
+        return False
+    if b is None:
+        return True
+    return a > b
+
+
+def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
+    source = raw if isinstance(raw, dict) else {}
+    empty = portal_ops._empty_area(area_id)
+    area = dict(empty)
+    area["rating"] = map_rating(source.get("rating"))
+    area["rating_note"] = sanitize_text(source.get("rating_note"))
+    area["trend_label"] = sanitize_text(source.get("trend_label"), 80)
+    area["judgements"] = [sanitize_text(item, 400) for item in (source.get("judgements") or []) if sanitize_text(item, 400)]
+    area["outlook"] = sanitize_text(source.get("outlook"), 600)
+    ratings = []
+    for item in source.get("ratings") or []:
+        if not isinstance(item, dict):
+            continue
+        ratings.append(
+            {
+                "place": sanitize_text(item.get("place"), 160),
+                "rating": map_rating(item.get("rating")),
+                "change": sanitize_text(item.get("change"), 240),
+                "source": sanitize_text(item.get("source"), 160),
+            }
+        )
+    area["ratings"] = [item for item in ratings if item["place"] or item["rating"]]
+    headlines = []
+    for item in source.get("headlines") or []:
+        if not isinstance(item, dict):
+            continue
+        title = sanitize_text(item.get("title"), 180)
+        if not title:
+            continue
+        headlines.append(
+            {
+                "title": title,
+                "detail": sanitize_text(item.get("detail")),
+                "source": sanitize_text(item.get("source"), 160),
+            }
+        )
+    area["headlines"] = headlines
+    counts = []
+    for item in source.get("counts") or []:
+        if not isinstance(item, dict):
+            continue
+        measure = sanitize_text(item.get("measure"), 160)
+        value = sanitize_text(item.get("value"), 160)
+        if not measure and not value:
+            continue
+        row = {"measure": measure, "value": value, "source": sanitize_text(item.get("source"), 160)}
+        if item.get("numeric") is not None:
+            try:
+                row["numeric"] = float(item.get("numeric"))
+            except (TypeError, ValueError):
+                pass
+        counts.append(row)
+    area["counts"] = counts
+    trend = []
+    for item in source.get("trend") or []:
+        if not isinstance(item, dict):
+            continue
+        label = sanitize_text(item.get("label"), 40)
+        try:
+            value = float(item.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if label:
+            trend.append({"label": label, "value": value})
+    area["trend"] = trend
+    pins = []
+    for item in source.get("pins") or []:
+        cleaned = portal_ops._clean_pin(item, area_id)
+        if not cleaned:
+            continue
+        cleaned["label"] = sanitize_text(cleaned.get("label"), 160)
+        cleaned["detail"] = sanitize_text(cleaned.get("detail"))
+        cleaned["kind"] = sanitize_text(cleaned.get("kind"), 80)
+        pins.append(cleaned)
+    area["pins"] = pins
+    triggers = []
+    for item in source.get("triggers") or []:
+        if not isinstance(item, dict):
+            continue
+        trigger = sanitize_text(item.get("trigger"))
+        if not trigger:
+            continue
+        triggers.append(
+            {
+                "place": sanitize_text(item.get("place"), 160),
+                "trigger": trigger,
+                "status": sanitize_text(item.get("status"), 160),
+            }
+        )
+    area["triggers"] = triggers
+    air = []
+    for item in source.get("air") or []:
+        if not isinstance(item, dict):
+            continue
+        place = sanitize_text(item.get("place"), 160)
+        if not place:
+            continue
+        air.append(
+            {
+                "place": place,
+                "status": sanitize_text(item.get("status"), 40),
+                "detail": sanitize_text(item.get("detail")),
+            }
+        )
+    area["air"] = air
+    area["updated_at"] = _text(source.get("updated_at"), 40)
+    area["score"] = source.get("score") if isinstance(source.get("score"), (int, float)) else None
+    area["score_note"] = sanitize_text(source.get("score_note"), 160)
+    area["movement"] = sanitize_text(source.get("movement"), 600)
+    area["emerald_view"] = sanitize_text(source.get("emerald_view"), 600)
+    area["watch"] = [
+        {
+            "place": sanitize_text(item.get("place"), 80),
+            "detail": sanitize_text(item.get("detail"), 240),
+        }
+        for item in (source.get("watch") or [])
+        if isinstance(item, dict) and sanitize_text(item.get("detail") or item.get("place"), 240)
+    ]
+    vitals = []
+    for item in source.get("vitals") or []:
+        if not isinstance(item, dict):
+            continue
+        label = sanitize_text(item.get("label"), 80)
+        value = sanitize_text(item.get("value"), 40)
+        if not label or value == "":
+            continue
+        vitals.append(
+            {
+                "label": label,
+                "value": value,
+                "delta": sanitize_text(item.get("delta"), 80),
+                "delta_tone": sanitize_text(item.get("delta_tone"), 20) or "steady",
+                "detail": sanitize_text(item.get("detail"), 240),
+                "bars": [
+                    {"label": sanitize_text(bar.get("label"), 40), "value": float(bar.get("value") or 0)}
+                    for bar in (item.get("bars") or [])
+                    if isinstance(bar, dict)
+                ],
+                "spark": [float(point) for point in (item.get("spark") or []) if isinstance(point, (int, float))],
+            }
+        )
+    area["vitals"] = vitals
+    area["places"] = [
+        {
+            "name": sanitize_text(item.get("name"), 80),
+            "rating": map_rating(item.get("rating")),
+            "trend": sanitize_text(item.get("trend"), 40),
+            "trend_tone": sanitize_text(item.get("trend_tone"), 20) or "steady",
+            "detail": sanitize_text(item.get("detail"), 240),
+            "count": item.get("count"),
+            "spark": [float(point) for point in (item.get("spark") or []) if isinstance(point, (int, float))],
+        }
+        for item in (source.get("places") or [])
+        if isinstance(item, dict) and sanitize_text(item.get("name"), 80)
+    ]
+    area["threats"] = [
+        {
+            "name": sanitize_text(item.get("name"), 120),
+            "score": item.get("score"),
+            "level": map_rating(item.get("level")) or sanitize_text(item.get("level"), 40),
+            "detail": sanitize_text(item.get("detail"), 240),
+        }
+        for item in (source.get("threats") or [])
+        if isinstance(item, dict) and sanitize_text(item.get("name"), 120)
+    ]
+    area["pulse"] = [
+        {
+            "time": sanitize_text(item.get("time"), 20),
+            "place": sanitize_text(item.get("place"), 80),
+            "kind": sanitize_text(item.get("kind"), 40),
+            "detail": sanitize_text(item.get("detail"), 240),
+        }
+        for item in (source.get("pulse") or [])
+        if isinstance(item, dict) and sanitize_text(item.get("detail"), 240)
+    ]
+    area["trend_days"] = [
+        {"label": sanitize_text(item.get("label"), 40), "value": float(item.get("value") or 0)}
+        for item in (source.get("trend_days") or [])
+        if isinstance(item, dict) and sanitize_text(item.get("label"), 40)
+    ]
+    return area
+
+
+def _clean_assessment(raw: object) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    area_id = portal_ops._area_id(raw.get("area") or raw.get("id"))
+    if not area_id:
+        return None
+    register = []
+    for item in raw.get("register") or []:
+        if not isinstance(item, dict):
+            continue
+        risk = sanitize_text(item.get("risk"), 240)
+        if not risk:
+            continue
+        register.append(
+            {
+                "id": sanitize_text(item.get("id"), 12),
+                "risk": risk,
+                "before": sanitize_text(item.get("before"), 40),
+                "controls": sanitize_text(item.get("controls"), 400),
+                "after": sanitize_text(item.get("after"), 40),
+                "likelihood": item.get("likelihood"),
+                "impact": item.get("impact"),
+            }
+        )
+    matrix = []
+    for item in raw.get("matrix") or []:
+        if not isinstance(item, dict):
+            continue
+        matrix.append(
+            {
+                "threat": sanitize_text(item.get("threat"), 160),
+                "rating": sanitize_text(item.get("rating"), 40),
+                "trend": sanitize_text(item.get("trend"), 40),
+                "areas": sanitize_text(item.get("areas"), 240),
+            }
+        )
+    return {
+        "area": area_id,
+        "title": sanitize_text(raw.get("title"), 180),
+        "reference": sanitize_text(raw.get("reference"), 80),
+        "revision": sanitize_text(raw.get("revision"), 40),
+        "issued": sanitize_text(raw.get("issued"), 80),
+        "overall": map_rating(raw.get("overall")),
+        "residual": sanitize_text(raw.get("residual"), 240),
+        "trend": sanitize_text(raw.get("trend"), 40),
+        "next_update": sanitize_text(raw.get("next_update"), 80),
+        "previous_overall": map_rating(raw.get("previous_overall")),
+        "summary": sanitize_text(raw.get("summary"), 800),
+        "key_risks": [sanitize_text(item, 400) for item in (raw.get("key_risks") or []) if sanitize_text(item, 400)],
+        "mitigations": [sanitize_text(item, 400) for item in (raw.get("mitigations") or []) if sanitize_text(item, 400)],
+        "register": register,
+        "matrix": matrix,
+        "regions": [
+            {
+                "place": sanitize_text(item.get("place"), 160),
+                "rating": sanitize_text(item.get("rating"), 40),
+                "detail": sanitize_text(item.get("detail"), 400),
+            }
+            for item in (raw.get("regions") or [])
+            if isinstance(item, dict)
+        ],
+    }
+
+
+def empty_content() -> dict[str, Any]:
+    return {
+        "as_of": "",
+        "callout": "",
+        "areas": {area_id: _clean_area(area_id, {}) for area_id in portal_ops.AREA_IDS},
+        "assessments": {},
+        "schedule": [],
+        "alerts": [],
+        "reports": [],
+        "updated_at": "",
+    }
+
+
+def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise OpsRoomError("The ingest body must be a JSON object.")
+    mode = _text(payload.get("mode"), 20).lower() or "merge"
+    if mode not in {"merge", "replace"}:
+        raise OpsRoomError("mode must be 'merge' or 'replace'.")
+    content = empty_content() if mode == "replace" or not current else json.loads(json.dumps(current))
+    if "as_of" in payload:
+        stamp = portal_ops.parse_stamp(payload.get("as_of"))
+        content["as_of"] = stamp.strftime("%Y-%m-%dT%H:%M:%SZ") if stamp else _text(payload.get("as_of"), 40)
+    if "callout" in payload:
+        content["callout"] = sanitize_text(payload.get("callout"), 800)
+    if "schedule" in payload:
+        rows = []
+        for item in payload.get("schedule") or []:
+            if not isinstance(item, dict):
+                continue
+            run = sanitize_text(item.get("run"), 160)
+            if run:
+                rows.append(
+                    {
+                        "run": run,
+                        "when": sanitize_text(item.get("when"), 160),
+                        "cadence": sanitize_text(item.get("cadence"), 40),
+                    }
+                )
+        content["schedule"] = rows
+    if "alerts" in payload:
+        rows = []
+        for item in payload.get("alerts") or []:
+            if not isinstance(item, dict):
+                continue
+            title = sanitize_text(item.get("title"), 180)
+            if title:
+                rows.append(
+                    {
+                        "title": title,
+                        "detail": sanitize_text(item.get("detail")),
+                        "area": portal_ops._area_id(item.get("area")) or "",
+                        "when": sanitize_text(item.get("when"), 80),
+                    }
+                )
+        content["alerts"] = rows
+    if "reports" in payload:
+        rows = []
+        for item in payload.get("reports") or []:
+            if not isinstance(item, dict):
+                continue
+            title = sanitize_text(item.get("title"), 180)
+            if title:
+                rows.append(item)
+        content["reports"] = rows
+    areas = payload.get("areas")
+    if isinstance(areas, dict):
+        for key, value in areas.items():
+            area_id = portal_ops._area_id(key)
+            if area_id is None:
+                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali or saudi.")
+            content.setdefault("areas", {})[area_id] = _clean_area(area_id, value if isinstance(value, dict) else {})
+    assessments = payload.get("assessments")
+    if isinstance(assessments, dict):
+        stored = dict(content.get("assessments") or {})
+        for key, value in assessments.items():
+            cleaned = _clean_assessment(value if isinstance(value, dict) else {"area": key})
+            if cleaned:
+                stored[cleaned["area"]] = cleaned
+        content["assessments"] = stored
+    elif isinstance(assessments, list):
+        stored = dict(content.get("assessments") or {})
+        for item in assessments:
+            cleaned = _clean_assessment(item)
+            if cleaned:
+                stored[cleaned["area"]] = cleaned
+        content["assessments"] = stored
+    content["updated_at"] = portal_store.utc_now()
+    return content
+
+
+def ensure_seeded(tenant: str = "emerald") -> dict[str, Any]:
+    slug = (tenant or "emerald").strip().lower() or "emerald"
+    stored = portal_store.get_ops_room_content(slug)
+    if stored:
+        return stored
+    return empty_content()
+
+
+def ingest_content(payload: dict[str, Any], tenant: str = "emerald") -> dict[str, Any]:
+    slug = (tenant or payload.get("tenant") or "emerald").strip().lower()
+    if portal_config.get_tenant(slug) is None:
+        raise OpsRoomError("Unknown tenant.")
+    current = portal_store.get_ops_room_content(slug) or ensure_seeded(slug)
+    content = merge_content(current, payload)
+    portal_store.save_ops_room_content(slug, content)
+    return content
+
+
+def document_visible(document: dict[str, Any] | None, tenant: str) -> bool:
+    if not document:
+        return False
+    hidden = portal_store.hidden_library_ids(tenant)
+    return document.get("id") not in hidden
+
+
+def showcase_document(document: dict[str, Any]) -> dict[str, Any]:
+    public = document_library.public_document(document) if "open_path" not in document else dict(document)
+    document_id = public["id"]
+    public["open_path"] = f"/operations/reports/{document_id}"
+    public["file_path"] = f"/portal/api/operations/library/{document_id}/file"
+    public["download_path"] = f"/portal/api/operations/library/{document_id}/file?download=1"
+    public.pop("note", None)
+    return public
+
+
+def list_showcase_documents(
+    tenant: str,
+    *,
+    region: str | None = None,
+    doc_type: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    query: str | None = None,
+    client: str | None = None,
+) -> list[dict[str, Any]]:
+    documents = document_library.list_documents(
+        tenant,
+        region=region,
+        doc_type=doc_type,
+        date_from=date_from,
+        date_to=date_to,
+        query=query,
+    )
+    client_key = _text(client, 120).lower()
+    visible = []
+    for item in documents:
+        if not document_visible(item, tenant):
+            continue
+        if client_key:
+            item_client = _text(item.get("client"), 120).lower()
+            if client_key in {"general", "general issue", "none"}:
+                if item_client:
+                    continue
+            elif item_client != client_key:
+                continue
+        visible.append(showcase_document(item))
+    return visible
+
+
+def client_sections(documents: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for item in documents:
+        label = _text(item.get("client"), 120) or "General issue"
+        groups.setdefault(label, []).append(item)
+    sections = []
+    for label in sorted(groups, key=lambda value: (value != "General issue", value.lower())):
+        sections.append({"client": label, "count": len(groups[label]), "documents": groups[label]})
+    return sections
+
+
+def _overlay_snapshot(content: dict[str, Any], snapshot: dict[str, Any] | None) -> dict[str, Any]:
+    if not snapshot or not portal_ops.snapshot_has_desk_data(snapshot):
+        return content
+    merged = json.loads(json.dumps(content))
+    seed_as_of = merged.get("as_of") or merged.get("updated_at")
+    snap_as_of = snapshot.get("as_of") or snapshot.get("updated_at")
+    if snapshot.get("callout") and _newer(snap_as_of, seed_as_of):
+        merged["callout"] = sanitize_text(snapshot.get("callout"), 800)
+    if snapshot.get("schedule") and _newer(snap_as_of, seed_as_of):
+        merged["schedule"] = [
+            {
+                "run": sanitize_text(item.get("run"), 160),
+                "when": sanitize_text(item.get("when"), 160),
+                "cadence": "",
+            }
+            for item in snapshot.get("schedule") or []
+            if isinstance(item, dict)
+        ]
+    areas = snapshot.get("areas") if isinstance(snapshot.get("areas"), dict) else {}
+    for area_id in portal_ops.AREA_IDS:
+        raw = areas.get(area_id) if isinstance(areas.get(area_id), dict) else {}
+        if not raw:
+            continue
+        area_stamp = raw.get("updated_at") or snap_as_of
+        current = (merged.get("areas") or {}).get(area_id) or {}
+        current_stamp = current.get("updated_at") or seed_as_of
+        if _newer(area_stamp, current_stamp) or (not current.get("headlines") and raw.get("headlines")):
+            cleaned = _clean_area(area_id, raw)
+            for key in ("vitals", "places", "threats", "pulse", "trend_days", "watch", "movement", "emerald_view", "score", "score_note"):
+                if not cleaned.get(key) and current.get(key):
+                    cleaned[key] = current.get(key)
+            merged.setdefault("areas", {})[area_id] = cleaned
+    if _newer(snap_as_of, seed_as_of):
+        merged["as_of"] = snap_as_of
+    return merged
+
+
+def _picture_desks(snapshot: dict[str, Any] | None, tenant: str) -> list[dict[str, Any]]:
+    records = portal_records.display_payload(tenant)
+    desks = []
+    for desk in (snapshot or {}).get("desks") or []:
+        if not isinstance(desk, dict):
+            continue
+        row = {
+            "desk": sanitize_text(desk.get("desk"), 160),
+            "produced": sanitize_text(desk.get("produced"), 160),
+            "outcome": sanitize_text(desk.get("outcome"), 40),
+            "detail": sanitize_text(desk.get("detail")),
+        }
+        matched = portal_records.match_sent_item(desk.get("desk"), records)
+        if matched:
+            row["document"] = sanitize_text(matched.get("document"), 180)
+            latest = None
+            dated = [item for item in (matched.get("sends") or []) if item.get("sent_at")]
+            if dated:
+                latest = max(dated, key=lambda item: item.get("sent_at") or "")
+            if latest:
+                row["sent_at"] = sanitize_text(latest.get("sent_at"), 40)
+        desks.append(row)
+    return desks
+
+
+def _sanitize_live(live: dict[str, Any]) -> dict[str, Any]:
+    events = []
+    for item in live.get("events") or []:
+        if not isinstance(item, dict):
+            continue
+        events.append(
+            {
+                "id": sanitize_text(item.get("id"), 80),
+                "title": sanitize_text(item.get("title"), 240),
+                "summary": sanitize_text(item.get("summary"), 280),
+                "place": sanitize_text(item.get("place"), 160),
+                "country": sanitize_text(item.get("country"), 80),
+                "category": sanitize_text(item.get("category"), 80),
+                "timestamp": sanitize_text(item.get("timestamp"), 40),
+                "areas": item.get("areas") or [],
+                "lat": item.get("lat"),
+                "lng": item.get("lng"),
+                "layer": "unverified",
+                "label": "Unverified reported event",
+            }
+        )
+    return {
+        "ok": bool(live.get("ok")),
+        "label": "Unverified reported events",
+        "message": "Unverified reported events from the live OSINT feed. These are not desk findings.",
+        "events": events,
+        "count": len(events),
+        "last_polled_at": live.get("last_polled_at") or "",
+        "last_polled_at_uk": live.get("last_polled_at_uk") or "",
+    }
+
+
+def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> dict[str, Any]:
+    slug = (tenant or "emerald").strip().lower() or "emerald"
+    content = ensure_seeded(slug)
+    snapshot = portal_store.get_ops_snapshot(slug)
+    merged = _overlay_snapshot(content, snapshot)
+    live = _sanitize_live(portal_ops.live_reported_events(limit=80))
+    documents = list_showcase_documents(slug)
+    now = datetime.now(timezone.utc)
+    payload = {
+        "ok": True,
+        "tenant": slug,
+        "generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at_uk": portal_ops.format_uk(now),
+        "generated_at_damascus": portal_ops.format_damascus(now),
+        "as_of": merged.get("as_of") or "",
+        "callout": sanitize_text(merged.get("callout"), 800),
+        "areas": [{"id": area_id, "name": name} for area_id, name in portal_ops.AREAS],
+        "area_data": merged.get("areas") or {},
+        "assessments": merged.get("assessments") or {},
+        "schedule": merged.get("schedule") or [],
+        "alerts": merged.get("alerts") or [],
+        "live": live,
+        "library": {
+            "documents": documents,
+            "clients": client_sections(documents),
+            "count": len(documents),
+        },
+        "refresh_seconds": 30,
+        "demonstration": {
+            "staff_tracking": {
+                "label": "Example / demonstration",
+                "detail": "Staff tracking is shown as a demonstration panel. No live personnel locations are connected.",
+            },
+            "journey_monitoring": {
+                "label": "Example / demonstration",
+                "detail": "Journey monitoring is shown as a demonstration panel. No live traveller positions are connected.",
+            },
+        },
+    }
+    if include_picture:
+        payload["picture"] = {
+            "desks": _picture_desks(snapshot, slug),
+            "schedule": merged.get("schedule") or [],
+            "produced": [
+                {
+                    "title": item.get("title"),
+                    "region": item.get("region"),
+                    "doc_type": item.get("doc_type_label") or item.get("doc_type"),
+                    "document_date": item.get("document_date"),
+                    "client": item.get("client") or "General issue",
+                }
+                for item in documents[:40]
+            ],
+        }
+    return payload
+
+
+def admin_library_flags(tenant: str) -> list[dict[str, Any]]:
+    documents = document_library.list_documents(tenant)
+    hidden = portal_store.hidden_library_ids(tenant)
+    rows = []
+    for item in documents:
+        rows.append(
+            {
+                "id": item["id"],
+                "title": item["title"],
+                "client": item.get("client") or "",
+                "region": item.get("region"),
+                "doc_type": item.get("doc_type"),
+                "document_date": item.get("document_date"),
+                "hidden": item["id"] in hidden,
+                "shown": item["id"] not in hidden,
+            }
+        )
+    return rows

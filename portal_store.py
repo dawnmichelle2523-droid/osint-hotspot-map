@@ -548,6 +548,32 @@ def init_db() -> None:
                     received TEXT NOT NULL DEFAULT '[]',
                     created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS ops_room_content (
+                    tenant TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS ops_room_hidden_documents (
+                    tenant TEXT NOT NULL,
+                    document_id TEXT NOT NULL,
+                    hidden INTEGER NOT NULL DEFAULT 1,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant, document_id)
+                );
+                CREATE TABLE IF NOT EXISTS ops_room_proposals (
+                    tenant TEXT NOT NULL,
+                    slug TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant, slug)
+                );
+                CREATE TABLE IF NOT EXISTS ops_room_clients (
+                    tenant TEXT NOT NULL,
+                    slug TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant, slug)
+                );
                 """
             )
             columns = {row[1] for row in conn.execute("PRAGMA table_info(reports)").fetchall()}
@@ -561,6 +587,9 @@ def init_db() -> None:
                 conn.execute("ALTER TABLE delivery_logs ADD COLUMN recipient_name TEXT NOT NULL DEFAULT ''")
             if "resend_id" not in log_columns:
                 conn.execute("ALTER TABLE delivery_logs ADD COLUMN resend_id TEXT NOT NULL DEFAULT ''")
+            user_columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+            if "disabled" not in user_columns:
+                conn.execute("ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")
             conn.commit()
         finally:
             conn.close()
@@ -577,6 +606,7 @@ def _row_to_user(row: sqlite3.Row | None) -> dict[str, Any] | None:
         "role": row["role"],
         "display_name": row["display_name"],
         "created_at": row["created_at"],
+        "disabled": bool(row["disabled"]) if "disabled" in row.keys() else False,
     }
 
 
@@ -1641,7 +1671,9 @@ def list_library_documents(
     date_from: str | None = None,
     date_to: str | None = None,
     query: str | None = None,
-    limit: int = 300,
+    month: str | None = None,
+    limit: int = 1000,
+    offset: int = 0,
 ) -> list[dict[str, Any]]:
     init_db()
     clauses = ["tenant = ?"]
@@ -1658,6 +1690,9 @@ def list_library_documents(
     if date_to:
         clauses.append("document_date <= ?")
         params.append(date_to)
+    if month and len(month) >= 7:
+        clauses.append("document_date LIKE ?")
+        params.append(month[:7] + "%")
     if query:
         like = f"%{query.strip()}%"
         clauses.append(
@@ -1667,9 +1702,10 @@ def list_library_documents(
     sql = (
         "SELECT * FROM library_documents WHERE "
         + " AND ".join(clauses)
-        + " ORDER BY document_date DESC, updated_at DESC LIMIT ?"
+        + " ORDER BY document_date DESC, updated_at DESC LIMIT ? OFFSET ?"
     )
-    params.append(max(1, min(int(limit), 500)))
+    params.append(max(1, min(int(limit), 2000)))
+    params.append(max(0, int(offset)))
     conn = _connect()
     try:
         rows = conn.execute(sql, params).fetchall()
@@ -1893,6 +1929,253 @@ def delete_library_upload(upload_id: str, chunk_count: int) -> None:
         persist_snapshot()
 
 
+def set_user_disabled(user_id: str, disabled: bool) -> dict[str, Any] | None:
+    init_db()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                "UPDATE users SET disabled = ? WHERE id = ?",
+                (1 if disabled else 0, user_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return get_user(user_id)
+
+
+def get_ops_room_content(tenant: str) -> dict[str, Any] | None:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    if not slug:
+        return None
+    with _LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT payload, updated_at FROM ops_room_content WHERE tenant = ?",
+                (slug,),
+            ).fetchone()
+        finally:
+            conn.close()
+    if row is None:
+        return None
+    try:
+        payload = json.loads(row["payload"] or "{}")
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    payload["updated_at"] = payload.get("updated_at") or row["updated_at"]
+    return payload
+
+
+def save_ops_room_content(tenant: str, payload: dict[str, Any]) -> dict[str, Any]:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    stored = dict(payload)
+    stored["updated_at"] = stored.get("updated_at") or utc_now()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO ops_room_content (tenant, payload, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(tenant) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
+                """,
+                (slug, json.dumps(stored, ensure_ascii=False), stored["updated_at"]),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return stored
+
+
+def hidden_library_ids(tenant: str) -> set[str]:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT document_id FROM ops_room_hidden_documents WHERE tenant = ? AND hidden = 1",
+            (slug,),
+        ).fetchall()
+    finally:
+        conn.close()
+    return {str(row["document_id"]) for row in rows}
+
+
+def set_library_document_hidden(tenant: str, document_id: str, hidden: bool) -> dict[str, Any]:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    now = utc_now()
+    with _LOCK:
+        conn = _connect()
+        try:
+            if hidden:
+                conn.execute(
+                    """
+                    INSERT INTO ops_room_hidden_documents (tenant, document_id, hidden, updated_at)
+                    VALUES (?, ?, 1, ?)
+                    ON CONFLICT(tenant, document_id) DO UPDATE SET hidden = 1, updated_at = excluded.updated_at
+                    """,
+                    (slug, document_id, now),
+                )
+            else:
+                conn.execute(
+                    "DELETE FROM ops_room_hidden_documents WHERE tenant = ? AND document_id = ?",
+                    (slug, document_id),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return {"tenant": slug, "document_id": document_id, "hidden": bool(hidden), "updated_at": now}
+
+
+def list_ops_room_clients(tenant: str) -> list[dict[str, Any]]:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT payload FROM ops_room_clients WHERE tenant = ? ORDER BY slug",
+            (slug,),
+        ).fetchall()
+    finally:
+        conn.close()
+    clients = []
+    for row in rows:
+        try:
+            payload = json.loads(row["payload"] or "{}")
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict):
+            clients.append(payload)
+    return clients
+
+
+def save_ops_room_client(tenant: str, client: dict[str, Any]) -> dict[str, Any]:
+    init_db()
+    slug_tenant = (tenant or "").strip().lower()
+    client_slug = str(client.get("slug") or "").strip().lower()
+    now = utc_now()
+    stored = dict(client)
+    stored["updated_at"] = now
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO ops_room_clients (tenant, slug, payload, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(tenant, slug) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
+                """,
+                (slug_tenant, client_slug, json.dumps(stored, ensure_ascii=False), now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return stored
+
+
+def delete_ops_room_client(tenant: str, client_slug: str) -> bool:
+    init_db()
+    with _LOCK:
+        conn = _connect()
+        try:
+            cursor = conn.execute(
+                "DELETE FROM ops_room_clients WHERE tenant = ? AND slug = ?",
+                ((tenant or "").strip().lower(), (client_slug or "").strip().lower()),
+            )
+            conn.commit()
+            deleted = cursor.rowcount > 0
+        finally:
+            conn.close()
+        if deleted:
+            persist_snapshot()
+    return deleted
+
+
+def list_ops_room_proposals(tenant: str) -> list[dict[str, Any]]:
+    init_db()
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT payload FROM ops_room_proposals WHERE tenant = ? ORDER BY slug",
+            ((tenant or "").strip().lower(),),
+        ).fetchall()
+    finally:
+        conn.close()
+    items = []
+    for row in rows:
+        try:
+            payload = json.loads(row["payload"] or "{}")
+        except json.JSONDecodeError:
+            continue
+        if isinstance(payload, dict):
+            items.append(payload)
+    return items
+
+
+def save_ops_room_proposal(tenant: str, proposal: dict[str, Any]) -> dict[str, Any]:
+    init_db()
+    now = utc_now()
+    stored = dict(proposal)
+    stored["updated_at"] = now
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO ops_room_proposals (tenant, slug, payload, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(tenant, slug) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at
+                """,
+                (
+                    (tenant or "").strip().lower(),
+                    str(stored.get("slug") or "").strip().lower(),
+                    json.dumps(stored, ensure_ascii=False),
+                    now,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return stored
+
+
+def client_logo_dir() -> Path:
+    folder = data_dir() / "client-logos"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def save_client_logo(tenant: str, slug: str, payload: bytes, content_type: str) -> None:
+    suffix = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}.get(content_type, "bin")
+    path = client_logo_dir() / f"{tenant}-{slug}.{suffix}"
+    path.write_bytes(payload)
+    if blob_enabled():
+        _blob_put(blob_object_path("client-logos", f"{tenant}-{slug}.{suffix}"), payload, content_type, timeout=60)
+
+
+def read_client_logo(tenant: str, slug: str) -> bytes | None:
+    for suffix in ("png", "jpg", "webp"):
+        path = client_logo_dir() / f"{tenant}-{slug}.{suffix}"
+        if path.is_file():
+            return path.read_bytes()
+        payload = _blob_get(blob_object_path("client-logos", f"{tenant}-{slug}.{suffix}"))
+        if payload:
+            path.write_bytes(payload)
+            return payload
+    return None
+
+
 def reset_for_tests(folder: Path) -> None:
     """Point the store at a temporary directory. Used by automated tests."""
     global _HYDRATED, _LAST_SNAPSHOT_HASH
@@ -1920,7 +2203,7 @@ def reset_for_tests(folder: Path) -> None:
         for item in dispatch.iterdir():
             if item.is_file():
                 item.unlink()
-    for name in ("library", "library-uploads"):
+    for name in ("library", "library-uploads", "client-logos"):
         target = folder / name
         if target.is_dir():
             for item in target.rglob("*"):

@@ -115,7 +115,7 @@ def current_user() -> dict[str, Any] | None:
     if not user_id:
         return None
     user = portal_store.get_user(str(user_id))
-    if not user:
+    if not user or user.get("disabled"):
         logout_user()
         return None
     user.pop("password_hash", None)
@@ -140,6 +140,8 @@ def authenticate(email: str, password: str, tenant: str | None = None) -> dict[s
         return None
     if not verify_password(user["password_hash"], password):
         return None
+    if user.get("disabled"):
+        return None
     user.pop("password_hash", None)
     return user
 
@@ -150,6 +152,18 @@ def user_can_access_tenant(user: dict[str, Any] | None, tenant: str) -> bool:
     if user.get("role") == "admin":
         return True
     return user.get("tenant") == tenant
+
+
+def is_admin(user: dict[str, Any] | None) -> bool:
+    return bool(user) and user.get("role") == "admin" and not user.get("disabled")
+
+
+def is_viewer(user: dict[str, Any] | None) -> bool:
+    return bool(user) and user.get("role") == "viewer" and not user.get("disabled")
+
+
+def can_open_operations_room(user: dict[str, Any] | None) -> bool:
+    return is_admin(user) or is_viewer(user)
 
 
 def require_login(view: Callable) -> Callable:

@@ -22,6 +22,7 @@ The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071
 | Admin | `/portal/admin` or `/admin` |
 | Reports dispatch | `/admin/reports` or `/admin/dispatch` |
 | Operations centre | `/admin/ops` or `/admin/dashboard` |
+| Client operations room | `/operations` or `/portal/operations` |
 | Document library | `/admin/library` |
 | Publish API | `POST /api/v1/reports` |
 | Private document library | `POST /api/v1/library` and `POST /api/v1/library/uploads` |
@@ -48,6 +49,64 @@ The same variables are read on process start, so a Vercel deploy can create the 
 ### Administrator password reset
 
 The portal sign-in page links to **Forgot or set password**. A request for the administrator login email sends a one-time link to `PORTAL_ADMIN_RECOVERY_EMAIL`. The login email itself stays `PORTAL_ADMIN_EMAIL`. If the recovery address is unset, administrator reset is unavailable. The link is built from `PORTAL_EMERALD_ORIGIN` (default `https://emerald-georisk.com`) and opens `/portal/reset-password`, where the administrator chooses a password of at least 12 characters.
+
+### Client operations room
+
+`/operations` is the read-only client operations room. A viewer account lands here after sign-in. Dawn can open it too. The room shows the live map, daily picture, report library, weekly risk assessment, journey check and a request panel. It does not send email, publish to the client library, or create subscribers.
+
+The report library lists every private-library document by default, including documents filed for a named client. Dawn can hide an individual document from the operations room on `/admin/library`. Hidden documents are refused on listing and file download.
+
+Create a viewer with the portal API key. Creating a viewer does not send email unless `send_email` is true. The response includes a one-time set-password link:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/viewers \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"viewer@example.com","display_name":"Operations viewer"}'
+```
+
+Disable, enable or reset a viewer with `POST /api/v1/viewers/<id>/disable`, `/enable` or `/reset`. Dawn can do the same from **Viewer accounts** on `/portal/admin`.
+
+The Clients directory, client logos, proposals and RFQs, and the structured operations-room content are stored privately and loaded at runtime through the bearer-token API. The repository does not ship client lists, client logos, proposal details or report text. Until those payloads are loaded, the room shows empty client and proposal areas.
+
+A client section shows that client's tagged documents plus general documents for its areas. Add or edit a client with the same API key. Send a `clients` array to load the directory in one request:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/ops-room/clients \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Example Client","entity":"Emerald Solutions Group","areas":["Cuba"],"aliases":["Example"]}'
+```
+
+Upload a client logo after the client exists:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/ops-room/clients/example-client/logo \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -F "file=@example-client-logo.png"
+```
+
+The private library accepts additional regions such as Cuba and Mali & Côte d'Ivoire. Library document types also include `proposal` and `rfq`.
+
+The operations room has a Proposals and RFQs area. Until details are supplied, a section shows the known title and **Documents to follow**. Send a `proposals` array to load several sections, or update one section with the API key:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/ops-room/proposals \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"slug":"example-proposal","title":"Example proposal","kind":"proposal","client_slug":"example-client","summary":"Example scope for a fictional client.","document_ids":["LIBRARY_DOCUMENT_ID"]}'
+```
+
+Update the structured operations-room content with the same API key:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/ops-room \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"replace","callout":"Example callout","areas":{"syria":{"rating":"HIGH","summary":"Example area picture."}}}'
+```
+
+`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored room content. Partial updates may include `as_of`, `callout`, `areas`, `assessments`, `schedule`, `alerts` or `reports`. Where a later `/api/v1/ops-snapshot` is newer than the stored room content, the room uses the newer snapshot fields.
 
 ### Operations centre
 

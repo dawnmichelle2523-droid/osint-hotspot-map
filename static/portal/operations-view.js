@@ -1,0 +1,87 @@
+import * as pdfjsLib from "/static/portal/pdfjs/pdf.min.mjs";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = "/static/portal/pdfjs/pdf.worker.min.mjs";
+
+const RANGE_BYTES = 3 * 1024 * 1024;
+
+function documentIdFromPath() {
+  const parts = location.pathname.split("/").filter(Boolean);
+  return parts[parts.length - 1] || "";
+}
+
+async function api(path, options) {
+  const response = await fetch(path, Object.assign({ credentials: "same-origin" }, options || {}));
+  if (response.status === 401) {
+    location.href = "/portal/login?next=" + encodeURIComponent(location.pathname || "/operations");
+    throw new Error("Sign in is required.");
+  }
+  return response;
+}
+
+async function fetchDocumentBytes(documentId, sizeBytes) {
+  const path = "/portal/api/operations/library/" + encodeURIComponent(documentId) + "/file";
+  if (!sizeBytes || sizeBytes <= RANGE_BYTES) {
+    const response = await api(path);
+    if (!response.ok) throw new Error("The document could not be opened.");
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  const parts = [];
+  let total = 0;
+  for (let start = 0; start < sizeBytes; start += RANGE_BYTES) {
+    const end = Math.min(sizeBytes - 1, start + RANGE_BYTES - 1);
+    const response = await api(path, { headers: { Range: "bytes=" + start + "-" + end } });
+    if (!response.ok && response.status !== 206) throw new Error("The document could not be opened.");
+    const chunk = new Uint8Array(await response.arrayBuffer());
+    parts.push(chunk);
+    total += chunk.length;
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  parts.forEach(function (part) {
+    bytes.set(part, offset);
+    offset += part.length;
+  });
+  return bytes;
+}
+
+async function renderPdf(bytes) {
+  const pages = document.getElementById("viewer-pages");
+  const status = document.getElementById("viewer-status");
+  const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+  pages.innerHTML = "";
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const viewport = page.getViewport({ scale: 1.25 });
+    const canvas = document.createElement("canvas");
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    pages.appendChild(canvas);
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport: viewport }).promise;
+  }
+  status.textContent = pdf.numPages + (pdf.numPages === 1 ? " page" : " pages");
+}
+
+async function boot() {
+  const documentId = documentIdFromPath();
+  const status = document.getElementById("viewer-status");
+  try {
+    const list = await api("/portal/api/operations/library");
+    const payload = await list.json();
+    const item = (payload.documents || []).find(function (entry) { return entry.id === documentId; });
+    if (!item) throw new Error("That report is not available in the operations room.");
+    document.getElementById("viewer-title").textContent = item.title;
+    document.getElementById("viewer-kicker").textContent = [item.region, item.doc_type_label || item.doc_type, item.document_date].filter(Boolean).join(" · ");
+    document.getElementById("viewer-meta").textContent = item.client ? "Prepared for " + item.client : "General issue";
+    document.getElementById("viewer-download").href = item.download_path;
+    if (!String(item.content_type || "").includes("pdf")) {
+      status.textContent = "This file can be downloaded. In-app viewing is available for PDF reports.";
+      return;
+    }
+    const bytes = await fetchDocumentBytes(documentId, Number(item.size_bytes) || 0);
+    await renderPdf(bytes);
+  } catch (error) {
+    status.textContent = error.message || "The document could not be opened.";
+  }
+}
+
+boot();

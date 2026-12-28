@@ -32,6 +32,8 @@ DOC_TYPE_LABELS = {
     "monthly": "Monthly brief",
     "risk assessment": "Risk assessment",
     "forecast": "Forecast",
+    "proposal": "Proposal",
+    "rfq": "RFQ",
     "other": "Other",
 }
 DOC_TYPE_ALIASES = {
@@ -47,6 +49,11 @@ DOC_TYPE_ALIASES = {
     "ra": "risk assessment",
     "forecast": "forecast",
     "forecasts": "forecast",
+    "proposal": "proposal",
+    "proposals": "proposal",
+    "rfq": "rfq",
+    "rfqs": "rfq",
+    "request for quotation": "rfq",
     "other": "other",
 }
 CONTENT_TYPES = {
@@ -55,10 +62,13 @@ CONTENT_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
 REGION_ALIASES = {
-    "mali": "Mali",
-    "mali & côte d'ivoire": "Mali",
-    "mali and cote d'ivoire": "Mali",
+    "mali": "Mali & Côte d'Ivoire",
+    "mali & côte d'ivoire": "Mali & Côte d'Ivoire",
+    "mali and cote d'ivoire": "Mali & Côte d'Ivoire",
+    "mali & cote d'ivoire": "Mali & Côte d'Ivoire",
+    "cuba": "Cuba",
 }
+REGION_RE = re.compile(r"^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 &'’.,/-]{0,78}$")
 
 
 class LibraryError(ValueError):
@@ -89,7 +99,12 @@ def normalize_region(value: object) -> str | None:
     if alias:
         return alias
     lookup = {item.lower(): item for item in portal_config.LIBRARY_REGIONS}
-    return lookup.get(text.lower())
+    known = lookup.get(text.lower())
+    if known:
+        return known
+    if REGION_RE.match(text):
+        return text
+    return None
 
 
 def normalize_date(value: object) -> str | None:
@@ -167,7 +182,7 @@ def parse_metadata(raw: dict[str, Any] | None, *, tenant: str) -> dict[str, Any]
         raise LibraryError("A known region is required.")
     doc_type = normalize_doc_type(payload.get("doc_type") or payload.get("type") or payload.get("document_type"))
     if not doc_type:
-        raise LibraryError("Document type must be daily, weekly, monthly, risk assessment, forecast, or other.")
+        raise LibraryError("Document type must be daily, weekly, monthly, risk assessment, forecast, proposal, rfq, or other.")
     document_date = normalize_date(payload.get("document_date") or payload.get("date") or payload.get("report_date"))
     if not document_date:
         raise LibraryError("Document date must be YYYY-MM-DD.")
@@ -231,6 +246,9 @@ def list_documents(
     date_from: str | None = None,
     date_to: str | None = None,
     query: str | None = None,
+    month: str | None = None,
+    limit: int = 1000,
+    offset: int = 0,
 ) -> list[dict[str, Any]]:
     portal_store.refresh_from_blob()
     documents = portal_store.list_library_documents(
@@ -240,6 +258,9 @@ def list_documents(
         date_from=normalize_date(date_from) if date_from else None,
         date_to=normalize_date(date_to) if date_to else None,
         query=_text(query, 120) or None,
+        month=_text(month, 7) or None,
+        limit=limit,
+        offset=offset,
     )
     return [public_document(item) for item in documents]
 
