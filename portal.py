@@ -551,6 +551,9 @@ def api_save_proposal() -> Response:
         return jsonify({"ok": False, "message": "The proposal body must be a JSON object."}), 400
     tenant = (payload.get("tenant") or request.args.get("tenant") or "emerald").strip().lower()
     try:
+        if isinstance(payload.get("sections"), list):
+            stored = portal_proposals.save_pack(tenant, payload)
+            return jsonify({"ok": True, "proposals": stored})
         if isinstance(payload.get("proposals"), list):
             stored = portal_proposals.save_proposals(tenant, payload["proposals"])
             return jsonify({"ok": True, "proposals": stored})

@@ -141,13 +141,14 @@
       </section>
       <section id="tab-proposals" class="hidden">
         <form id="proposal-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
-          <p class="muted">Update a proposal or RFQ. Leave a field blank until the detail is known. Attach library document ids for PDF or Word files.</p>
+          <p class="muted">Update a proposal or RFQ. Leave a field blank until the detail is known. Load a full pack, including nested items and categorised documents, through the API. Attach library document ids for PDF, Word or Excel files.</p>
           <label>Slug <input name="slug" required placeholder="example-proposal"></label>
           <label>Title <input name="title" required></label>
           <label>Kind
             <select name="kind"><option value="proposal">Proposal</option><option value="rfq">RFQ</option></select>
           </label>
-          <label>Client slug <input name="client_slug" placeholder="crg"></label>
+          <label>Client slug <input name="client_slug" placeholder="example-client"></label>
+          <label>Commercial headline <textarea name="commercial_headline" rows="2"></textarea></label>
           <label>Reference <input name="reference"></label>
           <label>Subtitle <input name="subtitle"></label>
           <label>Summary <textarea name="summary" rows="3"></textarea></label>

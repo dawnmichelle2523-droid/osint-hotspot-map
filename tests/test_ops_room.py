@@ -426,7 +426,7 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(saved.status_code, 200, saved.get_data(as_text=True))
         proposal = saved.get_json()["proposal"]
         self.assertFalse(proposal["documents_to_follow"])
-        self.assertEqual(proposal["documents"][0]["id"], document_id)
+        self.assertEqual(proposal["documents"][0]["document_id"], document_id)
         rfq = self._upload(title="Northwind RFQ pack", doc_type="rfq", filename="northwind-rfq.pdf")
         self.assertEqual(rfq.status_code, 201, rfq.get_data(as_text=True))
 
@@ -455,6 +455,95 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(logo.status_code, 200)
         self.assertEqual(logo.mimetype, "image/png")
         self.assertTrue(logo.data.startswith(b"\x89PNG"))
+
+    def test_proposal_pack_keeps_nested_items_dates_and_categories(self):
+        self._load_fictional_content()
+        uploaded = self._upload(title="Example technical proposal", doc_type="proposal", filename="example-proposal.pdf")
+        self.assertEqual(uploaded.status_code, 201, uploaded.get_data(as_text=True))
+        document_id = uploaded.get_json()["document"]["id"]
+        sheet = self.client.post(
+            "/api/v1/library",
+            data={
+                "tenant": "emerald",
+                "title": "Example pricing workbook",
+                "region": "Syria",
+                "doc_type": "proposal",
+                "document_date": "2026-12-28",
+                "filename": "example-pricing.xlsx",
+                "file": (io.BytesIO(b"PK\x03\x04example"), "example-pricing.xlsx"),
+            },
+            headers=API_HEADERS,
+        )
+        self.assertEqual(sheet.status_code, 201, sheet.get_data(as_text=True))
+        sheet_id = sheet.get_json()["document"]["id"]
+        saved = self.client.post(
+            "/api/v1/ops-room/proposals",
+            data=json.dumps(
+                {
+                    "sections": [
+                        {
+                            "id": "northwind",
+                            "client": "Northwind Logistics",
+                            "title": "Northwind proposal pack",
+                            "summary": "Example pack with two items.",
+                            "items": [
+                                {
+                                    "id": "northwind-call-out",
+                                    "title": "Example call-out services",
+                                    "commercial_headline": "Example monthly readiness rate.",
+                                    "key_dates": [{"date": "4 January 2027", "event": "Example submission date"}],
+                                    "scope_of_services": ["Example escort service"],
+                                    "documents": [
+                                        {
+                                            "title": "Example technical proposal",
+                                            "category": "Technical proposal",
+                                            "document_id": document_id,
+                                        },
+                                        {
+                                            "title": "Example pricing workbook",
+                                            "category": "Pricing",
+                                            "document_id": sheet_id,
+                                        },
+                                    ],
+                                },
+                                {
+                                    "id": "northwind-mobilisation",
+                                    "title": "Example pre-mobilisation note",
+                                    "commercial_note": "No prices are stated.",
+                                    "documents": [
+                                        {"title": "Example assessment", "category": "Risk assessment"}
+                                    ],
+                                },
+                            ],
+                        }
+                    ]
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(saved.status_code, 200, saved.get_data(as_text=True))
+        created = self._create_viewer().get_json()
+        self._set_password(created["set_password_url"])
+        self._login("boss@example.test", "viewer-test-password")
+        payload = self.client.get("/portal/api/operations/proposals").get_json()
+        section = next(item for item in payload["proposals"] if item["slug"] == "northwind")
+        self.assertEqual(section["title"], "Northwind proposal pack")
+        self.assertEqual(len(section["items"]), 2)
+        first = section["items"][0]
+        self.assertEqual(first["commercial_headline"], "Example monthly readiness rate.")
+        self.assertEqual(first["key_dates"][0]["event"], "Example submission date")
+        categories = [group["category"] for group in first["document_groups"]]
+        self.assertEqual(categories, ["Technical proposal", "Pricing"])
+        self.assertTrue(first["document_groups"][0]["documents"][0]["uploaded"])
+        self.assertEqual(section["items"][1]["commercial_note"], "No prices are stated.")
+        self.assertFalse(section["items"][1]["documents"][0]["uploaded"])
+        for item in section["items"]:
+            for document in item["documents"]:
+                self.assertNotIn("file", document)
+                self.assertNotIn("view_pdf", document)
+        section_view = self.client.get("/portal/api/operations/clients/northwind-logistics").get_json()
+        self.assertEqual(section_view["proposals"][0]["slug"], "northwind")
 
     def test_viewer_cannot_create_another_viewer(self):
         created = self._create_viewer().get_json()

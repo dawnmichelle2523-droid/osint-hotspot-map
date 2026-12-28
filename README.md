@@ -88,13 +88,13 @@ curl -X POST https://emerald-georisk.com/api/v1/ops-room/clients/example-client/
 
 The private library accepts additional regions such as Cuba and Mali & Côte d'Ivoire. Library document types also include `proposal` and `rfq`.
 
-The operations room has a Proposals and RFQs area. Until details are supplied, a section shows the known title and **Documents to follow**. Send a `proposals` array to load several sections, or update one section with the API key:
+The operations room has a Proposals and RFQs area. Until details are supplied, a section shows the known title and **Documents to follow**. Send a `sections` pack, a `proposals` array, or one section with the API key. A section may contain more than one item, a commercial headline, dated key events, and documents grouped by category. Upload the files to the private library first. A document links when its `document_id` is set, or when its title matches a library document exactly. Spreadsheet files can include a separate PDF view id.
 
 ```bash
 curl -X POST https://emerald-georisk.com/api/v1/ops-room/proposals \
   -H "Authorization: Bearer $PORTAL_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"slug":"example-proposal","title":"Example proposal","kind":"proposal","client_slug":"example-client","summary":"Example scope for a fictional client.","document_ids":["LIBRARY_DOCUMENT_ID"]}'
+  -d '{"sections":[{"id":"example-client","client":"Example Client","title":"Example proposal pack","commercial_headline":"Example commercial headline.","key_dates":[{"date":"4 January 2027","event":"Example submission date"}],"items":[{"id":"example-item","title":"Example item","documents":[{"title":"Example technical proposal","category":"Technical proposal","document_id":"LIBRARY_DOCUMENT_ID"}]}]}]}'
 ```
 
 Update the structured operations-room content with the same API key:

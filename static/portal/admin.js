@@ -310,9 +310,13 @@
         form.reference.value = item.reference || "";
         form.subtitle.value = item.subtitle || "";
         form.summary.value = item.summary || "";
-        form.scope.value = item.scope || "";
+        form.scope.value = Array.isArray(item.scope) ? item.scope.join("\n") : (item.scope || "");
         form.locations.value = (item.locations || []).join(", ");
-        form.key_dates.value = (item.key_dates || []).join(", ");
+        form.key_dates.value = (item.key_dates || []).map(function (entry) {
+          if (entry && typeof entry === "object") return [entry.date, entry.event].filter(Boolean).join(" — ");
+          return entry;
+        }).join("; ");
+        if (form.commercial_headline) form.commercial_headline.value = item.commercial_headline || "";
         form.status.value = item.status || "";
         form.document_ids.value = (item.document_ids || []).join(", ");
       });
@@ -337,9 +341,10 @@
         reference: form.reference.value,
         subtitle: form.subtitle.value,
         summary: form.summary.value,
-        scope: form.scope.value,
+        scope: form.scope.value.split("\n").map(function (item) { return item.trim(); }).filter(Boolean),
         locations: form.locations.value.split(",").map(function (item) { return item.trim(); }).filter(Boolean),
-        key_dates: form.key_dates.value.split(",").map(function (item) { return item.trim(); }).filter(Boolean),
+        key_dates: form.key_dates.value.split(";").map(function (item) { return item.trim(); }).filter(Boolean),
+        commercial_headline: form.commercial_headline ? form.commercial_headline.value : "",
         status: form.status.value,
         document_ids: form.document_ids.value.split(",").map(function (item) { return item.trim(); }).filter(Boolean),
       }),

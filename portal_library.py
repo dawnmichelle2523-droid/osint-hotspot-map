@@ -60,6 +60,7 @@ CONTENT_TYPES = {
     "pdf": "application/pdf",
     "doc": "application/msword",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 REGION_ALIASES = {
     "mali": "Mali & Côte d'Ivoire",
@@ -144,7 +145,9 @@ def detect_kind(payload: bytes, filename: str) -> tuple[str, str]:
         return "doc", CONTENT_TYPES["doc"]
     if payload.startswith(DOCX_MAGIC) and suffix == "docx":
         return "docx", CONTENT_TYPES["docx"]
-    raise LibraryError("Upload a PDF or Word document (.pdf, .doc, .docx).")
+    if payload.startswith(DOCX_MAGIC) and suffix == "xlsx":
+        return "xlsx", CONTENT_TYPES["xlsx"]
+    raise LibraryError("Upload a PDF, Word or Excel document (.pdf, .doc, .docx, .xlsx).")
 
 
 def identity_key(

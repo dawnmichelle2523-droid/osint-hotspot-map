@@ -325,21 +325,63 @@
     }).join("");
   }
 
-  function proposalCard(item) {
-    const docs = (item.documents || []).map(function (doc) {
-      return coverCard(doc, item.client_name);
+  function dateLabel(entry) {
+    if (entry && typeof entry === "object") return [entry.date, entry.event].filter(Boolean).join(" — ");
+    return entry || "";
+  }
+
+  function documentGroups(item) {
+    const groups = item.document_groups || [];
+    if (!groups.length) return item.files_pending || item.documents_to_follow ? '<p class="meta">Documents to follow</p>' : "";
+    return groups.map(function (group) {
+      const rows = (group.documents || []).map(function (doc) {
+        const actions = doc.uploaded
+          ? '<span><a class="btn primary" href="' + escapeHtml(doc.open_path) + '">Open</a> <a class="btn" href="' + escapeHtml(doc.download_path) + '">Download</a></span>'
+          : '<span>File not yet uploaded</span>';
+        return '<div class="doc-row"><div><strong>' + escapeHtml(doc.title) + "</strong></div>" + actions + "</div>";
+      }).join("");
+      return '<div class="doc-group"><h4>' + escapeHtml(group.category) + "</h4>" + rows + "</div>";
     }).join("");
+  }
+
+  function proposalBody(item) {
     const details = [];
+    if (item.date) details.push('<p class="meta">' + escapeHtml(item.date) + "</p>");
     if (item.summary) details.push("<p><strong>Summary</strong> " + escapeHtml(item.summary) + "</p>");
-    if (item.scope) details.push("<p><strong>Scope</strong> " + escapeHtml(item.scope) + "</p>");
-    if ((item.locations || []).length) details.push("<p><strong>Locations</strong> " + escapeHtml(item.locations.join(", ")) + "</p>");
-    if ((item.key_dates || []).length) details.push("<p><strong>Key dates</strong> " + escapeHtml(item.key_dates.join("; ")) + "</p>");
+    if ((item.scope || []).length) {
+      details.push("<p><strong>Scope</strong></p><ul>" + item.scope.map(function (line) {
+        return "<li>" + escapeHtml(line) + "</li>";
+      }).join("") + "</ul>");
+    }
+    if ((item.locations || []).length) details.push("<p><strong>Locations</strong> " + escapeHtml(item.locations.join("; ")) + "</p>");
+    if ((item.key_dates || []).length) {
+      details.push("<p><strong>Key dates</strong></p><ul>" + item.key_dates.map(function (entry) {
+        return "<li>" + escapeHtml(dateLabel(entry)) + "</li>";
+      }).join("") + "</ul>");
+    }
+    if (item.commercial_headline) details.push('<div class="commercial"><strong>Commercial headline</strong><p>' + escapeHtml(item.commercial_headline) + "</p></div>");
+    if (item.commercial_note) details.push('<div class="commercial"><strong>Commercial note</strong><p>' + escapeHtml(item.commercial_note) + "</p></div>");
+    if ((item.emerald_references || []).length) details.push("<p><strong>References</strong> " + escapeHtml(item.emerald_references.join("; ")) + "</p>");
     if (item.status) details.push("<p><strong>Status</strong> " + escapeHtml(item.status) + "</p>");
+    if ((item.excluded_documents || []).length) {
+      details.push("<p><strong>Not included</strong> " + escapeHtml(item.excluded_documents.map(function (entry) {
+        return (entry.count ? entry.count + " " : "") + (entry.reason || "document");
+      }).join("; ")) + "</p>");
+    }
+    details.push(documentGroups(item));
+    return details.join("");
+  }
+
+  function proposalCard(item) {
+    const nested = (item.items || []).map(function (child) {
+      return '<div class="proposal-item"><div class="phead"><h3>' + escapeHtml(child.title) +
+        '</h3><span class="meta">' + escapeHtml(child.reference || "") + "</span></div>" + proposalBody(child) + "</div>";
+    }).join("");
     return '<article class="card panel"><div class="phead"><h3>' + escapeHtml(item.title) +
       '</h3><span class="meta">' + escapeHtml(item.kind === "rfq" ? "RFQ" : "Proposal") +
       (item.reference ? " · " + escapeHtml(item.reference) : "") + "</span></div><p>" +
-      escapeHtml(item.subtitle || "") + "</p>" +
-      (item.documents_to_follow ? '<p class="meta">Documents to follow</p>' : details.join("") + '<div class="slot-grid">' + docs + "</div>") +
+      escapeHtml(item.client_name || item.subtitle || "") + "</p>" +
+      (item.documents_to_follow && !(item.items || []).length ? '<p class="meta">Documents to follow</p>' : proposalBody(item) + nested) +
       "</article>";
   }
 
