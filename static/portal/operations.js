@@ -286,25 +286,6 @@
     return areaId ? areaNameById(areaId) : "";
   }
 
-  function collectVerifiedBriefHeadlines() {
-    const rows = [];
-    areaIds().forEach(function (id) {
-      const rating = areaData(id).rating;
-      (areaData(id).headlines || []).forEach(function (item) {
-        if (!item || !item.title) return;
-        rows.push({
-          kind: "brief",
-          title: item.title,
-          source: item.source || "Brief",
-          rating: item.rating || rating,
-          area: id,
-          areaName: areaNameById(id),
-        });
-      });
-    });
-    return rows;
-  }
-
   function collectLiveFeedTickerItems() {
     const events = ((((state.payload || {}).live || {}).events) || []).filter(function (event) {
       return event && event.title && matchArea(event.areas);
@@ -350,16 +331,6 @@
     return unique;
   }
 
-  function interleaveTickerRows(briefs, liveItems) {
-    const mixed = [];
-    const total = Math.max(briefs.length, liveItems.length);
-    for (let index = 0; index < total; index += 1) {
-      if (index < briefs.length) mixed.push(briefs[index]);
-      if (index < liveItems.length) mixed.push(liveItems[index]);
-    }
-    return mixed;
-  }
-
   function headlineTickerItemHtml(item) {
     const href = safeUrl(item.source_url);
     const showArea = state.area === "all" && item.areaName;
@@ -368,16 +339,8 @@
     const titleHtml = href
       ? '<a class="ticker-title" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(titleText) + "</a>"
       : '<span class="ticker-title">' + escapeHtml(titleText) + "</span>";
-    if (item.kind === "live") {
-      return '<span class="ticker-item is-live"><span class="ticker-badge live-feed">LIVE FEED</span>' +
-        areaHtml + titleHtml + severityPillHtml(item.rating) + "</span>";
-    }
-    if (item.kind === "alert") {
-      return tickerItemHtml(item);
-    }
-    return '<span class="ticker-item is-brief"><span class="ticker-badge brief">' +
-      escapeHtml(item.source || "Brief") + "</span>" + areaHtml + titleHtml +
-      (severityPillHtml(item.rating) || '<span class="ticker-pill gold">Verified</span>') + "</span>";
+    return '<span class="ticker-item is-live"><span class="ticker-badge live-feed">LIVE FEED</span>' +
+      areaHtml + titleHtml + severityPillHtml(item.rating) + "</span>";
   }
 
   function bindTickerPause(root) {
@@ -399,26 +362,10 @@
   function renderHeadlineTicker() {
     const track = $("headline-ticker-track");
     if (!track) return;
-    const briefs = dedupeTickerRows(collectVerifiedBriefHeadlines());
-    const liveItems = dedupeTickerRows(collectLiveFeedTickerItems()).filter(function (item) {
-      const key = normalizeTickerTitle(item.title);
-      return !briefs.some(function (brief) { return normalizeTickerTitle(brief.title) === key; });
-    });
-    const rows = interleaveTickerRows(briefs, liveItems);
-    (((state.payload || {}).alerts) || []).forEach(function (alert) {
-      if (state.area !== "all" && alert.area && alert.area !== state.area) return;
-      rows.push({
-        title: alert.title,
-        kind: "alert",
-        rating: "HIGH",
-        status: "Alert",
-        source: alert.when,
-      });
-    });
-    const uniqueRows = dedupeTickerRows(rows);
+    const uniqueRows = dedupeTickerRows(collectLiveFeedTickerItems());
     const items = uniqueRows.length
       ? uniqueRows.map(headlineTickerItemHtml).join("")
-      : '<span class="ticker-item"><span class="ticker-pill steady">Steady</span> No current headlines for this area</span>';
+      : '<span class="ticker-item"><span class="ticker-pill steady">Quiet</span> No live feed items for this area</span>';
     track.innerHTML = items + items;
     const seconds = Math.max(28, Math.min(64, Math.max(uniqueRows.length, 1) * 3.4));
     track.style.animationDuration = seconds + "s";
