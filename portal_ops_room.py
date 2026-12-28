@@ -203,6 +203,7 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
         cleaned["rating"] = map_rating(cleaned.get("rating") or item.get("rating"))
         pins.append(cleaned)
     area["pins"] = pins
+    area["tickers"] = _clean_tickers(source.get("tickers") or source.get("operational_feeds"))
     triggers = []
     for item in source.get("triggers") or []:
         if not isinstance(item, dict):
@@ -445,7 +446,7 @@ def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> di
         for key, value in areas.items():
             area_id = portal_ops._area_id(key)
             if area_id is None:
-                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi or cuba.")
+                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba or lebanon.")
             content.setdefault("areas", {})[area_id] = _clean_area(area_id, value if isinstance(value, dict) else {})
     assessments = payload.get("assessments")
     if isinstance(assessments, dict):
@@ -587,6 +588,12 @@ def _overlay_snapshot(content: dict[str, Any], snapshot: dict[str, Any] | None) 
             for key in ("vitals", "places", "threats", "pulse", "trend_days", "watch", "movement", "emerald_view", "score", "score_note"):
                 if not cleaned.get(key) and current.get(key):
                     cleaned[key] = current.get(key)
+            current_tickers = current.get("tickers") if isinstance(current.get("tickers"), dict) else {}
+            cleaned_tickers = cleaned.get("tickers") if isinstance(cleaned.get("tickers"), dict) else {}
+            current_has_items = any(isinstance(block, dict) and block.get("items") for block in current_tickers.values())
+            cleaned_has_items = any(isinstance(block, dict) and block.get("items") for block in cleaned_tickers.values())
+            if current_has_items and not cleaned_has_items:
+                cleaned["tickers"] = current_tickers
             merged.setdefault("areas", {})[area_id] = cleaned
     if _newer(snap_as_of, seed_as_of):
         merged["as_of"] = snap_as_of
@@ -618,33 +625,122 @@ def _picture_desks(snapshot: dict[str, Any] | None, tenant: str) -> list[dict[st
     return desks
 
 
-def _sanitize_live(live: dict[str, Any]) -> dict[str, Any]:
-    events = []
-    for item in live.get("events") or []:
-        if not isinstance(item, dict):
-            continue
-        events.append(
+def safe_http_url(value: object) -> str:
+    text = str(value or "").strip()
+    if text.startswith("https://") or text.startswith("http://"):
+        return text[:400]
+    return ""
+
+
+def _clean_ticker_item(raw: object) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    title = sanitize_text(raw.get("title"), 180)
+    if not title:
+        return None
+    return {
+        "title": title,
+        "summary": sanitize_text(raw.get("summary") or raw.get("detail"), 400),
+        "source_name": sanitize_text(raw.get("source_name") or raw.get("source"), 120),
+        "source_url": safe_http_url(raw.get("source_url") or raw.get("url")),
+        "timestamp": sanitize_text(raw.get("timestamp") or raw.get("when"), 40),
+        "status": sanitize_text(raw.get("status"), 40),
+        "condition": portal_ops.weather_condition(raw),
+        "conditions": portal_ops.weather_conditions_for(raw),
+    }
+
+
+def _item_is_sourced(item: dict[str, Any]) -> bool:
+    return bool(item.get("source_name") or item.get("source_url"))
+
+
+def _weather_conditions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    rows = []
+    for key, label in portal_ops.WEATHER_CONDITIONS:
+        sourced = [
+            item
+            for item in items
+            if key in (item.get("conditions") or []) and _item_is_sourced(item)
+        ]
+        rows.append(
             {
-                "id": sanitize_text(item.get("id"), 80),
-                "title": sanitize_text(item.get("title"), 240),
-                "summary": sanitize_text(item.get("summary"), 280),
-                "place": sanitize_text(item.get("place"), 160),
-                "country": sanitize_text(item.get("country"), 80),
-                "category": sanitize_text(item.get("category"), 80),
-                "rating": map_rating(item.get("rating") or item.get("severity")),
-                "timestamp": sanitize_text(item.get("timestamp"), 40),
-                "areas": item.get("areas") or [],
-                "lat": item.get("lat"),
-                "lng": item.get("lng"),
-                "layer": "unverified",
-                "label": "Unverified reported event",
+                "key": key,
+                "label": label,
+                "status": "Reported" if sourced else "No sourced report",
+                "sourced": bool(sourced),
             }
         )
+    return rows
+
+
+def _clean_tickers(raw: object) -> dict[str, Any]:
+    source = raw if isinstance(raw, dict) else {}
+    cleaned = {}
+    for key, label in portal_ops.OPERATIONAL_SECTIONS:
+        block = source.get(key) if isinstance(source.get(key), dict) else {}
+        items = []
+        for item in block.get("items") or []:
+            cleaned_item = _clean_ticker_item(item)
+            if cleaned_item:
+                items.append(cleaned_item)
+        cleaned[key] = {
+            "key": key,
+            "label": label,
+            "status": sanitize_text(block.get("status"), 40) or ("Steady" if not items else "Updated"),
+            "items": items,
+        }
+        if key == "weather":
+            cleaned[key]["conditions"] = _weather_conditions(items)
+    return cleaned
+
+
+def _sanitize_live(live: dict[str, Any]) -> dict[str, Any]:
+    events = []
+    operational = []
+    seen_events: set[str] = set()
+    seen_operational: set[str] = set()
+    for item in list(live.get("events") or []) + list(live.get("operational") or []):
+        if not isinstance(item, dict):
+            continue
+        section = portal_ops.operational_category(item) or sanitize_text(item.get("section"), 40)
+        cleaned = {
+            "id": sanitize_text(item.get("id"), 80),
+            "title": sanitize_text(item.get("title"), 240),
+            "summary": sanitize_text(item.get("summary"), 280),
+            "place": sanitize_text(item.get("place"), 160),
+            "country": sanitize_text(item.get("country"), 80),
+            "category": sanitize_text(item.get("category"), 80),
+            "rating": map_rating(item.get("rating") or item.get("severity")),
+            "timestamp": sanitize_text(item.get("timestamp"), 40),
+            "source_name": sanitize_text(item.get("source_name"), 120),
+            "source_url": safe_http_url(item.get("source_url")),
+            "areas": item.get("areas") or [],
+            "lat": item.get("lat"),
+            "lng": item.get("lng"),
+            "layer": "unverified",
+            "label": "Unverified reported event",
+            "section": section,
+            "condition": portal_ops.weather_condition(item) if section == "weather" else "",
+            "conditions": portal_ops.weather_conditions_for(item) if section == "weather" else [],
+        }
+        marker = cleaned["id"] or cleaned["title"]
+        if portal_ops.is_security_live_event(item):
+            if marker not in seen_events:
+                events.append(cleaned)
+                seen_events.add(marker)
+            if section == "protests" and marker not in seen_operational:
+                operational.append(cleaned)
+                seen_operational.add(marker)
+            continue
+        if section and marker not in seen_operational:
+            operational.append(cleaned)
+            seen_operational.add(marker)
     return {
         "ok": bool(live.get("ok")),
         "label": "Unverified reported events",
         "message": "Unverified reported events from the live OSINT feed. These are not desk findings.",
         "events": events,
+        "operational": operational,
         "count": len(events),
         "last_polled_at": live.get("last_polled_at") or "",
         "last_polled_at_uk": live.get("last_polled_at_uk") or "",
@@ -657,6 +753,33 @@ def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> di
     snapshot = portal_store.get_ops_snapshot(slug)
     merged = _overlay_snapshot(content, snapshot)
     live = _sanitize_live(portal_ops.live_reported_events(limit=80))
+    areas = merged.get("areas") or {}
+    for area_id, area in areas.items():
+        if not isinstance(area, dict):
+            continue
+        tickers = _clean_tickers(area.get("tickers"))
+        for item in live.get("operational") or []:
+            if area_id not in (item.get("areas") or []):
+                continue
+            section = item.get("section") or ""
+            if section not in tickers:
+                continue
+            tickers[section]["items"].append(
+                {
+                    "title": item.get("title") or "",
+                    "summary": item.get("summary") or "",
+                    "source_name": item.get("source_name") or "Live report",
+                    "source_url": item.get("source_url") or "",
+                    "timestamp": item.get("timestamp") or "",
+                    "status": "Live",
+                    "condition": item.get("condition") or "",
+                    "conditions": item.get("conditions") or [],
+                }
+            )
+            tickers[section]["status"] = "Updated"
+        if "weather" in tickers:
+            tickers["weather"]["conditions"] = _weather_conditions(tickers["weather"].get("items") or [])
+        area["tickers"] = tickers
     documents = list_showcase_documents(slug)
     now = datetime.now(timezone.utc)
     payload = {

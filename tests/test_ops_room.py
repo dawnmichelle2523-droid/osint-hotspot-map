@@ -24,6 +24,7 @@ for _name in ("PREVIEW_PASSWORD", "PREVIEW_USER", "BASIC_AUTH_PASSWORD", "BASIC_
 
 import app as app_module
 import portal_auth
+import portal_ops
 import portal_ops_room
 import portal_store
 import portal_viewers
@@ -647,6 +648,247 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.get_json()["document"]["id"], later_id)
         self.assertEqual(self.client.get("/portal/api/operations/library/" + later_id + "/file").status_code, 200)
+
+    def test_live_maps_keep_security_incidents_and_drop_non_security_items(self):
+        kept = [
+            {"title": "Armed attack on a checkpoint", "category": "Security", "country": "Syria"},
+            {"title": "Clash reported near the town", "category": "Conflict", "country": "Syria"},
+            {"title": "Protest march in the capital", "category": "Protest", "country": "Syria"},
+            {"title": "Arrest after a raid", "category": "Crime", "country": "Syria"},
+        ]
+        dropped = [
+            {"title": "Airport status update", "category": "Travel", "country": "Syria"},
+            {"title": "NOTAM issued for the flight region", "category": "Advisory", "country": "Syria"},
+            {"title": "Travel advisory remains in place", "category": "Advisory", "country": "Syria"},
+            {"title": "Water outage in two districts", "category": "Infrastructure", "country": "Syria"},
+            {"title": "Funeral procession held downtown", "category": "Politics", "country": "Syria"},
+            {"title": "Weather warning for heavy rain", "category": "Weather", "country": "Syria"},
+            {"title": "Extreme heat warning for inland districts", "category": "Weather", "country": "Syria"},
+            {"title": "Cold snap forecast overnight", "category": "Weather", "country": "Syria"},
+            {"title": "Fog reducing visibility on the coastal road", "category": "Weather", "country": "Syria"},
+            {"title": "Earthquake struck the northern hills", "category": "Seismic", "country": "Syria"},
+            {"title": "Flooding after the river burst its banks", "category": "Disaster", "country": "Syria"},
+        ]
+        for item in kept:
+            self.assertTrue(portal_ops.is_security_live_event(item), item["title"])
+        for item in dropped:
+            self.assertFalse(portal_ops.is_security_live_event(item), item["title"])
+
+        features = []
+        for index, item in enumerate(kept + dropped):
+            features.append(
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [36.3, 33.5]},
+                    "properties": {
+                        **item,
+                        "location_name": "Example City",
+                        "timestamp": "2026-12-28T08:00:00Z",
+                        "source_url": "https://example.test/event-%s" % index,
+                    },
+                }
+            )
+        with patch("portal_ops._live_features_from_payload", return_value=features), patch(
+            "serve_map.data_response", return_value={"features": features}
+        ):
+            live = portal_ops.live_reported_events(limit=40)
+        titles = [item["title"] for item in live["events"]]
+        for item in kept:
+            self.assertIn(item["title"], titles)
+        for item in dropped:
+            self.assertNotIn(item["title"], titles)
+        live_operational = {item["title"]: item.get("section") for item in live.get("operational") or []}
+        self.assertEqual(live_operational.get("Weather warning for heavy rain"), "weather")
+        self.assertEqual(live_operational.get("Extreme heat warning for inland districts"), "weather")
+        self.assertEqual(live_operational.get("Cold snap forecast overnight"), "weather")
+        self.assertEqual(live_operational.get("Fog reducing visibility on the coastal road"), "weather")
+        self.assertEqual(live_operational.get("Earthquake struck the northern hills"), "disasters")
+        self.assertEqual(live_operational.get("Flooding after the river burst its banks"), "disasters")
+
+        sanitized = portal_ops_room._sanitize_live(
+            {"ok": True, "events": kept + dropped}
+        )
+        sanitized_titles = [item["title"] for item in sanitized["events"]]
+        for item in kept:
+            self.assertIn(item["title"], sanitized_titles)
+        for item in dropped:
+            self.assertNotIn(item["title"], sanitized_titles)
+        operational_titles = [item["title"] for item in sanitized.get("operational") or []]
+        self.assertIn("Airport status update", operational_titles)
+        self.assertIn("NOTAM issued for the flight region", operational_titles)
+        self.assertNotIn("Armed attack on a checkpoint", operational_titles)
+        by_title = {item["title"]: item.get("section") for item in sanitized.get("operational") or []}
+        self.assertEqual(by_title.get("Weather warning for heavy rain"), "weather")
+        self.assertEqual(portal_ops.weather_condition({"title": "Extreme heat warning for inland districts"}), "heat")
+        self.assertEqual(portal_ops.weather_condition({"title": "Cold snap forecast overnight"}), "cold")
+        self.assertEqual(portal_ops.weather_condition({"title": "Weather warning for heavy rain"}), "rain")
+        self.assertEqual(portal_ops.weather_condition({"title": "Fog reducing visibility on the coastal road"}), "fog")
+        self.assertEqual(by_title.get("Earthquake struck the northern hills"), "disasters")
+        self.assertEqual(by_title.get("Flooding after the river burst its banks"), "disasters")
+        self.assertEqual(portal_ops.operational_category({"title": "Hurricane warning for the coast"}), "weather")
+        self.assertEqual(portal_ops.operational_category({"title": "Hurricane struck the eastern coast"}), "disasters")
+        self.assertEqual(portal_ops.operational_category({"title": "Wildfire near the forest road"}), "disasters")
+        self.assertEqual(portal_ops.operational_category({"title": "Landslide blocked the mountain pass"}), "disasters")
+        self.assertEqual(portal_ops.operational_category({"title": "Volcanic activity increased overnight"}), "disasters")
+        self.assertEqual(
+            portal_ops.classify_live_event({"country": "Australia", "title": "Rallies planned after strikes on Havana", "location_name": "Melbourne"}),
+            [],
+        )
+        airport_block = {"title": "Roads blocked to the airport and flights cancelled", "category": "Security", "country": "Lebanon"}
+        self.assertFalse(portal_ops.is_security_live_event(airport_block))
+        self.assertEqual(portal_ops.operational_category(airport_block), "aviation")
+        factory = {"title": "Factory blast caused by a chemical fire", "category": "Security", "country": "Lebanon"}
+        self.assertFalse(portal_ops.is_security_live_event(factory))
+        self.assertEqual(portal_ops.operational_category(factory), "utilities")
+        strike = {"title": "Air strike after residents were told to evacuate", "category": "Security", "country": "Lebanon"}
+        self.assertTrue(portal_ops.is_security_live_event(strike))
+        self.assertNotEqual(portal_ops.operational_category(strike), "travel")
+        self.assertIn("cuba", portal_ops.classify_live_event({"country": "Cuba", "title": "Strike reported in Havana", "location_name": "Havana"}))
+        lebanon_areas = portal_ops.classify_live_event({"country": "Lebanon", "title": "Strike reported near the town", "location_name": "Example Town"})
+        self.assertIn("lebanon", lebanon_areas)
+        self.assertIn("me", lebanon_areas)
+
+    def test_operational_tickers_are_sanitized_and_reject_unsafe_urls(self):
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "syria": {
+                            "tickers": {
+                                "aviation": {
+                                    "status": "Updated",
+                                    "items": [
+                                        {
+                                            "title": "Example airport notice",
+                                            "summary": "Example summary for the aviation ticker.",
+                                            "source_name": "Example desk",
+                                            "source_url": "https://example.test/airport",
+                                            "timestamp": "2026-12-28T08:00:00Z",
+                                        },
+                                        {
+                                            "title": "Unsafe link example",
+                                            "summary": "This item should keep its text and drop the link.",
+                                            "source_name": "Example desk",
+                                            "source_url": "javascript:alert(1)",
+                                        },
+                                    ],
+                                },
+                                "weather": {
+                                    "status": "Updated",
+                                    "items": [
+                                        {
+                                            "title": "Example rain forecast",
+                                            "summary": "A fictional forecast of heavy rain.",
+                                            "source_name": "Example weather desk",
+                                            "source_url": "https://example.test/forecast",
+                                            "condition": "rain",
+                                        }
+                                    ],
+                                },
+                                "disasters": {
+                                    "status": "Updated",
+                                    "items": [
+                                        {
+                                            "title": "Example earthquake report",
+                                            "summary": "A fictional earthquake report kept off the live map.",
+                                            "source_name": "Example hazard desk",
+                                            "source_url": "http://example.test/quake",
+                                        }
+                                    ],
+                                }
+                            }
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        self._login("dawn@example.test", "admin-test-password")
+        payload = self.client.get("/portal/api/operations").get_json()
+        tickers = payload["area_data"]["syria"]["tickers"]
+        self.assertEqual(tickers["weather"]["label"], "Weather")
+        self.assertEqual(tickers["disasters"]["label"], "Natural Disasters")
+        aviation = tickers["aviation"]
+        urls = [item["source_url"] for item in aviation["items"]]
+        self.assertIn("https://example.test/airport", urls)
+        self.assertIn("", urls)
+        self.assertEqual(tickers["weather"]["items"][0]["source_url"], "https://example.test/forecast")
+        conditions = {row["key"]: row for row in tickers["weather"]["conditions"]}
+        self.assertEqual(conditions["rain"]["status"], "Reported")
+        self.assertTrue(conditions["rain"]["sourced"])
+        self.assertEqual(conditions["heat"]["status"], "No sourced report")
+        self.assertEqual(conditions["cold"]["status"], "No sourced report")
+        self.assertEqual(conditions["fog"]["status"], "No sourced report")
+        self.assertFalse(conditions["heat"]["sourced"])
+        self.assertEqual(tickers["disasters"]["items"][0]["source_url"], "http://example.test/quake")
+        self.assertEqual(portal_ops_room.safe_http_url("javascript:alert(1)"), "")
+        self.assertEqual(portal_ops_room.safe_http_url("https://example.test/ok"), "https://example.test/ok")
+        page = self.client.get("/operations")
+        html = page.get_data(as_text=True)
+        self.assertIn("operational-feeds", html)
+
+    def test_lebanon_is_a_full_operations_area(self):
+        uploaded = self._upload(title="Example Lebanon daily", region="Lebanon", doc_type="daily", filename="lebanon.pdf")
+        self.assertEqual(uploaded.status_code, 201, uploaded.get_data(as_text=True))
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "lebanon": {
+                            "rating": "HIGH",
+                            "rating_note": "Example Lebanon picture.",
+                            "pins": [
+                                {
+                                    "id": "lb-1",
+                                    "lat": 33.89,
+                                    "lng": 35.50,
+                                    "label": "Example capital incident",
+                                    "detail": "Fictional unrest report.",
+                                    "kind": "Unrest",
+                                    "rating": "HIGH",
+                                }
+                            ],
+                            "tickers": {
+                                "aviation": {
+                                    "status": "Updated",
+                                    "items": [
+                                        {
+                                            "title": "Example airport road access note",
+                                            "summary": "A fictional airport access update.",
+                                            "source_name": "Example aviation desk",
+                                            "source_url": "https://example.test/lebanon-airport",
+                                        }
+                                    ],
+                                }
+                            },
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        self._login("dawn@example.test", "admin-test-password")
+        payload = self.client.get("/portal/api/operations").get_json()
+        self.assertIn({"id": "lebanon", "name": "Lebanon"}, payload["areas"])
+        lebanon = payload["area_data"]["lebanon"]
+        self.assertEqual(lebanon["rating"], "HIGH")
+        self.assertEqual(lebanon["pins"][0]["id"], "lb-1")
+        self.assertEqual(lebanon["tickers"]["aviation"]["items"][0]["source_url"], "https://example.test/lebanon-airport")
+        self.assertEqual(lebanon["tickers"]["weather"]["label"], "Weather")
+        self.assertEqual(lebanon["tickers"]["disasters"]["label"], "Natural Disasters")
+        slots = [item for item in payload["country_slots"] if item["country"] == "Lebanon"]
+        self.assertTrue(slots)
+        page = self.client.get("/operations").get_data(as_text=True)
+        self.assertIn('data-area="lebanon"', page)
+        self.assertIn('value="lebanon"', page)
 
     def test_viewer_cannot_create_another_viewer(self):
         created = self._create_viewer().get_json()

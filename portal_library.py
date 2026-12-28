@@ -73,6 +73,7 @@ REGION_ALIASES = {
     "mali and cote d'ivoire": "Mali & Côte d'Ivoire",
     "mali & cote d'ivoire": "Mali & Côte d'Ivoire",
     "cuba": "Cuba",
+    "lebanon": "Lebanon",
 }
 REGION_RE = re.compile(r"^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 &'’.,/-]{0,78}$")
 

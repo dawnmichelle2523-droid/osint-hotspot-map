@@ -28,6 +28,7 @@ AREA_IDS = {
     "mali and cote d'ivoire": "mali",
     "saudi arabia": "saudi",
     "cuba": "cuba",
+    "lebanon": "lebanon",
 }
 
 class ClientError(ValueError):
@@ -227,6 +228,7 @@ def country_report_slots(tenant: str) -> list[dict[str, Any]]:
         "Mali & Côte d'Ivoire",
         "Saudi Arabia",
         "Cuba",
+        "Lebanon",
     ]
     extra = sorted(
         {

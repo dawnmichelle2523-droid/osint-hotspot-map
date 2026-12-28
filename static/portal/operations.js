@@ -9,12 +9,13 @@
     mali: [[4.3, -8.6], [25.0, 4.3]],
     saudi: [[16.3, 34.5], [32.2, 55.7]],
     cuba: [[19.5, -85.2], [23.5, -73.8]],
+    lebanon: [[33.05, 35.05], [34.70, 36.65]],
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
   const RING_TEXT = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#F3F7F5" };
 
-  const state = { area: "syria", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "" };
+  const state = { area: "syria", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "", showSteadyFeeds: false };
 
   function $(id) { return document.getElementById(id); }
   function escapeHtml(value) {
@@ -34,7 +35,7 @@
     return state.area === "all" ? "syria" : state.area;
   }
   function areaIds() {
-    return state.area === "all" ? ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba"] : [state.area];
+    return state.area === "all" ? ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon"] : [state.area];
   }
   function areaData(id) {
     return ((state.payload && state.payload.area_data) || {})[id] || {};
@@ -287,6 +288,65 @@
     select.value = current;
   }
 
+  function whenLabel(value) {
+    if (!value) return "";
+    const text = String(value);
+    const date = new Date(text);
+    if (Number.isNaN(date.getTime())) return text;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text) || /T00:00:00Z$/.test(text)) {
+      return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(date);
+    }
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false,
+    }).format(date) + " UK";
+  }
+
+  function safeUrl(value) {
+    const text = String(value || "");
+    return text.indexOf("https://") === 0 || text.indexOf("http://") === 0 ? text : "";
+  }
+
+  function renderOperational() {
+    const root = $("operational-feeds");
+    if (!root) return;
+    const tickers = areaData(selectedArea()).tickers || {};
+    const keys = ["aviation", "travel", "protests", "borders", "utilities", "weather", "disasters", "health"].filter(function (key) {
+      return tickers[key];
+    });
+    const visible = keys.filter(function (key) {
+      return key === "weather" || state.showSteadyFeeds || (((tickers[key] || {}).items) || []).length;
+    });
+    const toggle = '<div class="op-toolbar"><h2>Operational picture</h2><button type="button" class="btn" id="steady-feeds-toggle">' +
+      (state.showSteadyFeeds ? "Hide steady sections" : "Show steady sections") + "</button></div>";
+    const sections = visible.map(function (key) {
+      const block = tickers[key] || {};
+      const items = block.items || [];
+      const ticker = items.length ? items.map(function (item) {
+        return "<span>" + escapeHtml(item.title) + "</span>";
+      }).join("") : "<span>No current items</span>";
+      const conditions = key === "weather" ? ((block.conditions || []).map(function (row) {
+        return '<span class="weather-chip' + (row.sourced ? " is-sourced" : "") + '">' + escapeHtml(row.label) +
+          " · " + escapeHtml(row.status || "No sourced report") + "</span>";
+      }).join("")) : "";
+      const cards = items.length ? items.map(function (item) {
+        const href = safeUrl(item.source_url);
+        const link = href ? '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.source_name || "Source") + "</a>" : '<span class="meta">' + escapeHtml(item.source_name || "Source not linked") + "</span>";
+        return '<article class="op-card"><div class="phead"><strong>' + escapeHtml(item.title) + '</strong><span class="rating-pill">' + escapeHtml(item.status || block.status || "Steady") +
+          "</span></div><p>" + escapeHtml(item.summary) + "</p><p class=\"meta\">" + link + (item.timestamp ? " · " + escapeHtml(whenLabel(item.timestamp)) : "") + "</p></article>";
+      }).join("") : '<p class="meta">Steady. No current items in this section.</p>';
+      return '<section class="card panel op-section"><div class="phead"><h3>' + escapeHtml(block.label || key) + '</h3><span class="rating-pill">' + escapeHtml(block.status || "Steady") +
+        '</span></div>' + (conditions ? '<div class="weather-conditions">' + conditions + "</div>" : "") + '<div class="ticker" tabindex="0" aria-live="off"><div class="ticker-track">' + ticker + ticker + "</div></div><div class=\"op-cards\">" + cards + "</div></section>";
+    }).join("");
+    root.innerHTML = toggle + (sections || '<p class="meta">Steady. No current operational items for this area.</p>');
+    const button = $("steady-feeds-toggle");
+    if (button) {
+      button.addEventListener("click", function () {
+        state.showSteadyFeeds = !state.showSteadyFeeds;
+        renderOperational();
+      });
+    }
+  }
+
   function renderPicture() {
     const payload = state.payload || {};
     $("status-pill").textContent = payload.callout ? "Live operations picture" : "Waiting for data";
@@ -300,6 +360,7 @@
     renderThreats();
     renderPulse();
     renderLists();
+    renderOperational();
     if (payload.demonstration) {
       $("staff-demo").textContent = payload.demonstration.staff_tracking.detail;
       $("journey-demo").textContent = payload.demonstration.journey_monitoring.detail;
