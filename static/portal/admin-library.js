@@ -108,9 +108,11 @@ function renderDocuments(documents) {
           ? '<a class="btn primary" href="/admin/library/' + encodeURIComponent(item.id) + '">Open</a>'
           : '<button class="btn primary" type="button" data-download="' + escapeHtml(item.id) + '">Open</button>') +
         '<button class="btn" type="button" data-download="' + escapeHtml(item.id) + '">Download</button>' +
-        '<button class="btn" type="button" data-hide="' + escapeHtml(item.id) + '">' +
-          (item.hidden_from_operations ? "Show in operations room" : "Hide from operations room") +
-        "</button>" +
+        (document.body.classList.contains("is-readonly")
+          ? ""
+          : '<button class="btn" type="button" data-hide="' + escapeHtml(item.id) + '">' +
+            (item.hidden_from_operations ? "Show in operations room" : "Hide from operations room") +
+            "</button>") +
       "</div>";
     list.appendChild(card);
   });
@@ -286,6 +288,13 @@ document.getElementById("library-upload-form").addEventListener("submit", async 
   }
 });
 
-loadDocuments().catch((error) => {
-  document.getElementById("library-status").textContent = error.message;
-});
+fetch("/portal/api/bootstrap", { credentials: "same-origin" })
+  .then((response) => response.json())
+  .then((payload) => {
+    if (payload.user && payload.user.role === "viewer") document.body.classList.add("is-readonly");
+  })
+  .catch(() => {})
+  .then(() => loadDocuments())
+  .catch((error) => {
+    document.getElementById("library-status").textContent = error.message;
+  });

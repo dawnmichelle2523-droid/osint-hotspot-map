@@ -187,7 +187,7 @@ def portal_login() -> Response:
     if user.get("role") == "admin" and nxt in {"/", "/portal", "/portal/emerald"}:
         nxt = "/portal/admin" if not _host_tenant() else nxt
     if user.get("role") == "viewer":
-        if nxt.startswith("/admin") or nxt.startswith("/portal/admin") or nxt in {"/", "/portal", "/portal/emerald"}:
+        if nxt in {"/", "/portal", "/portal/emerald"}:
             nxt = "/operations"
     if wants_json:
         return jsonify({"ok": True, "role": user["role"], "tenant": user["tenant"], "next": nxt})
@@ -291,7 +291,7 @@ def portal_admin() -> Response:
     user = portal_auth.current_user()
     if user is None:
         return _login_redirect("/portal/admin")
-    if user.get("role") != "admin":
+    if not portal_auth.can_view_admin_backend(user):
         abort(403)
     return _html("admin.html")
 
@@ -300,7 +300,7 @@ def _admin_page_or_login(next_path: str, template: str) -> Response:
     user = portal_auth.current_user()
     if user is None:
         return _login_redirect(next_path)
-    if user.get("role") != "admin":
+    if not portal_auth.can_view_admin_backend(user):
         abort(403)
     return _html(template)
 
@@ -351,6 +351,12 @@ def portal_operations_room() -> Response:
     return _operations_page_or_login(request.path, "operations.html")
 
 
+@portal_bp.get("/operations/commercial")
+@portal_bp.get("/portal/operations/commercial")
+def portal_operations_commercial() -> Response:
+    return _operations_page_or_login(request.path, "operations.html")
+
+
 @portal_bp.get("/operations/reports/<document_id>")
 @portal_bp.get("/portal/operations/reports/<document_id>")
 def portal_operations_report_view(document_id: str) -> Response:
@@ -380,6 +386,21 @@ def operations_room_payload() -> Response:
     payload["country_slots"] = portal_clients.country_report_slots(tenant)
     payload["proposals"] = portal_proposals.list_proposals(tenant)
     response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.get("/portal/api/operations/hormuz")
+@portal_bp.get("/operations/api/hormuz")
+def operations_hormuz_map() -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    if (user or {}).get("role") == "admin":
+        tenant = (request.args.get("tenant") or tenant or "emerald").strip().lower()
+    payload = portal_ops_room.room_payload(tenant, include_picture=False)
+    response = jsonify(payload.get("hormuz") or portal_ops_room.hormuz_map_payload(tenant=tenant))
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -457,7 +478,7 @@ def operations_client_section(slug: str) -> Response:
 @portal_bp.get("/api/v1/ops-room/clients")
 @portal_bp.get("/portal/api/admin/operations/clients")
 def api_list_ops_clients() -> Response:
-    actor, error = _api_key_or_admin()
+    actor, error = _api_key_or_admin_or_viewer()
     if error:
         return error
     tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
@@ -534,7 +555,7 @@ def operations_proposals() -> Response:
 @portal_bp.get("/api/v1/ops-room/proposals")
 @portal_bp.get("/portal/api/admin/operations/proposals")
 def api_list_proposals() -> Response:
-    actor, error = _api_key_or_admin()
+    actor, error = _api_key_or_admin_or_viewer()
     if error:
         return error
     tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
@@ -659,10 +680,21 @@ def _viewer_admin_or_key() -> tuple[dict | None, Response | None]:
     return None, (jsonify({"ok": False, "message": "A portal session or PORTAL_API_KEY is required."}), 401)
 
 
+def _viewer_list_or_key() -> tuple[dict | None, Response | None]:
+    if portal_auth.request_has_api_key():
+        return {"role": "api", "email": "api", "tenant": "emerald"}, None
+    user = portal_auth.current_user()
+    if portal_auth.can_view_admin_backend(user):
+        return user, None
+    if user:
+        return None, (jsonify({"ok": False, "message": "Administrator or viewer access is required."}), 403)
+    return None, (jsonify({"ok": False, "message": "A portal session or PORTAL_API_KEY is required."}), 401)
+
+
 @portal_bp.get("/api/v1/viewers")
 @portal_bp.get("/portal/api/admin/viewers")
 def api_list_viewers() -> Response:
-    actor, error = _viewer_admin_or_key()
+    actor, error = _viewer_list_or_key()
     if error:
         return error
     tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
@@ -731,7 +763,7 @@ def api_reset_viewer(user_id: str) -> Response:
 
 @portal_bp.get("/portal/api/admin/operations/library")
 def api_admin_operations_library() -> Response:
-    actor, error = _api_key_or_admin()
+    actor, error = _api_key_or_admin_or_viewer()
     if error:
         return error
     tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
@@ -766,7 +798,7 @@ def portal_report_view(report_id: str) -> Response:
         abort(404)
     if not portal_auth.user_can_access_tenant(user, report["tenant"]):
         abort(403)
-    if user.get("role") != "admin" and report.get("status") != "published":
+    if not portal_auth.can_view_admin_backend(user) and report.get("status") != "published":
         abort(404)
     return _html("view.html")
 
@@ -782,7 +814,7 @@ def _pdf_response(report_id: str) -> Response:
     if user is not None:
         if not portal_auth.user_can_access_tenant(user, report["tenant"]):
             abort(403)
-        if user.get("role") != "admin" and report.get("status") != "published":
+        if not portal_auth.can_view_admin_backend(user) and report.get("status") != "published":
             abort(404)
     payload = portal_store.read_pdf(report_id)
     if not payload:
@@ -835,13 +867,14 @@ def portal_api_reports() -> Response:
     user = portal_auth.current_user()
     assert user is not None
     tenant = (request.args.get("tenant") or user.get("tenant") or "emerald").strip().lower()
-    if user.get("role") != "admin":
+    if user.get("role") not in {"admin", "viewer"}:
         tenant = user["tenant"]
     if not portal_auth.user_can_access_tenant(user, tenant):
         return jsonify({"ok": False, "message": "This account cannot open that tenant."}), 403
-    include_unpublished = user.get("role") == "admin" and (request.args.get("status") or "") != "published"
+    backend_reader = portal_auth.can_view_admin_backend(user)
+    include_unpublished = backend_reader and (request.args.get("status") or "") != "published"
     status = request.args.get("status") or None
-    if user.get("role") != "admin":
+    if not backend_reader:
         status = "published"
         include_unpublished = False
     reports = portal_store.list_reports(
@@ -852,7 +885,7 @@ def portal_api_reports() -> Response:
         query=request.args.get("q"),
         include_unpublished=include_unpublished or user.get("role") == "admin",
     )
-    if user.get("role") != "admin":
+    if not portal_auth.can_view_admin_backend(user):
         reports = [item for item in reports if item.get("status") == "published"]
     origin = _request_origin()
     return jsonify({"ok": True, "reports": [portal_service.public_report(item, origin) for item in reports]})
@@ -869,8 +902,19 @@ def _api_key_or_admin() -> tuple[dict | None, Response | None]:
     return None, (jsonify({"ok": False, "message": "A portal session or PORTAL_API_KEY is required."}), 401)
 
 
+def _api_key_or_admin_or_viewer() -> tuple[dict | None, Response | None]:
+    if portal_auth.request_has_api_key():
+        return {"role": "api", "email": "api", "tenant": "emerald"}, None
+    user = portal_auth.current_user()
+    if portal_auth.can_view_admin_backend(user):
+        return user, None
+    if user:
+        return None, (jsonify({"ok": False, "message": "Administrator or viewer access is required."}), 403)
+    return None, (jsonify({"ok": False, "message": "A portal session or PORTAL_API_KEY is required."}), 401)
+
+
 def _admin_dispatch_payload() -> Response:
-    actor, error = _api_key_or_admin()
+    actor, error = _api_key_or_admin_or_viewer()
     if error:
         return error
     tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
@@ -887,7 +931,7 @@ def admin_dispatch() -> Response:
 
 
 def _ops_dashboard_payload() -> Response:
-    actor, error = _api_key_or_admin()
+    actor, error = _api_key_or_admin_or_viewer()
     if error:
         return error
     user = actor or {}
@@ -906,7 +950,7 @@ def admin_ops_dashboard() -> Response:
 
 
 def _records_read_payload() -> Response:
-    actor, error = _api_key_or_admin()
+    actor, error = _api_key_or_admin_or_viewer()
     if error:
         return error
     tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
@@ -967,7 +1011,7 @@ def api_replace_portal_records() -> Response:
 
 
 def _library_list_payload() -> Response:
-    actor, error = _api_key_or_admin()
+    actor, error = _api_key_or_admin_or_viewer()
     if error:
         return error
     tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
@@ -1062,7 +1106,7 @@ def _parse_byte_range(header: str, size: int) -> tuple[int, int] | None:
 
 
 def _library_file_response(document_id: str) -> Response:
-    actor, error = _api_key_or_admin()
+    actor, error = _api_key_or_admin_or_viewer()
     if error:
         return error
     loaded = document_library.read_document_bytes(document_id)
@@ -1183,7 +1227,7 @@ def api_complete_library_upload(upload_id: str) -> Response:
 @portal_bp.get("/api/v1/library/<document_id>")
 @portal_bp.get("/portal/api/admin/library/<document_id>")
 def api_get_library_document(document_id: str) -> Response:
-    actor, error = _api_key_or_admin()
+    actor, error = _api_key_or_admin_or_viewer()
     if error:
         return error
     if document_id in {"uploads", "documents"}:
@@ -1338,7 +1382,7 @@ def api_hold_existing(report_id: str) -> Response:
 
 
 @portal_bp.get("/portal/api/admin/overview")
-@portal_auth.require_admin
+@portal_auth.require_admin_read
 def admin_overview() -> Response:
     tenant = (request.args.get("tenant") or "emerald").strip().lower()
     origin = _request_origin()

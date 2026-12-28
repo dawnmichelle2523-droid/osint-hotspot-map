@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en-GB">
 <head>
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin — Emerald Solutions portal</title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
   <link rel="stylesheet" href="/static/portal/portal.css">
 </head>
 <body>
@@ -16,7 +18,7 @@
         <img src="/static/emerald-georiskglobal-dark-horizontal.png" width="1064" height="330" alt="Emerald GeoRiskGlobal">
       </a>
       <div class="top-actions">
-        <a class="btn ghost" href="/operations">Client operations room</a>
+        <a class="btn ghost" href="/operations">Operations room</a>
         <a class="btn ghost" href="/admin/ops">Operations centre</a>
         <a class="btn ghost" href="/admin/reports">Reports dispatch</a>
         <a class="btn ghost" href="/admin/library">Document library</a>
@@ -31,7 +33,7 @@
     </section>
     <div class="tabs" role="tablist">
       <button class="btn" type="button" data-tab="drafts" aria-selected="true">Drafts</button>
-      <button class="btn" type="button" data-tab="upload" aria-selected="false">Upload</button>
+      <button class="btn" type="button" data-tab="upload" aria-selected="false" data-admin-only>Upload</button>
       <button class="btn" type="button" data-tab="subscribers" aria-selected="false">Subscribers</button>
       <button class="btn" type="button" data-tab="logs" aria-selected="false">Delivery logs</button>
       <button class="btn" type="button" data-tab="settings" aria-selected="false">Email settings</button>
@@ -41,7 +43,7 @@
     </div>
     <main id="admin-main">
       <section id="tab-drafts" class="stack"></section>
-      <section id="tab-upload" class="panel hidden" style="padding:18px;">
+      <section id="tab-upload" class="panel hidden" style="padding:18px;" data-admin-only>
         <form id="upload-form" class="stack">
           <label>Title <input name="title" required></label>
           <label>Date <input name="report_date" type="date" required></label>
@@ -63,7 +65,7 @@
         </form>
       </section>
       <section id="tab-subscribers" class="hidden">
-        <form id="subscriber-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
+        <form id="subscriber-form" class="panel stack" style="padding:18px;margin-bottom:14px;" data-admin-only>
           <label>Name <input name="name" maxlength="80" placeholder="Dawn"></label>
           <label>Email <input name="email" type="email" required></label>
           <fieldset>
@@ -98,12 +100,12 @@
           <label>BCC email <input name="bcc_email" id="settings-bcc" type="email" placeholder="dmillyard@emerald-solutions.com"></label>
           <label>Reply-To email <input name="reply_to_email" id="settings-reply" type="email" placeholder="dmillyard@emerald-solutions.com"></label>
           <p class="muted" id="settings-effective"></p>
-          <button class="btn primary" type="submit">Save email settings</button>
+          <button class="btn primary" type="submit" data-admin-only>Save email settings</button>
           <p id="settings-status" class="muted"></p>
         </form>
       </section>
       <section id="tab-viewers" class="hidden">
-        <form id="viewer-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
+        <form id="viewer-form" class="panel stack" style="padding:18px;margin-bottom:14px;" data-admin-only>
           <p class="muted">Create a read-only viewer for the client operations room. A password is never set here. Copy the one-time set-password link, or tick the box to email it.</p>
           <label>Name <input name="display_name" maxlength="80" placeholder="Operations viewer"></label>
           <label>Email <input name="email" type="email" required></label>
@@ -120,7 +122,7 @@
         </div>
       </section>
       <section id="tab-clients" class="hidden">
-        <form id="client-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
+        <form id="client-form" class="panel stack" style="padding:18px;margin-bottom:14px;" data-admin-only>
           <p class="muted">Add or edit a client for the operations room. Areas can include Syria, Deir ez-Zor, Saudi Arabia, Mali &amp; Côte d'Ivoire, Cuba, or another named region.</p>
           <label>Name <input name="name" required maxlength="120"></label>
           <label>Emerald entity <input name="entity" maxlength="120" placeholder="Emerald Solutions Syria"></label>
@@ -140,7 +142,7 @@
         </div>
       </section>
       <section id="tab-proposals" class="hidden">
-        <form id="proposal-form" class="panel stack" style="padding:18px;margin-bottom:14px;">
+        <form id="proposal-form" class="panel stack" style="padding:18px;margin-bottom:14px;" data-admin-only>
           <p class="muted">Update a proposal or RFQ. Leave a field blank until the detail is known. Load a full pack, including nested items and categorised documents, through the API. Attach library document ids for PDF, Word or Excel files.</p>
           <label>Slug <input name="slug" required placeholder="example-proposal"></label>
           <label>Title <input name="title" required></label>
@@ -169,6 +171,7 @@
       </section>
     </main>
   </div>
+  <script src="/static/portal/admin-readonly.js" defer></script>
   <script src="/static/portal/admin.js" defer></script>
 </body>
 </html>

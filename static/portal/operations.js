@@ -15,7 +15,17 @@
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
   const RING_TEXT = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#F3F7F5" };
 
-  const state = { area: "syria", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "", showSteadyFeeds: false };
+  const state = {
+    area: "syria", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "",
+    showSteadyFeeds: false, countryReport: "", assessType: "basic", turnaround: "standard",
+    subscriber: false, siteRate: "visit", siteDays: 1, fullBand: "range",
+  };
+  const COUNTRY_REPORT_LABELS = {
+    daily: "Daily",
+    weekly: "Weekly",
+    monthly: "Monthly",
+    "risk assessment": "Country Threat and Risk Assessment",
+  };
 
   function $(id) { return document.getElementById(id); }
   function escapeHtml(value) {
@@ -75,6 +85,99 @@
     if (name === "risk") renderRisk();
     if (name === "clients") renderClients();
     if (name === "proposals") renderProposals();
+    if (name === "country-reports") renderCountryReports();
+    if (name === "request") updateRequestFee();
+    if (name === "hormuz") renderHormuzMap();
+    const focused = name === "hormuz";
+    if ($("area-filters")) $("area-filters").classList.toggle("hidden", focused);
+    if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", focused || state.area === "all");
+    if ($("headline-ticker")) $("headline-ticker").classList.toggle("hidden", focused);
+    document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
+      chip.classList.toggle("is-active", name === "country-reports" && chip.dataset.countryReport === state.countryReport);
+    });
+  }
+
+  function areaDisplayName() {
+    const match = ((state.payload && state.payload.areas) || []).find(function (item) { return item.id === selectedArea(); });
+    return (match && match.name) || selectedArea();
+  }
+
+  function syncCountryReportTabs() {
+    const nav = $("country-report-tabs");
+    if (!nav) return;
+    const show = state.area !== "all" && state.view !== "hormuz";
+    nav.classList.toggle("hidden", !show);
+    if (!show && state.view === "country-reports") showView("picture");
+  }
+
+  function assessmentMarkup(assessment) {
+    if (!assessment) return "";
+    return '<div class="risk-hero"><div class="score ' + escapeHtml(String(assessment.overall || "").toUpperCase()) + '">' + escapeHtml(assessment.overall) + "</div><div><p>" +
+      escapeHtml(assessment.title) + " · " + escapeHtml(assessment.revision) + "</p><p>Trend: " +
+      escapeHtml(assessment.trend) + " · Next update: " + escapeHtml(assessment.next_update) + "</p><p>" +
+      escapeHtml(assessment.residual) + "</p></div></div><p>" + escapeHtml(assessment.summary) +
+      "</p><h3>Key risks</h3><ul>" + (assessment.key_risks || []).map(function (item) { return "<li>" + escapeHtml(item) + "</li>"; }).join("") +
+      "</ul><h3>Mitigations</h3><ul>" + (assessment.mitigations || []).map(function (item) { return "<li>" + escapeHtml(item) + "</li>"; }).join("") +
+      "</ul><h3>Risk matrix</h3><table><thead><tr><th>Threat</th><th>Rating</th><th>Trend</th><th>Most affected</th></tr></thead><tbody>" +
+      (assessment.matrix || []).map(function (item) {
+        return "<tr><td>" + escapeHtml(item.threat) + '</td><td><span class="rating-pill ' + escapeHtml(String(item.rating || "").toUpperCase()) + '">' + escapeHtml(item.rating) + "</span></td><td>" + escapeHtml(item.trend) + "</td><td>" + escapeHtml(item.areas) + "</td></tr>";
+      }).join("") + "</tbody></table><h3>Risk register</h3><table><thead><tr><th>Risk</th><th>Before controls</th><th>Controls</th><th>After controls</th></tr></thead><tbody>" +
+      (assessment.register || []).map(function (item) {
+        return "<tr><td>" + escapeHtml(item.risk) + '</td><td><span class="rating-pill ' + escapeHtml(String(item.before || "").toUpperCase()) + '">' + escapeHtml(item.before) + '</span></td><td>' + escapeHtml(item.controls) + '</td><td><span class="rating-pill ' + escapeHtml(String(item.after || "").toUpperCase()) + '">' + escapeHtml(item.after) + "</span></td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+
+  function formatGbp(value) {
+    const amount = Math.round(Number(value) || 0);
+    return "£" + amount.toLocaleString("en-GB");
+  }
+
+  function requestQuote() {
+    let low = 600;
+    let high = 600;
+    let desk = true;
+    let fromPrice = false;
+    let label = "Basic trip assessment";
+    if (state.assessType === "full") {
+      label = "Full country or deployment assessment";
+      if (state.fullBand === "low") { low = 1800; high = 1800; }
+      else if (state.fullBand === "high") { low = 2400; high = 2400; }
+      else { low = 1800; high = 2400; }
+    } else if (state.assessType === "site") {
+      desk = false;
+      if (state.siteRate === "day") {
+        const days = Math.max(1, Number(state.siteDays) || 1);
+        low = 650 * days;
+        high = low;
+        label = "Site assessment · £650/day × " + days;
+      } else {
+        low = 2500;
+        high = 2500;
+        fromPrice = true;
+        label = "Site assessment";
+      }
+    }
+    if (state.subscriber) {
+      low *= 0.9;
+      high *= 0.9;
+    }
+    if (state.turnaround === "urgent" && desk) {
+      low *= 1.5;
+      high *= 1.5;
+    }
+    const fee = low === high
+      ? ((fromPrice ? "From " : "") + formatGbp(low))
+      : (formatGbp(low) + "–" + formatGbp(high));
+    return { label: label, fee: fee, desk: desk, fromPrice: fromPrice, travel: state.assessType === "site" };
+  }
+
+  function updateRequestFee() {
+    const quote = requestQuote();
+    if ($("request-fee")) $("request-fee").textContent = "Calculated fee: " + quote.fee + (quote.travel ? " plus travel" : "");
+    if ($("request-submit")) $("request-submit").textContent = "Pay per assessment · Checkout preview · " + quote.fee;
+    if ($("site-rate-wrap")) $("site-rate-wrap").classList.toggle("hidden", state.assessType !== "site");
+    if ($("full-band-wrap")) $("full-band-wrap").classList.toggle("hidden", state.assessType !== "full");
+    if ($("site-days-wrap")) $("site-days-wrap").classList.toggle("hidden", !(state.assessType === "site" && state.siteRate === "day"));
   }
 
   function renderRing() {
@@ -126,6 +229,81 @@
     }).join("");
   }
 
+  function tickerTone(kind, rating) {
+    const level = String(rating || "").toUpperCase();
+    const key = String(kind || "").toLowerCase();
+    if (level === "EXTREME" || level === "HIGH" || /security|alert|conflict|crime|attack/.test(key)) return "high";
+    if (level === "MEDIUM" || /advisory|protest|aviation|notam|travel/.test(key)) return "amber";
+    if (/weather|maritime|flood|storm|heat|fog/.test(key)) return "sky";
+    if (/utilit|border|health|steady|normal/.test(key) || level === "LOW") return "teal";
+    return "gold";
+  }
+
+  function tickerItemHtml(item) {
+    const tone = tickerTone(item.kind || item.category || item.section, item.rating || item.status);
+    const href = safeUrl(item.source_url);
+    const pill = item.rating || item.status || item.kind || item.category || "Update";
+    const source = item.source_name || item.source || "";
+    const link = href
+      ? '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(source || "Source") + "</a>"
+      : (source ? '<span class="ticker-source">' + escapeHtml(source) + "</span>" : "");
+    return '<span class="ticker-item"><span class="ticker-pill ' + tone + '">' + escapeHtml(pill) +
+      '</span><span class="ticker-title">' + escapeHtml(item.title) + "</span>" + link + "</span>";
+  }
+
+  function bindTickerPause(root) {
+    (root || document).querySelectorAll(".ticker").forEach(function (ticker) {
+      if (ticker.dataset.pauseBound) return;
+      ticker.dataset.pauseBound = "1";
+      const pause = function () { ticker.classList.add("is-paused"); };
+      const resume = function () { ticker.classList.remove("is-paused"); };
+      ticker.addEventListener("pointerdown", pause);
+      ticker.addEventListener("pointerup", resume);
+      ticker.addEventListener("pointercancel", resume);
+      ticker.addEventListener("touchstart", pause, { passive: true });
+      ticker.addEventListener("touchend", resume);
+    });
+  }
+
+  function renderHeadlineTicker() {
+    const track = $("headline-ticker-track");
+    if (!track) return;
+    const rows = [];
+    collect("headlines").forEach(function (item) {
+      rows.push({
+        title: item.title,
+        source: item.source,
+        kind: "Desk finding",
+        rating: areaData(selectedArea()).rating,
+        status: "Verified",
+      });
+    });
+    (((state.payload || {}).live || {}).events || []).forEach(function (event) {
+      if (!matchArea(event.areas)) return;
+      rows.push({
+        title: event.title,
+        source_name: event.source_name,
+        source_url: event.source_url,
+        kind: event.category || event.section || "Live report",
+        rating: event.rating,
+        status: event.rating || "Live",
+      });
+    });
+    (((state.payload || {}).alerts || []).forEach(function (alert) {
+      if (state.area !== "all" && alert.area && alert.area !== state.area) return;
+      rows.push({
+        title: alert.title,
+        kind: "Alert",
+        rating: "HIGH",
+        status: "Alert",
+        source: alert.when,
+      });
+    }));
+    const items = rows.length ? rows.map(tickerItemHtml).join("") : '<span class="ticker-item"><span class="ticker-pill steady">Steady</span> No current headlines for this area</span>';
+    track.innerHTML = items + items;
+    bindTickerPause($("headline-ticker"));
+  }
+
   function renderHeadlines() {
     const rows = collect("headlines").slice(0, 3);
     $("headline-list").innerHTML = rows.map(function (item, index) {
@@ -133,6 +311,7 @@
         escapeHtml(item.source || "Desk finding") + "</span><h4>" + escapeHtml(item.title) + "</h4><p>" +
         escapeHtml(item.detail) + "</p></div></article>";
     }).join("") || '<p class="meta">No headlines for this area.</p>';
+    renderHeadlineTicker();
   }
 
   function renderWatch() {
@@ -238,6 +417,52 @@
     state.maps[id] = map;
     return map;
   }
+  function hormuzPopup(item) {
+    const href = safeUrl(item.source_url);
+    const source = href
+      ? '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.source_name || "Source") + "</a>"
+      : escapeHtml(item.source_name || "Source not linked");
+    return "<strong>" + escapeHtml(item.title) + "</strong><br>" +
+      escapeHtml(whenLabel(item.date) || item.date || "Date not stated") + "<br>" +
+      escapeHtml(item.location || "Location not stated") + "<br>" +
+      escapeHtml(item.severity || "Severity not stated") + "<br>" +
+      escapeHtml(item.summary || "") + "<br>" + source;
+  }
+
+  async function renderHormuzMap() {
+    const map = ensureMap("room-map-hormuz");
+    if (!map) return;
+    map.verified.clearLayers();
+    map.live.clearLayers();
+    const response = await fetch("/portal/api/operations/hormuz", { credentials: "same-origin" });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) {
+      if ($("hormuz-detail")) $("hormuz-detail").textContent = "The Strait of Hormuz map could not be loaded.";
+      return;
+    }
+    state.hormuz = payload;
+    (payload.incidents || []).forEach(function (item) {
+      const layer = item.layer === "verified" ? "verified" : "live";
+      const marker = L.marker([item.lat, item.lng], { icon: pinIcon(layer, item.severity), title: item.title });
+      marker.bindPopup(hormuzPopup(item));
+      marker.on("click", function () {
+        if ($("hormuz-detail")) {
+          $("hormuz-detail").textContent = [item.title, whenLabel(item.date) || item.date, item.location, item.severity, item.summary, item.source_name || item.source_url].filter(Boolean).join(" — ");
+        }
+      });
+      marker.addTo(layer === "verified" ? map.verified : map.live);
+    });
+    if ($("hormuz-count")) $("hormuz-count").textContent = (payload.count || 0) + ((payload.count === 1) ? " incident" : " incidents");
+    if ($("hormuz-range")) $("hormuz-range").textContent = "Last 3 months · " + (payload.from || "") + " to " + (payload.to || "");
+    if ($("hormuz-meta")) $("hormuz-meta").textContent = "Live security incidents · last 3 months";
+    const fit = function () {
+      map.invalidateSize();
+      map.setView(payload.center || [26.55, 56.25], payload.zoom || 8);
+    };
+    fit();
+    setTimeout(fit, 80);
+  }
+
   function renderMap(id) {
     const map = ensureMap(id);
     if (!map) return;
@@ -322,8 +547,15 @@
       const block = tickers[key] || {};
       const items = block.items || [];
       const ticker = items.length ? items.map(function (item) {
-        return "<span>" + escapeHtml(item.title) + "</span>";
-      }).join("") : "<span>No current items</span>";
+        return tickerItemHtml({
+          title: item.title,
+          source_name: item.source_name,
+          source_url: item.source_url,
+          kind: key,
+          status: item.status || block.status,
+          rating: item.rating,
+        });
+      }).join("") : '<span class="ticker-item"><span class="ticker-pill teal">Steady</span> No current items</span>';
       const conditions = key === "weather" ? ((block.conditions || []).map(function (row) {
         return '<span class="weather-chip' + (row.sourced ? " is-sourced" : "") + '">' + escapeHtml(row.label) +
           " · " + escapeHtml(row.status || "No sourced report") + "</span>";
@@ -338,6 +570,7 @@
         '</span></div>' + (conditions ? '<div class="weather-conditions">' + conditions + "</div>" : "") + '<div class="ticker" tabindex="0" aria-live="off"><div class="ticker-track">' + ticker + ticker + "</div></div><div class=\"op-cards\">" + cards + "</div></section>";
     }).join("");
     root.innerHTML = toggle + (sections || '<p class="meta">Steady. No current operational items for this area.</p>');
+    bindTickerPause(root);
     const button = $("steady-feeds-toggle");
     if (button) {
       button.addEventListener("click", function () {
@@ -573,7 +806,6 @@
   }
 
   function renderRisk() {
-    const area = selectedArea() === "syria" && state.area === "all" ? "saudi" : selectedArea();
     const assessment = ((state.payload || {}).assessments || {})[state.area === "all" ? "saudi" : state.area];
     $("risk-subtitle").textContent = assessment ? (assessment.issued || "") : "Select an area";
     if (!assessment) {
@@ -582,20 +814,43 @@
       return;
     }
     $("risk-empty").classList.add("hidden");
-    $("risk-body").innerHTML =
-      '<div class="risk-hero"><div class="score ' + escapeHtml(String(assessment.overall || "").toUpperCase()) + '">' + escapeHtml(assessment.overall) + "</div><div><p>" +
-      escapeHtml(assessment.title) + " · " + escapeHtml(assessment.revision) + "</p><p>Trend: " +
-      escapeHtml(assessment.trend) + " · Next update: " + escapeHtml(assessment.next_update) + "</p><p>" +
-      escapeHtml(assessment.residual) + "</p></div></div><p>" + escapeHtml(assessment.summary) +
-      "</p><h3>Key risks</h3><ul>" + (assessment.key_risks || []).map(function (item) { return "<li>" + escapeHtml(item) + "</li>"; }).join("") +
-      "</ul><h3>Mitigations</h3><ul>" + (assessment.mitigations || []).map(function (item) { return "<li>" + escapeHtml(item) + "</li>"; }).join("") +
-      "</ul><h3>Risk matrix</h3><table><thead><tr><th>Threat</th><th>Rating</th><th>Trend</th><th>Most affected</th></tr></thead><tbody>" +
-      (assessment.matrix || []).map(function (item) {
-        return "<tr><td>" + escapeHtml(item.threat) + '</td><td><span class="rating-pill ' + escapeHtml(String(item.rating || "").toUpperCase()) + '">' + escapeHtml(item.rating) + "</span></td><td>" + escapeHtml(item.trend) + "</td><td>" + escapeHtml(item.areas) + "</td></tr>";
-      }).join("") + "</tbody></table><h3>Risk register</h3><table><thead><tr><th>Risk</th><th>Before controls</th><th>Controls</th><th>After controls</th></tr></thead><tbody>" +
-      (assessment.register || []).map(function (item) {
-        return "<tr><td>" + escapeHtml(item.risk) + '</td><td><span class="rating-pill ' + escapeHtml(String(item.before || "").toUpperCase()) + '">' + escapeHtml(item.before) + '</span></td><td>' + escapeHtml(item.controls) + '</td><td><span class="rating-pill ' + escapeHtml(String(item.after || "").toUpperCase()) + '">' + escapeHtml(item.after) + "</span></td></tr>";
-      }).join("") + "</tbody></table>";
+    $("risk-body").innerHTML = assessmentMarkup(assessment);
+  }
+
+  async function renderCountryReports() {
+    const country = areaDisplayName();
+    const kind = state.countryReport || "daily";
+    const label = COUNTRY_REPORT_LABELS[kind] || kind;
+    $("country-report-title").textContent = country + " · " + label;
+    $("country-report-meta").textContent = "Reports for the selected country";
+    const assessmentRoot = $("country-report-assessment");
+    if (kind === "risk assessment") {
+      const assessment = ((state.payload || {}).assessments || {})[selectedArea()];
+      if (assessment) {
+        assessmentRoot.classList.remove("hidden");
+        assessmentRoot.innerHTML = "<h3>Structured weekly risk assessment</h3>" + assessmentMarkup(assessment);
+      } else {
+        assessmentRoot.classList.remove("hidden");
+        assessmentRoot.innerHTML = '<p class="empty">No structured weekly risk assessment has been filed for this country.</p>';
+      }
+    } else {
+      assessmentRoot.classList.add("hidden");
+      assessmentRoot.innerHTML = "";
+    }
+    const params = new URLSearchParams();
+    params.set("region", country);
+    params.set("type", kind);
+    params.set("page_size", "40");
+    const response = await fetch("/portal/api/operations/library?" + params.toString(), { credentials: "same-origin" });
+    const listing = await response.json();
+    if (!response.ok || !listing.ok) {
+      $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
+      return;
+    }
+    const documents = listing.documents || [];
+    $("country-report-list").innerHTML = documents.length
+      ? documents.map(function (item) { return coverCard(item, item.client || ""); }).join("")
+      : '<p class="empty">No ' + escapeHtml(label.toLowerCase()) + " reports have been issued for " + escapeHtml(country) + ".</p>";
   }
 
   async function load() {
@@ -610,7 +865,10 @@
     renderPicture();
     if (state.view === "reports") renderReports();
     if (state.view === "risk") renderRisk();
+    if (state.view === "country-reports") renderCountryReports();
     if (state.view === "map") renderMap("room-map-full");
+    if (state.view === "hormuz") renderHormuzMap();
+    syncCountryReportTabs();
   }
 
   document.querySelectorAll(".tabs .tab").forEach(function (button) {
@@ -623,9 +881,18 @@
         chip.classList.toggle("is-active", chip === button);
       });
       renderPicture();
+      syncCountryReportTabs();
       if (state.view === "map") renderMap("room-map-full");
       if (state.view === "reports") renderReports();
       if (state.view === "risk") renderRisk();
+      if (state.view === "country-reports") renderCountryReports();
+    });
+  });
+  document.querySelectorAll("#country-report-tabs .chip").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (state.area === "all") return;
+      state.countryReport = button.dataset.countryReport;
+      showView("country-reports");
     });
   });
   document.querySelectorAll("#report-tabs .chip").forEach(function (button) {
@@ -657,16 +924,83 @@
       escapeHtml(form.destination.value) + "</strong><span>Current area rating: " + escapeHtml(area.rating || "No rating stated") +
       ". " + escapeHtml(area.movement || area.rating_note || area.outlook || "Use the latest brief before travel.") + "</span></article>";
   });
+  document.querySelectorAll("#assessment-types .assess-card").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.assessType = button.dataset.assess;
+      document.querySelectorAll("#assessment-types .assess-card").forEach(function (card) {
+        const active = card === button;
+        card.classList.toggle("is-active", active);
+        card.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      updateRequestFee();
+    });
+  });
+  document.querySelectorAll("#turnaround-toggle .chip").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.turnaround = button.dataset.turnaround;
+      document.querySelectorAll("#turnaround-toggle .chip").forEach(function (chip) {
+        chip.classList.toggle("is-active", chip === button);
+      });
+      updateRequestFee();
+    });
+  });
+  document.querySelectorAll("#site-rate-toggle .chip").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.siteRate = button.dataset.siteRate;
+      document.querySelectorAll("#site-rate-toggle .chip").forEach(function (chip) {
+        chip.classList.toggle("is-active", chip === button);
+      });
+      updateRequestFee();
+    });
+  });
+  document.querySelectorAll("#full-band-toggle .chip").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.fullBand = button.dataset.fullBand;
+      document.querySelectorAll("#full-band-toggle .chip").forEach(function (chip) {
+        chip.classList.toggle("is-active", chip === button);
+      });
+      updateRequestFee();
+    });
+  });
+  $("subscriber-discount").addEventListener("change", function () {
+    state.subscriber = $("subscriber-discount").checked;
+    updateRequestFee();
+  });
+  $("site-days").addEventListener("input", function () {
+    state.siteDays = $("site-days").value;
+    updateRequestFee();
+  });
   $("request-form").addEventListener("submit", function (event) {
     event.preventDefault();
-    $("request-status").textContent = "Request prepared on this screen only. Nothing has been sent.";
+    const form = event.currentTarget;
+    const quote = requestQuote();
+    $("request-status").textContent = "Checkout preview prepared on this screen only. No card has been charged and no email has been sent.";
+    $("request-summary").classList.remove("hidden");
+    $("request-summary").innerHTML =
+      "<h3>Order summary · checkout preview</h3>" +
+      "<p><strong>Assessment</strong> " + escapeHtml(quote.label) + "</p>" +
+      "<p><strong>Turnaround</strong> " + escapeHtml(state.turnaround === "urgent" ? "Urgent 24-hour turnaround" : "Standard") + "</p>" +
+      "<p><strong>Subscriber discount</strong> " + (state.subscriber ? "Existing subscriber · 10% off" : "Not applied") + "</p>" +
+      "<p><strong>Area or site</strong> " + escapeHtml(form.site.value) + "</p>" +
+      "<p><strong>Purpose</strong> " + escapeHtml(form.purpose.value) + "</p>" +
+      (form.notes.value ? "<p><strong>Notes</strong> " + escapeHtml(form.notes.value) + "</p>" : "") +
+      "<p class=\"fee-live\"><strong>Preview fee</strong> " + escapeHtml(quote.fee) + (quote.travel ? " plus travel" : "") + "</p>" +
+      "<p class=\"meta\">All prices in GBP, excluding VAT and travel expenses. Billing is not connected. This preview does not charge a card or send email.</p>";
   });
+  if ($("commercial-to-request")) {
+    $("commercial-to-request").addEventListener("click", function () { showView("request"); });
+  }
   fetch("/portal/api/bootstrap", { credentials: "same-origin" }).then(function (response) { return response.json(); }).then(function (payload) {
-    if (payload.user && payload.user.role === "admin") $("admin-ops-link").hidden = false;
+    if (payload.user && (payload.user.role === "admin" || payload.user.role === "viewer")) $("admin-ops-link").hidden = false;
   }).catch(function () {});
 
   document.querySelector('#area-filters [data-area="syria"]').classList.add("is-active");
   document.querySelector('#area-filters [data-area="all"]').classList.remove("is-active");
+  if (location.pathname.indexOf("/operations/commercial") >= 0 || location.hash === "#view-commercial" || location.hash === "#commercial") {
+    showView("commercial");
+  }
+  syncCountryReportTabs();
+  updateRequestFee();
   tickClocks();
   setInterval(tickClocks, 1000);
   load();

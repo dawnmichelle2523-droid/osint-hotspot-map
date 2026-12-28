@@ -77,6 +77,8 @@ textarea { min-height: 96px; resize: vertical; }
   border-radius: 999px; background: #0A241C; border: 1px solid var(--line);
   color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: 0.04em;
 }
+.readonly-badge { background: rgba(230, 195, 106, 0.12); color: var(--warn); border-color: rgba(230, 195, 106, 0.35); }
+body.is-readonly [data-admin-only] { display: none !important; }
 .headlines { margin: 0; padding-left: 18px; color: var(--ink); }
 .headlines li { margin: 0 0 6px; }
 .card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }

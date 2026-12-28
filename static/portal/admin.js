@@ -1,6 +1,10 @@
 (function () {
   const tabs = document.querySelectorAll("[data-tab]");
-  const state = { reports: [], subscribers: [], logs: [], regions: [], tiers: [], settings: {}, viewers: [] };
+  const state = { reports: [], subscribers: [], logs: [], regions: [], tiers: [], settings: {}, viewers: [], readOnly: false };
+
+  function isReadOnly() {
+    return state.readOnly || document.body.classList.contains("is-readonly");
+  }
 
   function showTab(name) {
     tabs.forEach(function (button) {
@@ -57,22 +61,24 @@
       meta.textContent = [report.status, report.tier, report.region, report.report_date].join(" · ");
       const actions = document.createElement("div");
       actions.className = "card-actions";
-      const publish = document.createElement("button");
-      publish.className = "btn primary";
-      publish.type = "button";
-      publish.textContent = "Publish";
-      publish.addEventListener("click", function () { publishReport(report.id); });
-      const hold = document.createElement("button");
-      hold.className = "btn";
-      hold.type = "button";
-      hold.textContent = "Hold";
-      hold.addEventListener("click", function () { holdReport(report.id); });
+      if (!isReadOnly()) {
+        const publish = document.createElement("button");
+        publish.className = "btn primary";
+        publish.type = "button";
+        publish.textContent = "Publish";
+        publish.addEventListener("click", function () { publishReport(report.id); });
+        const hold = document.createElement("button");
+        hold.className = "btn";
+        hold.type = "button";
+        hold.textContent = "Hold";
+        hold.addEventListener("click", function () { holdReport(report.id); });
+        actions.appendChild(publish);
+        actions.appendChild(hold);
+      }
       const view = document.createElement("a");
       view.className = "btn ghost";
       view.href = "/portal/reports/" + encodeURIComponent(report.id);
       view.textContent = "View PDF";
-      actions.appendChild(publish);
-      actions.appendChild(hold);
       actions.appendChild(view);
       card.appendChild(title);
       card.appendChild(meta);
@@ -91,12 +97,14 @@
       tr.children[1].textContent = item.email;
       tr.children[2].textContent = (item.regions || []).join(", ") || "All";
       tr.children[3].textContent = (item.tiers || []).join(", ") || "All";
-      const button = document.createElement("button");
-      button.className = "btn danger";
-      button.type = "button";
-      button.textContent = "Remove";
-      button.addEventListener("click", function () { removeSubscriber(item.id); });
-      tr.children[4].appendChild(button);
+      if (!isReadOnly()) {
+        const button = document.createElement("button");
+        button.className = "btn danger";
+        button.type = "button";
+        button.textContent = "Remove";
+        button.addEventListener("click", function () { removeSubscriber(item.id); });
+        tr.children[4].appendChild(button);
+      }
       rows.appendChild(tr);
     });
   }
@@ -126,18 +134,20 @@
       tr.children[1].textContent = item.email;
       tr.children[2].textContent = item.disabled ? "Disabled" : "Active";
       const actions = document.createElement("div");
-      const toggle = document.createElement("button");
-      toggle.className = "btn";
-      toggle.type = "button";
-      toggle.textContent = item.disabled ? "Enable" : "Disable";
-      toggle.addEventListener("click", function () { toggleViewer(item.id, item.disabled); });
-      const reset = document.createElement("button");
-      reset.className = "btn";
-      reset.type = "button";
-      reset.textContent = "Reset password";
-      reset.addEventListener("click", function () { resetViewer(item.id); });
-      actions.appendChild(toggle);
-      actions.appendChild(reset);
+      if (!isReadOnly()) {
+        const toggle = document.createElement("button");
+        toggle.className = "btn";
+        toggle.type = "button";
+        toggle.textContent = item.disabled ? "Enable" : "Disable";
+        toggle.addEventListener("click", function () { toggleViewer(item.id, item.disabled); });
+        const reset = document.createElement("button");
+        reset.className = "btn";
+        reset.type = "button";
+        reset.textContent = "Reset password";
+        reset.addEventListener("click", function () { resetViewer(item.id); });
+        actions.appendChild(toggle);
+        actions.appendChild(reset);
+      }
       tr.children[3].appendChild(actions);
       rows.appendChild(tr);
     });
@@ -431,6 +441,8 @@
   async function boot() {
     const response = await fetch("/portal/api/bootstrap?tenant=emerald", { credentials: "same-origin" });
     const payload = await response.json();
+    state.readOnly = !!(payload.user && payload.user.role === "viewer");
+    if (state.readOnly) document.body.classList.add("is-readonly");
     state.regions = payload.regions || [];
     state.tiers = payload.tiers || [];
     fillSelect(document.getElementById("upload-region"), state.regions);

@@ -29,6 +29,7 @@ AREAS: tuple[tuple[str, str], ...] = (
     ("saudi", "Saudi Arabia"),
     ("cuba", "Cuba"),
     ("lebanon", "Lebanon"),
+    ("hormuz", "Strait of Hormuz"),
 )
 AREA_IDS = tuple(item[0] for item in AREAS)
 AREA_NAMES = {item[0]: item[1] for item in AREAS}
@@ -49,6 +50,11 @@ AREA_ALIASES = {
     "saudi arabia": "saudi",
     "cuba": "cuba",
     "lebanon": "lebanon",
+    "hormuz": "hormuz",
+    "strait of hormuz": "hormuz",
+    "strait of hormuz / gulf": "hormuz",
+    "persian gulf": "hormuz",
+    "gulf of oman": "hormuz",
 }
 
 AREA_SECTIONS = (
@@ -270,6 +276,11 @@ def _clean_pin(item: object, area_id: str) -> dict[str, Any] | None:
         "rating": _text(item.get("rating"), 40),
         "area": area_id,
         "layer": "verified",
+        "timestamp": _text(item.get("timestamp") or item.get("when") or item.get("date"), 40),
+        "place": _text(item.get("place") or item.get("location"), MAX_LABEL),
+        "summary": _text(item.get("summary") or item.get("detail")),
+        "source_url": _text(item.get("source_url") or item.get("url"), 400),
+        "source_name": _text(item.get("source_name") or item.get("source"), 120),
     }
 
 
@@ -391,7 +402,7 @@ def _normalise_areas(raw: object) -> dict[str, dict[str, Any]]:
         area_id = _area_id(key)
         if area_id is None:
             raise OpsError(
-                "Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba or lebanon."
+                "Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon or hormuz."
             )
         patches[area_id] = _clean_area_patch(area_id, value)
     return patches
@@ -440,7 +451,7 @@ def merge_snapshot(current: dict[str, Any] | None, payload: dict[str, Any]) -> d
     area_patches = _normalise_areas(payload.get("areas"))
     shorthand_area = _area_id(payload.get("area")) if payload.get("area") else None
     if payload.get("area") and shorthand_area is None:
-        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba or lebanon.")
+        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon or hormuz.")
     if shorthand_area:
         shorthand = {key: payload[key] for key in AREA_SECTIONS if key in payload}
         if shorthand:
@@ -730,6 +741,11 @@ def classify_live_event(event: dict[str, Any]) -> list[str]:
         if any(token in haystack for token in ("lebanon", "beirut", "israel", "gaza", "hormuz", "red sea", "jordan")):
             if "me" not in areas:
                 areas.append("me")
+    if any(token in haystack for token in ("hormuz", "persian gulf", "arabian gulf", "gulf of oman", "strait of hormuz")):
+        if "hormuz" not in areas:
+            areas.append("hormuz")
+        if "me" not in areas:
+            areas.append("me")
     # Preserve order and uniqueness.
     seen: set[str] = set()
     ordered = []

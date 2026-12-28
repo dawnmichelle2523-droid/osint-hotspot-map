@@ -94,7 +94,7 @@ class PwaTests(unittest.TestCase):
             self.assertIn('href="/static/manifest.webmanifest"', html, path)
             self.assertIn('name="theme-color" content="#0b1120"', html, path)
             self.assertIn('name="apple-mobile-web-app-capable" content="yes"', html, path)
-            self.assertIn('href="/static/icons/apple-touch-icon.png"', html, path)
+            self.assertIn('href="/static/apple-touch-icon.png?v=6"', html, path)
             self.assertIn('src="/static/pwa-register.js"', html, path)
             page.close()
 
@@ -110,14 +110,26 @@ class PwaTests(unittest.TestCase):
         ico = ROOT / "static" / "favicon.ico"
         self.assertTrue(ico.is_file())
         self.assertGreater(ico.stat().st_size, 100)
+        payload = ico.read_bytes()
+        self.assertEqual(int.from_bytes(payload[4:6], "little"), 3)
+        sizes = []
+        for index in range(3):
+            offset = 6 + index * 16
+            sizes.append((payload[offset] or 256, payload[offset + 1] or 256))
+        self.assertEqual(sizes, [(16, 16), (32, 32), (48, 48)])
         page = self.client.get("/")
         try:
             self.assertEqual(page.status_code, 200)
             html = page.get_data(as_text=True)
         finally:
             page.close()
-        self.assertIn('href="/static/favicon.ico?v=5"', html)
-        self.assertIn('href="/static/favicon.png?v=5"', html)
+        self.assertIn('href="/static/favicon.ico?v=6"', html)
+        self.assertIn('href="/static/favicon-32x32.png?v=6"', html)
+        self.assertIn('href="/static/apple-touch-icon.png?v=6"', html)
+        with Image.open(ROOT / "static" / "favicon-32x32.png") as favicon32:
+            self.assertEqual(favicon32.size, (32, 32))
+        with Image.open(ROOT / "static" / "apple-touch-icon.png") as touch_root:
+            self.assertEqual(touch_root.size, (180, 180))
         self.assertIn("GeoRiskGlobal", html)
         self.assertNotIn("GeoRiskIntel", html)
 

@@ -450,7 +450,7 @@
       return;
     }
     if (response.status === 403) {
-      $("dispatch-status").textContent = "Administrator access is required.";
+      $("dispatch-status").textContent = "Administrator or viewer access is required.";
       return;
     }
     const payload = await response.json();

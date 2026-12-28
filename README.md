@@ -23,6 +23,7 @@ The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071
 | Reports dispatch | `/admin/reports` or `/admin/dispatch` |
 | Operations centre | `/admin/ops` or `/admin/dashboard` |
 | Client operations room | `/operations` or `/portal/operations` |
+| Commercial model | `/operations/commercial` |
 | Document library | `/admin/library` |
 | Publish API | `POST /api/v1/reports` |
 | Private document library | `POST /api/v1/library` and `POST /api/v1/library/uploads` |
@@ -53,6 +54,16 @@ The portal sign-in page links to **Forgot or set password**. A request for the a
 ### Client operations room
 
 `/operations` is the read-only client operations room. A viewer account lands here after sign-in. Dawn can open it too. The room shows the live map, daily picture, report library, weekly risk assessment, journey check and a request panel. It does not send email, publish to the client library, or create subscribers.
+
+The Strait of Hormuz tab is a live security-incident map for the Persian Gulf and Gulf of Oman. Desk pins posted under area `hormuz` and matching live reports from the last 3 months appear there. `GET /portal/api/operations/hormuz` returns that map payload.
+
+When a country is selected, Daily, Weekly, Monthly and Country Threat and Risk Assessment tabs open that country's matching reports. Each report opens inline at `/operations/reports/<document_id>`. The Country Threat and Risk Assessment tab also shows the structured weekly assessment when one has been filed.
+
+The Request assessment tab is a pay-per-assessment checkout preview. Basic trip assessment is £600. Full country or deployment assessment is £1,800–£2,400. Site assessment is from £2,500, or £650/day plus travel. Urgent 24-hour turnaround adds 50% to the desk assessment fee, subject to availability. Existing subscribers receive 10% off custom risk assessments. The preview does not charge a card or send email. All figures are GBP, excluding VAT and travel expenses.
+
+The Commercial model tab, also at `/operations/commercial`, lists the Country, Regional, Global and Enterprise subscription tiers, the same pay-per-assessment rates, add-ons, and public market benchmarks.
+
+Viewer accounts can open the back-end pages at `/admin`, `/admin/ops`, `/admin/reports`, `/admin/dispatch`, `/admin/library` and `/admin/library/<document_id>` in read-only mode, and can read the matching GET APIs. Uploading, sending, editing and deleting remain administrator-only. A viewer still lands on `/operations` after sign-in unless the sign-in request named an `/admin` path.
 
 The report library lists every private-library document by default, including documents filed for a named client. Dawn can hide an individual document from the operations room on `/admin/library`. Hidden documents are refused on listing and file download.
 
@@ -121,7 +132,7 @@ curl -X POST https://emerald-georisk.com/api/v1/ops-snapshot \
   -d '{"mode":"merge","area":"dez","rating":"High","headlines":[{"title":"Example headline","detail":"Example detail","source":"Desk notes"}]}'
 ```
 
-`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored snapshot. Partial updates may include any of `as_of`, `snapshot_label`, `callout`, `desks`, `schedule`, `platform`, or `areas`. Area ids are `syria`, `dez`, `me`, `iraq`, `sudan`, `mali` and `saudi`. Inside an area, send only the fields that changed: `rating`, `rating_note`, `ratings`, `headlines`, `counts`, `trend`, `pins`, `triggers`, `air`. A shorthand form also accepts `"area": "syria"` plus those fields at the top level.
+`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored snapshot. Partial updates may include any of `as_of`, `snapshot_label`, `callout`, `desks`, `schedule`, `platform`, or `areas`. Area ids are `syria`, `dez`, `me`, `iraq`, `sudan`, `mali`, `saudi`, `cuba`, `lebanon` and `hormuz`. Inside an area, send only the fields that changed: `rating`, `rating_note`, `ratings`, `headlines`, `counts`, `trend`, `pins`, `triggers`, `air`. A shorthand form also accepts `"area": "syria"` plus those fields at the top level.
 
 ### Records-only sent items and distribution lists
 
