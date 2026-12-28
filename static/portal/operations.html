@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;650;700;800&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/portal/operations.css">
+  <script src="/static/portal/country-silhouettes.js"></script>
 </head>
 <body class="ops-room">
   <a class="skip" href="#room-main">Skip to operations room</a>
@@ -36,6 +37,9 @@
         <span class="bell-dot" id="alert-bell-dot"></span>
       </button>
       <div class="top-actions">
+        <label class="client-switcher hidden" id="client-switcher-wrap">Client
+          <select id="client-switcher" aria-label="Client home"></select>
+        </label>
         <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
         <a class="btn ghost" id="admin-ops-link" href="/admin" hidden>Operator view</a>
         <a class="btn ghost" href="/portal/logout">Sign out</a>
@@ -92,12 +96,24 @@
         <div class="card skeleton-card short"></div>
       </div>
       <div id="room-ready" hidden>
+      <div id="home-screen">
       <section class="card exec-strip" id="exec-strip" aria-label="Executive overview"></section>
-      <section class="card country-rings-card">
-        <div class="phead"><h3>Country risk</h3><span class="meta">Tap a country to open its dashboard</span></div>
-        <div class="ring-row" id="country-rings"></div>
+      <section class="card country-rings-card" id="client-home-card">
+        <div class="phead"><h3 id="home-title">Country risk</h3><span class="meta" id="home-meta">Tap a country to open its view</span></div>
+        <div id="client-home-extra" class="stack"></div>
+        <div class="ring-grid" id="country-rings"></div>
       </section>
-      <div class="hero-row">
+      </div>
+      <div id="country-screen" hidden>
+      <div class="country-toolbar">
+        <button class="btn" type="button" id="back-to-countries">Back to all countries</button>
+        <div class="freshness-row" id="country-freshness"></div>
+        <a class="btn primary hidden" id="country-pdf-btn" href="#">Open latest PDF</a>
+      </div>
+      <nav class="section-rings" id="section-rings" aria-label="Country subsections"></nav>
+      <section class="card flash-pin hidden" id="flash-pin" data-section="flash" aria-label="Flash alerts"></section>
+      <section class="card journey-site" id="journey-site-card" data-section="journey"></section>
+      <div class="hero-row" id="section-vitals" data-section="vitals">
         <section class="card hero">
           <div class="kicker">Daily risk ring</div>
           <h2 id="hero-title">Overall picture</h2>
@@ -123,7 +139,7 @@
         </section>
         <section class="vitals" id="vital-grid"></section>
       </div>
-      <section class="card pulse-card" id="today-pulse">
+      <section class="card pulse-card" id="today-pulse" data-section="pulse">
         <div class="phead"><h3>Today's pulse</h3><span class="meta">Local time · verified timestamps only</span></div>
         <div class="pulse-hero">
           <span class="icon-badge walk" aria-hidden="true"></span>
@@ -137,7 +153,7 @@
         <div class="category-split" id="category-split"></div>
         <div class="threshold" id="threat-gauge"></div>
       </section>
-      <section class="card forecast-strip" id="forecast-strip"></section>
+      <section class="card forecast-strip" id="forecast-strip" data-section="forecast"></section>
       <section class="card day-forecast" id="day-forecast"></section>
 
       <div class="mid-row">
@@ -145,7 +161,7 @@
           <div class="phead"><h3>Top headlines</h3><span class="meta">Verified desk findings</span></div>
           <div class="insights" id="headline-list"></div>
         </section>
-        <section class="card mapcard">
+        <section class="card mapcard" id="section-map" data-section="map">
           <div class="phead">
             <h3>Activity map</h3>
             <span class="meta" id="map-caption">Verified security incidents</span>
@@ -165,7 +181,7 @@
         </section>
       </div>
 
-      <div id="operational-feeds" class="operational-feeds"></div>
+      <div id="operational-feeds" class="operational-feeds" data-section="tickers"></div>
 
       <div class="lower-row">
         <section class="card panel">
@@ -215,9 +231,14 @@
           <div id="desk-list" class="stack"></div>
         </section>
       </div>
+      <section class="card panel" id="country-reports-inline" data-section="reports">
+        <div class="phead"><h3>Latest reports</h3><span class="meta">Opens the report library viewer</span></div>
+        <div id="country-pdf-row" class="stack"></div>
+      </section>
+      </div>
       </div>
 
-      <div class="demo-row">
+      <div class="demo-row" id="demo-row" hidden>
         <section class="card panel demo">
           <div class="phead"><h3>Staff tracking</h3><span class="meta">Example / demonstration</span></div>
           <p id="staff-demo">Staff tracking is shown as a demonstration panel. No live personnel locations are connected.</p>

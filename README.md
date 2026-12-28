@@ -119,7 +119,41 @@ curl -X POST https://emerald-georisk.com/api/v1/ops-room \
   -d '{"mode":"replace","callout":"Example callout","areas":{"syria":{"rating":"HIGH","summary":"Example area picture."}}}'
 ```
 
-`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored room content. Partial updates may include `as_of`, `callout`, `areas`, `assessments`, `schedule`, `alerts` or `reports`. Where a later `/api/v1/ops-snapshot` is newer than the stored room content, the room uses the newer snapshot fields.
+`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored room content. Partial updates may include `as_of`, `callout`, `areas`, `assessments`, `schedule`, `alerts`, `reports` or `flash_alerts`. Where a later `/api/v1/ops-snapshot` is newer than the stored room content, the room uses the newer snapshot fields.
+
+The first screen of `/operations` and `/admin/ops` shows a compact executive strip and the country rings. Each tile draws its map silhouette from the vendored boundary files, not from report PDFs, so every area has a map even when no daily brief is filed. Open a country with its ring, or with a deep link such as `/operations#syria` or `/admin/ops#iraq`. Each country view holds the brief subsections, map, journey and site check, flash alerts and reports. Inside a country, the sticky subsection rings keep each item within three taps.
+
+Where the library has no daily brief for an area, the tile shows **Daily brief not yet issued**. If a weekly, monthly, risk assessment or situation report exists, the tile offers that latest report instead. A client home puts the latest daily briefs for that client's areas, plus the client's tagged forecast, in front, each as a one-tap PDF, with the matching country views one tap away.
+
+Operators populate these stored fields; the room does not invent them:
+
+- Area `rating_history`: `[{"rating":"HIGH","previous":"MEDIUM","at":"2026-12-28T08:00:00Z"}]`. A rating change is also recorded automatically.
+- Area `daily_counts` or `trend_days`: `[{"label":"28 Dec","value":4}]`. The up, steady or down marker compares the latest stored daily count with the 7-day average.
+- Area `journey`: `primary_airport`, `notam_status`, `notam_detail`, `route_risk`, `route_detail`, `hospitals` (`name`, `distance`) and `emergency_contacts` (`label`, `phone`, `hours`).
+- Area `sites`: `[{"name":"Example site","client":"example-client","place":"Example district"}]`.
+- Area `updated_at`: desk verification time. The live-feed time comes from the last live poll.
+
+Pin a flash alert with the same API key:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/ops-room/flash-alerts \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"id":"example-flash","title":"Example flash alert","detail":"Example detail","area":"syria","severity":"HIGH","clients":["example-client"],"update":"Example first update"}'
+```
+
+Send `"status":"resolved"` to mark it resolved. The update trail is stored with the alert.
+
+Link an existing viewer to a stored client without creating an account or sending email:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/ops-room/viewer-clients \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"viewer@example.com","client_slug":"example-client"}'
+```
+
+A linked viewer lands on that client's home. Administrator and unlinked operator accounts keep the full portfolio and a client switcher. The mapping is stored in the portal database, not in this repository.
 
 ### Operations centre
 

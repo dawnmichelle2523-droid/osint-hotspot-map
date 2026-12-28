@@ -574,6 +574,13 @@ def init_db() -> None:
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (tenant, slug)
                 );
+                CREATE TABLE IF NOT EXISTS ops_room_viewer_clients (
+                    tenant TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    client_slug TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant, user_id)
+                );
                 """
             )
             columns = {row[1] for row in conn.execute("PRAGMA table_info(reports)").fetchall()}
@@ -2056,6 +2063,81 @@ def list_ops_room_clients(tenant: str) -> list[dict[str, Any]]:
         if isinstance(payload, dict):
             clients.append(payload)
     return clients
+
+
+def list_viewer_clients(tenant: str) -> list[dict[str, Any]]:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            """
+            SELECT user_id, client_slug, updated_at
+            FROM ops_room_viewer_clients
+            WHERE tenant = ?
+            ORDER BY client_slug, user_id
+            """,
+            (slug,),
+        ).fetchall()
+    finally:
+        conn.close()
+    return [
+        {
+            "user_id": str(row["user_id"]),
+            "client_slug": str(row["client_slug"]),
+            "updated_at": str(row["updated_at"] or ""),
+        }
+        for row in rows
+    ]
+
+
+def get_viewer_client(tenant: str, user_id: str) -> str:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    key = str(user_id or "").strip()
+    if not slug or not key:
+        return ""
+    conn = _connect()
+    try:
+        row = conn.execute(
+            "SELECT client_slug FROM ops_room_viewer_clients WHERE tenant = ? AND user_id = ?",
+            (slug, key),
+        ).fetchone()
+    finally:
+        conn.close()
+    return str(row["client_slug"] or "") if row else ""
+
+
+def save_viewer_client(tenant: str, user_id: str, client_slug: str) -> dict[str, Any]:
+    init_db()
+    slug = (tenant or "").strip().lower()
+    key = str(user_id or "").strip()
+    client_key = str(client_slug or "").strip().lower()
+    now = utc_now()
+    with _LOCK:
+        conn = _connect()
+        try:
+            if not client_key:
+                conn.execute(
+                    "DELETE FROM ops_room_viewer_clients WHERE tenant = ? AND user_id = ?",
+                    (slug, key),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO ops_room_viewer_clients (tenant, user_id, client_slug, updated_at)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(tenant, user_id) DO UPDATE SET
+                        client_slug = excluded.client_slug,
+                        updated_at = excluded.updated_at
+                    """,
+                    (slug, key, client_key, now),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return {"user_id": key, "client_slug": client_key, "updated_at": now}
 
 
 def save_ops_room_client(tenant: str, client: dict[str, Any]) -> dict[str, Any]:

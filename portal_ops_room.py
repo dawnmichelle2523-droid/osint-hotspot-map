@@ -393,7 +393,153 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
         for item in (source.get("trend_days") or [])
         if isinstance(item, dict) and sanitize_text(item.get("label"), 40)
     ]
+    area["daily_counts"] = _clean_daily_counts(source.get("daily_counts") or source.get("trend_days") or source.get("trend"))
+    area["rating_history"] = _clean_rating_history(source.get("rating_history"))
+    area["journey"] = _clean_journey(source.get("journey"))
+    area["sites"] = _clean_sites(source.get("sites"))
     return area
+
+
+def _clean_daily_counts(raw: object) -> list[dict[str, Any]]:
+    rows = []
+    for item in raw or []:
+        if not isinstance(item, dict):
+            continue
+        label = sanitize_text(item.get("label") or item.get("date"), 40)
+        try:
+            value = float(item.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if label:
+            rows.append({"label": label, "value": value})
+    return rows
+
+
+def _clean_rating_history(raw: object) -> list[dict[str, Any]]:
+    rows = []
+    for item in raw or []:
+        if not isinstance(item, dict):
+            continue
+        rating = map_rating(item.get("rating"))
+        stamp = _text(item.get("at") or item.get("when") or item.get("updated_at"), 40)
+        if not rating or not stamp:
+            continue
+        rows.append(
+            {
+                "rating": rating,
+                "previous": map_rating(item.get("previous")),
+                "at": stamp,
+                "note": sanitize_text(item.get("note"), 160),
+            }
+        )
+    return rows[-40:]
+
+
+def _clean_journey(raw: object) -> dict[str, Any]:
+    source = raw if isinstance(raw, dict) else {}
+    hospitals = []
+    for item in source.get("hospitals") or []:
+        if not isinstance(item, dict):
+            continue
+        name = sanitize_text(item.get("name"), 160)
+        if not name:
+            continue
+        hospitals.append(
+            {
+                "name": name,
+                "distance": sanitize_text(item.get("distance"), 40),
+                "detail": sanitize_text(item.get("detail"), 240),
+            }
+        )
+    contacts = []
+    for item in source.get("emergency_contacts") or source.get("contacts") or []:
+        if not isinstance(item, dict):
+            continue
+        label = sanitize_text(item.get("label") or item.get("name"), 80)
+        phone = sanitize_text(item.get("phone"), 40)
+        if not label and not phone:
+            continue
+        contacts.append(
+            {
+                "label": label or "Emergency contact",
+                "phone": phone,
+                "hours": sanitize_text(item.get("hours"), 40) or "24-hour",
+            }
+        )
+    journey = {
+        "primary_airport": sanitize_text(source.get("primary_airport") or source.get("airport"), 160),
+        "notam_status": sanitize_text(source.get("notam_status") or source.get("notam"), 80),
+        "notam_detail": sanitize_text(source.get("notam_detail"), 400),
+        "route_risk": map_rating(source.get("route_risk") or source.get("route_rating")),
+        "route_detail": sanitize_text(source.get("route_detail") or source.get("route"), 400),
+        "hospitals": hospitals,
+        "emergency_contacts": contacts,
+    }
+    if not any(
+        [
+            journey["primary_airport"],
+            journey["notam_status"],
+            journey["notam_detail"],
+            journey["route_risk"],
+            journey["route_detail"],
+            hospitals,
+            contacts,
+        ]
+    ):
+        return {}
+    return journey
+
+
+def _clean_sites(raw: object) -> list[dict[str, Any]]:
+    rows = []
+    for item in raw or []:
+        if not isinstance(item, dict):
+            continue
+        name = sanitize_text(item.get("name") or item.get("site"), 160)
+        if not name:
+            continue
+        rows.append(
+            {
+                "name": name,
+                "client": sanitize_text(item.get("client"), 120),
+                "place": sanitize_text(item.get("place"), 160),
+                "detail": sanitize_text(item.get("detail"), 400),
+                "rating": map_rating(item.get("rating")),
+            }
+        )
+    return rows
+
+
+def _carry_area_extras(previous: dict[str, Any], posted: dict[str, Any], cleaned: dict[str, Any]) -> dict[str, Any]:
+    prior = previous if isinstance(previous, dict) else {}
+    source = posted if isinstance(posted, dict) else {}
+    if "rating_history" not in source:
+        cleaned["rating_history"] = _clean_rating_history(prior.get("rating_history"))
+    if "journey" not in source:
+        cleaned["journey"] = _clean_journey(prior.get("journey"))
+    if "sites" not in source:
+        cleaned["sites"] = _clean_sites(prior.get("sites"))
+    if "daily_counts" not in source and not cleaned.get("daily_counts"):
+        cleaned["daily_counts"] = _clean_daily_counts(prior.get("daily_counts") or prior.get("trend_days") or prior.get("trend"))
+    history = list(cleaned.get("rating_history") or [])
+    previous_rating = map_rating(prior.get("rating"))
+    new_rating = cleaned.get("rating") or ""
+    stamp = cleaned.get("updated_at") or portal_store.utc_now()
+    if new_rating and previous_rating and new_rating != previous_rating:
+        history.append(
+            {
+                "rating": new_rating,
+                "previous": previous_rating,
+                "at": stamp,
+                "note": cleaned.get("rating_note") or "",
+            }
+        )
+    elif new_rating and not history:
+        history.append({"rating": new_rating, "previous": "", "at": stamp, "note": ""})
+    cleaned["rating_history"] = history[-40:]
+    if not cleaned.get("updated_at"):
+        cleaned["updated_at"] = stamp
+    return cleaned
 
 
 def _clean_assessment(raw: object) -> dict[str, Any] | None:
@@ -469,6 +615,7 @@ def empty_content() -> dict[str, Any]:
         "schedule": [],
         "alerts": [],
         "reports": [],
+        "flash_alerts": [],
         "updated_at": "",
     }
 
@@ -531,7 +678,12 @@ def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> di
             area_id = portal_ops._area_id(key)
             if area_id is None:
                 raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon, uganda or hormuz.")
-            content.setdefault("areas", {})[area_id] = _clean_area(area_id, value if isinstance(value, dict) else {})
+            previous = (content.get("areas") or {}).get(area_id) or {}
+            posted = value if isinstance(value, dict) else {}
+            combined = dict(previous)
+            combined.update(posted)
+            cleaned = _clean_area(area_id, combined)
+            content.setdefault("areas", {})[area_id] = _carry_area_extras(previous, posted, cleaned)
     assessments = payload.get("assessments")
     if isinstance(assessments, dict):
         stored = dict(content.get("assessments") or {})
@@ -547,6 +699,15 @@ def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> di
             if cleaned:
                 stored[cleaned["area"]] = cleaned
         content["assessments"] = stored
+    if "flash_alerts" in payload:
+        import portal_ops_home
+
+        mode_replace = mode == "replace"
+        content["flash_alerts"] = portal_ops_home.merge_flash_alerts(
+            [] if mode_replace else content.get("flash_alerts") or [],
+            payload.get("flash_alerts"),
+            replace=mode_replace,
+        )
     content["updated_at"] = portal_store.utc_now()
     return content
 
@@ -669,9 +830,36 @@ def _overlay_snapshot(content: dict[str, Any], snapshot: dict[str, Any] | None) 
         current_stamp = current.get("updated_at") or seed_as_of
         if _newer(area_stamp, current_stamp) or (not current.get("headlines") and raw.get("headlines")):
             cleaned = _clean_area(area_id, raw)
-            for key in ("vitals", "places", "threats", "pulse", "forecast", "trend_days", "watch", "movement", "emerald_view", "score", "score_note"):
+            for key in (
+                "vitals",
+                "places",
+                "threats",
+                "pulse",
+                "forecast",
+                "trend_days",
+                "watch",
+                "movement",
+                "emerald_view",
+                "score",
+                "score_note",
+                "rating_history",
+                "journey",
+                "sites",
+                "daily_counts",
+            ):
                 if not cleaned.get(key) and current.get(key):
                     cleaned[key] = current.get(key)
+            if cleaned.get("rating") and current.get("rating") and cleaned.get("rating") != current.get("rating"):
+                history = list(cleaned.get("rating_history") or current.get("rating_history") or [])
+                history.append(
+                    {
+                        "rating": cleaned.get("rating"),
+                        "previous": current.get("rating"),
+                        "at": area_stamp or portal_store.utc_now(),
+                        "note": cleaned.get("rating_note") or "",
+                    }
+                )
+                cleaned["rating_history"] = history[-40:]
             current_tickers = current.get("tickers") if isinstance(current.get("tickers"), dict) else {}
             cleaned_tickers = cleaned.get("tickers") if isinstance(cleaned.get("tickers"), dict) else {}
             current_has_items = any(isinstance(block, dict) and block.get("items") for block in current_tickers.values())
@@ -914,6 +1102,7 @@ def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> di
         "assessments": merged.get("assessments") or {},
         "schedule": merged.get("schedule") or [],
         "alerts": merged.get("alerts") or [],
+        "flash_alerts": merged.get("flash_alerts") or content.get("flash_alerts") or [],
         "live": live,
         "library": {
             "documents": documents,
