@@ -79,6 +79,11 @@ h2 { font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: 
   background: var(--glass-strong); color: var(--ink); text-decoration: none; cursor: pointer; font-weight: 700;
 }
 .btn.ghost { background: transparent; }
+.readonly-badge, .badge.readonly-badge {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px;
+  border-radius: 999px; background: rgba(230, 195, 106, 0.12); color: var(--warn);
+  border: 1px solid rgba(230, 195, 106, 0.35); font-size: 12px; font-weight: 800;
+}
 .ops-areas { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line);

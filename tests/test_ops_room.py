@@ -231,7 +231,7 @@ class OpsRoomTests(unittest.TestCase):
         created = self._create_viewer().get_json()
         saved = self._set_password(created["set_password_url"])
         self.assertEqual(saved.status_code, 302)
-        signed = self._login("boss@example.test", "viewer-test-password", "/portal/admin")
+        signed = self._login("boss@example.test", "viewer-test-password")
         self.assertEqual(signed.status_code, 302)
         self.assertTrue(signed.headers.get("Location", "").endswith("/operations"))
         room = self.client.get("/operations")
@@ -244,11 +244,154 @@ class OpsRoomTests(unittest.TestCase):
         self.assertNotIn("emerald-solutions-group-logo", html)
         for banned in FORBIDDEN:
             self.assertNotIn(banned, html)
-        for path in ("/admin/ops", "/admin/library", "/portal/admin", "/admin/reports"):
-            self.assertEqual(self.client.get(path).status_code, 403, path)
-        self.assertEqual(self.client.get("/portal/api/admin/ops").status_code, 403)
-        self.assertEqual(self.client.get("/api/v1/library").status_code, 403)
         self.assertEqual(self.client.post("/api/v1/reports", json={"title": "Nope"}).status_code, 403)
+
+    def test_viewer_can_open_backend_pages_and_read_apis(self):
+        uploaded = self._upload()
+        self.assertEqual(uploaded.status_code, 201, uploaded.get_data(as_text=True))
+        document_id = uploaded.get_json()["document"]["id"]
+        created = self._create_viewer().get_json()
+        self._set_password(created["set_password_url"])
+        signed = self._login("boss@example.test", "viewer-test-password", "/portal/admin")
+        self.assertEqual(signed.status_code, 302)
+        self.assertTrue(signed.headers.get("Location", "").endswith("/portal/admin"))
+        for path in (
+            "/admin",
+            "/admin/ops",
+            "/admin/reports",
+            "/admin/dispatch",
+            "/admin/library",
+            f"/admin/library/{document_id}",
+            "/portal/admin",
+            "/portal/admin/ops",
+            "/portal/admin/reports",
+            "/portal/admin/dispatch",
+            "/portal/admin/library",
+            f"/portal/admin/library/{document_id}",
+        ):
+            page = self.client.get(path)
+            self.assertEqual(page.status_code, 200, path)
+        admin_html = self.client.get("/admin").get_data(as_text=True)
+        self.assertIn("Operations room", admin_html)
+        self.assertIn("admin-readonly.js", admin_html)
+        for path in (
+            "/portal/api/admin/overview",
+            "/portal/api/admin/ops",
+            "/portal/api/admin/dispatch",
+            "/portal/api/admin/records",
+            "/portal/api/admin/library",
+            f"/portal/api/admin/library/{document_id}",
+            f"/api/v1/library/{document_id}/file",
+            "/api/v1/library",
+            "/api/v1/portal-records",
+            "/portal/api/admin/viewers",
+            "/portal/api/admin/operations/clients",
+            "/portal/api/admin/operations/proposals",
+            "/portal/api/admin/operations/library",
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+        self.assertEqual(self.client.post("/api/v1/reports", json={"title": "Nope"}).status_code, 403)
+        self.assertEqual(self.client.post("/portal/api/admin/settings", json={"bcc_email": "x@example.test"}).status_code, 403)
+        self.assertEqual(self.client.post("/portal/api/admin/subscribers", json={"email": "x@example.test"}).status_code, 403)
+        self.assertEqual(self.client.delete("/portal/api/admin/subscribers/missing").status_code, 403)
+        self.assertEqual(
+            self.client.post("/portal/api/admin/library", data={"title": "Nope"}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/portal/api/admin/viewers",
+                data=json.dumps({"email": "other@example.test"}),
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/portal/api/admin/operations/library/{document_id}",
+                data=json.dumps({"hidden": True}),
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.client.put("/api/v1/portal-records", json={"sent_items": []}).status_code, 403)
+        room = self.client.get("/operations").get_data(as_text=True)
+        self.assertIn('href="/admin"', room)
+        self.assertIn("Back-end", room)
+
+    def test_country_report_tabs_are_on_the_operations_room(self):
+        daily = self._upload(title="Example Syria daily", region="Syria", doc_type="daily", filename="daily.pdf")
+        weekly = self._upload(title="Example Syria weekly", region="Syria", doc_type="weekly", filename="weekly.pdf")
+        monthly = self._upload(title="Example Syria monthly", region="Syria", doc_type="monthly", filename="monthly.pdf")
+        assessment = self._upload(
+            title="Example Syria threat assessment",
+            region="Syria",
+            doc_type="risk assessment",
+            filename="assessment.pdf",
+        )
+        other = self._upload(title="Example Iraq daily", region="Iraq", doc_type="daily", filename="iraq.pdf")
+        for uploaded in (daily, weekly, monthly, assessment, other):
+            self.assertEqual(uploaded.status_code, 201, uploaded.get_data(as_text=True))
+        created = self._create_viewer().get_json()
+        self._set_password(created["set_password_url"])
+        self._login("boss@example.test", "viewer-test-password")
+        html = self.client.get("/operations").get_data(as_text=True)
+        self.assertIn('data-country-report="daily"', html)
+        self.assertIn('data-country-report="weekly"', html)
+        self.assertIn('data-country-report="monthly"', html)
+        self.assertIn("Country Threat and Risk Assessment", html)
+        js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        self.assertIn("renderCountryReports", js)
+        self.assertIn("open_path", js)
+        listing = self.client.get("/portal/api/operations/library?region=Syria&type=daily&page_size=40").get_json()
+        titles = [item["title"] for item in listing["documents"]]
+        self.assertIn("Example Syria daily", titles)
+        self.assertNotIn("Example Iraq daily", titles)
+        weekly_list = self.client.get("/portal/api/operations/library?region=Syria&type=weekly").get_json()
+        self.assertIn("Example Syria weekly", [item["title"] for item in weekly_list["documents"]])
+        monthly_list = self.client.get("/portal/api/operations/library?region=Syria&type=monthly").get_json()
+        self.assertIn("Example Syria monthly", [item["title"] for item in monthly_list["documents"]])
+        risk_list = self.client.get("/portal/api/operations/library?region=Syria&type=risk%20assessment").get_json()
+        risk_docs = risk_list["documents"]
+        self.assertTrue(risk_docs)
+        self.assertEqual(risk_docs[0]["open_path"], "/operations/reports/" + risk_docs[0]["id"])
+        opened = self.client.get(risk_docs[0]["open_path"])
+        self.assertEqual(opened.status_code, 200)
+
+    def test_request_assessment_and_commercial_model_show_verified_rates(self):
+        created = self._create_viewer().get_json()
+        self._set_password(created["set_password_url"])
+        self._login("boss@example.test", "viewer-test-password")
+        html = self.client.get("/operations").get_data(as_text=True)
+        self.assertIn("Commercial model", html)
+        self.assertIn('data-view="commercial"', html)
+        self.assertIn("Basic trip assessment", html)
+        self.assertIn("£600", html)
+        self.assertIn("Full country or deployment assessment", html)
+        self.assertIn("£1,800–£2,400", html)
+        self.assertIn("From £2,500", html)
+        self.assertIn("£650/day", html)
+        self.assertIn("Urgent 24-hour turnaround", html)
+        self.assertIn("Existing subscriber (-10% off custom risk assessments)", html)
+        self.assertIn("Pay per assessment · Checkout preview", html)
+        self.assertIn("£250/month", html)
+        self.assertIn("£500/month", html)
+        self.assertIn("£1,000/month", html)
+        self.assertIn("From £2,000/month", html)
+        self.assertIn("RANE Worldview Essential", html)
+        self.assertIn("Solace Global Intelligence Plus", html)
+        self.assertIn("Sibylline World Risk Register", html)
+        self.assertIn("Dataminr", html)
+        self.assertIn("Seerist", html)
+        self.assertIn("Independent UK security consultants", html)
+        commercial = self.client.get("/operations/commercial")
+        self.assertEqual(commercial.status_code, 200)
+        self.assertIn("Commercial model", commercial.get_data(as_text=True))
+        js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        self.assertIn("requestQuote", js)
+        self.assertIn("Checkout preview", js)
+        self.assertIn("/operations/commercial", js)
 
     def test_admin_can_open_operations_room(self):
         self._load_fictional_content()
@@ -833,6 +976,18 @@ class OpsRoomTests(unittest.TestCase):
         page = self.client.get("/operations")
         html = page.get_data(as_text=True)
         self.assertIn("operational-feeds", html)
+        self.assertIn("headline-ticker", html)
+        css = self.client.get("/static/portal/operations.css").get_data(as_text=True)
+        self.assertIn("ticker-scroll", css)
+        self.assertIn("prefers-reduced-motion", css)
+        self.assertIn("#FF3B30", css)
+        self.assertIn("#FFC000", css)
+        self.assertIn("#10B981", css)
+        js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        self.assertIn("renderHeadlineTicker", js)
+        self.assertIn("ticker-pill", js)
+        self.assertIn("is-paused", js)
+        self.assertIn("touchstart", js)
 
     def test_lebanon_is_a_full_operations_area(self):
         uploaded = self._upload(title="Example Lebanon daily", region="Lebanon", doc_type="daily", filename="lebanon.pdf")
@@ -892,6 +1047,72 @@ class OpsRoomTests(unittest.TestCase):
         page = self.client.get("/operations").get_data(as_text=True)
         self.assertIn('data-area="lebanon"', page)
         self.assertIn('value="lebanon"', page)
+
+    def test_strait_of_hormuz_tab_and_live_map_endpoint(self):
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "hormuz": {
+                            "rating": "HIGH",
+                            "pins": [
+                                {
+                                    "id": "hz-1",
+                                    "lat": 26.55,
+                                    "lng": 56.25,
+                                    "label": "Example tanker security incident",
+                                    "detail": "Fictional maritime security report for the strait.",
+                                    "place": "Strait of Hormuz",
+                                    "kind": "Security",
+                                    "rating": "HIGH",
+                                    "timestamp": "2026-12-20T08:00:00Z",
+                                    "source_url": "https://example.test/hormuz",
+                                    "source_name": "Example maritime desk",
+                                }
+                            ],
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        created = self._create_viewer().get_json()
+        self._set_password(created["set_password_url"])
+        self._login("boss@example.test", "viewer-test-password")
+        html = self.client.get("/operations").get_data(as_text=True)
+        self.assertIn('data-view="hormuz"', html)
+        self.assertIn("Strait of Hormuz", html)
+        self.assertIn("room-map-hormuz", html)
+        js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        self.assertIn("renderHormuzMap", js)
+        self.assertIn("/portal/api/operations/hormuz", js)
+        self.assertIn("26.55", js)
+        payload = self.client.get("/portal/api/operations").get_json()
+        self.assertIn({"id": "hormuz", "name": "Strait of Hormuz"}, payload["areas"])
+        hormuz = self.client.get("/portal/api/operations/hormuz")
+        self.assertEqual(hormuz.status_code, 200)
+        body = hormuz.get_json()
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["area"], "hormuz")
+        self.assertEqual(body["center"], [26.55, 56.25])
+        self.assertEqual(body["zoom"], 8)
+        self.assertEqual(body["window_days"], 90)
+        titles = [item["title"] for item in body["incidents"]]
+        self.assertIn("Example tanker security incident", titles)
+        incident = next(item for item in body["incidents"] if item["id"] == "hz-1")
+        self.assertEqual(incident["location"], "Strait of Hormuz")
+        self.assertEqual(incident["severity"], "HIGH")
+        self.assertEqual(incident["source_url"], "https://example.test/hormuz")
+        self.assertEqual(self.client.get("/operations/api/hormuz").status_code, 200)
+        self.assertIn("hormuz", portal_ops.classify_live_event({
+            "country": "Oman",
+            "title": "Security incident reported in the Strait of Hormuz",
+            "location_name": "Strait of Hormuz",
+        }))
 
     def test_viewer_cannot_create_another_viewer(self):
         created = self._create_viewer().get_json()

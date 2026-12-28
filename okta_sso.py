@@ -670,8 +670,9 @@ def _message_page(message: str) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
-  <link rel="icon" type="image/png" href="/static/favicon.png?v=5">
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <meta name="robots" content="noindex, nofollow">
   <title>Okta sign-in — GeoRiskGlobal</title>
   <style>
@@ -698,8 +699,9 @@ _SETUP_PAGE = """<!DOCTYPE html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
-  <link rel="icon" type="image/png" href="/static/favicon.png?v=5">
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <meta name="robots" content="noindex, nofollow">
   <title>Okta SSO Setup — GeoRiskGlobal</title>
   <style>

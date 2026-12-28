@@ -166,6 +166,11 @@ def can_open_operations_room(user: dict[str, Any] | None) -> bool:
     return is_admin(user) or is_viewer(user)
 
 
+def can_view_admin_backend(user: dict[str, Any] | None) -> bool:
+    """Administrators and read-only viewers may open back-end pages and GET APIs."""
+    return is_admin(user) or is_viewer(user)
+
+
 def require_login(view: Callable) -> Callable:
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -189,6 +194,23 @@ def require_admin(view: Callable) -> Callable:
             return redirect("/portal/login?next=/portal/admin")
         if user.get("role") != "admin":
             return jsonify({"ok": False, "message": "Administrator access is required."}), 403
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def require_admin_read(view: Callable) -> Callable:
+    """Allow administrators and viewers to read back-end GET endpoints."""
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user = current_user()
+        if user is None:
+            if request.path.startswith("/portal/api/") or request.path.startswith("/api/"):
+                return jsonify({"ok": False, "message": "Sign in is required."}), 401
+            return redirect("/portal/login?next=/portal/admin")
+        if not can_view_admin_backend(user):
+            return jsonify({"ok": False, "message": "Administrator or viewer access is required."}), 403
         return view(*args, **kwargs)
 
     return wrapped

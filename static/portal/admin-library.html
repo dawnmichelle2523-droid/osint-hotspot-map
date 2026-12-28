@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en-GB">
 <head>
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Document library — Emerald Solutions</title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
   <link rel="stylesheet" href="/static/portal/portal.css">
   <link rel="stylesheet" href="/static/portal/admin-library.css">
 </head>
@@ -17,6 +19,7 @@
         <img src="/static/emerald-georiskglobal-dark-horizontal.png" width="1064" height="330" alt="Emerald GeoRiskGlobal">
       </a>
       <div class="top-actions">
+        <a class="btn ghost" href="/operations">Operations room</a>
         <a class="btn ghost" href="/admin/ops">Operations centre</a>
         <a class="btn ghost" href="/admin/reports">Reports dispatch</a>
         <a class="btn ghost" href="/portal/admin">Portal desk</a>
@@ -30,7 +33,7 @@
       <p class="muted">Browse, search, open, and download daily, weekly, and monthly briefs, risk assessments, forecasts, and similar files. This library is storage only. Uploading a document does not email clients or publish it to the client library.</p>
     </section>
 
-    <section class="panel library-upload" aria-labelledby="upload-heading">
+    <section class="panel library-upload" aria-labelledby="upload-heading" data-admin-only>
       <div class="library-section-head">
         <div>
           <p class="kicker">UPLOAD</p>
@@ -80,6 +83,7 @@
       <section id="document-list" class="library-list" aria-live="polite"></section>
     </main>
   </div>
+  <script src="/static/portal/admin-readonly.js" defer></script>
   <script src="/static/portal/admin-library.js" defer></script>
 </body>
 </html>

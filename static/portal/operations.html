@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en-GB">
 <head>
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Client operations room — Emerald Solutions</title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;650;700;800&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -31,7 +33,7 @@
       </div>
       <div class="top-actions">
         <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
-        <a class="btn ghost" id="admin-ops-link" href="/admin/ops" hidden>Admin centre</a>
+        <a class="btn ghost" id="admin-ops-link" href="/admin" hidden>Back-end</a>
         <a class="btn ghost" href="/portal/logout">Sign out</a>
       </div>
     </header>
@@ -39,12 +41,14 @@
     <nav class="tabs" aria-label="Operations room views">
       <button class="tab is-active" type="button" data-view="picture">Picture</button>
       <button class="tab" type="button" data-view="map">Map</button>
+      <button class="tab" type="button" data-view="hormuz">Strait of Hormuz</button>
       <button class="tab" type="button" data-view="clients">Clients</button>
       <button class="tab" type="button" data-view="proposals">Proposals and RFQs</button>
       <button class="tab" type="button" data-view="reports">Reports</button>
       <button class="tab" type="button" data-view="risk">Risk assessment</button>
       <button class="tab" type="button" data-view="journey">Journey check</button>
       <button class="tab" type="button" data-view="request">Request assessment</button>
+      <button class="tab" type="button" data-view="commercial">Commercial model</button>
     </nav>
 
     <nav class="areas" id="area-filters" aria-label="Areas">
@@ -59,6 +63,22 @@
       <button class="chip" type="button" data-area="cuba">Cuba</button>
       <button class="chip" type="button" data-area="lebanon">Lebanon</button>
     </nav>
+
+    <nav class="country-report-tabs" id="country-report-tabs" aria-label="Country reports">
+      <button class="chip" type="button" data-country-report="daily">Daily</button>
+      <button class="chip" type="button" data-country-report="weekly">Weekly</button>
+      <button class="chip" type="button" data-country-report="monthly">Monthly</button>
+      <button class="chip" type="button" data-country-report="risk assessment">Country Threat and Risk Assessment</button>
+    </nav>
+
+    <section class="headline-bar card" id="headline-ticker" aria-label="Live headline ticker">
+      <div class="headline-bar-label">Headlines</div>
+      <div class="ticker headline-ticker" tabindex="0">
+        <div class="ticker-track" id="headline-ticker-track">
+          <span class="ticker-item"><span class="ticker-pill steady">Live</span> Waiting for headlines</span>
+        </div>
+      </div>
+    </section>
 
     <section class="view is-active" id="view-picture">
       <div class="hero-row">
@@ -186,6 +206,29 @@
       </section>
     </section>
 
+    <section class="view" id="view-hormuz">
+      <section class="card mapcard tall hormuz-mapcard">
+        <div class="phead">
+          <h3>Strait of Hormuz</h3>
+          <span class="meta" id="hormuz-meta">Live security incidents · last 3 months</span>
+        </div>
+        <div class="hormuz-stats">
+          <span class="pill status" id="hormuz-count">0 incidents</span>
+          <span class="meta" id="hormuz-range">Last 3 months</span>
+        </div>
+        <div class="mapframe tall"><div id="room-map-hormuz" class="room-map tall"></div></div>
+        <div class="legend" id="hormuz-legend">
+          <span><i style="background:#00B050"></i>LOW</span>
+          <span><i style="background:#FFC000"></i>MEDIUM</span>
+          <span><i style="background:#FF0000"></i>HIGH</span>
+          <span><i style="background:#000000;box-shadow:0 0 0 1px #F3F7F5"></i>EXTREME</span>
+          <span><i style="background:#34D399"></i>Verified desk incident</span>
+          <span><i style="background:#FBBF24"></i>Unverified live report</span>
+        </div>
+        <p class="incident-detail" id="hormuz-detail">Select a pin to read the incident title, date, location, severity, summary and source.</p>
+      </section>
+    </section>
+
     <section class="view" id="view-clients">
       <section class="card panel" id="client-directory">
         <div class="phead"><h3>Clients</h3><span class="meta">Each client has its own operations section</span></div>
@@ -267,16 +310,188 @@
       </section>
     </section>
 
+    <section class="view" id="view-country-reports">
+      <section class="card panel">
+        <div class="phead">
+          <h3 id="country-report-title">Country reports</h3>
+          <span class="meta" id="country-report-meta">Select a country, then a report tab</span>
+        </div>
+        <div id="country-report-assessment" class="hidden"></div>
+        <div id="country-report-list" class="slot-grid"></div>
+      </section>
+    </section>
+
     <section class="view" id="view-request">
       <section class="card panel">
-        <div class="phead"><h3>Request a custom assessment</h3><span class="meta">This form stays on this screen. It does not send email.</span></div>
-        <form id="request-form" class="form">
+        <div class="phead">
+          <h3>Request a custom assessment</h3>
+          <span class="pill status" id="commercial-preview-badge">Commercial Model (Preview)</span>
+        </div>
+        <p class="hero-note request-lead">Pay per assessment sits alongside the subscription tiers. This checkout preview stays on this screen. It does not charge a card or send email. All figures are GBP, excluding VAT and travel expenses.</p>
+        <div class="assess-grid" id="assessment-types" role="listbox" aria-label="Assessment type">
+          <button class="assess-card is-active" type="button" data-assess="basic" role="option" aria-selected="true">
+            <strong>Basic trip assessment</strong>
+            <span class="assess-price">£600</span>
+            <span>Desk-based note for one destination: routes, recent incidents, medical, communications, and clear go/no-go.</span>
+          </button>
+          <button class="assess-card" type="button" data-assess="full" role="option" aria-selected="false">
+            <strong>Full country or deployment assessment</strong>
+            <span class="assess-price">£1,800–£2,400</span>
+            <span>Mission planning covering threat picture, routes, sites, medical, communications, and contingencies.</span>
+          </button>
+          <button class="assess-card" type="button" data-assess="site" role="option" aria-selected="false">
+            <strong>Site assessment</strong>
+            <span class="assess-price">From £2,500</span>
+            <span>Or £650/day, plus travel. Visit and written report for an office, bureau, compound, or event.</span>
+          </button>
+        </div>
+        <div class="request-options">
+          <div>
+            <p class="kicker">Turnaround</p>
+            <div class="tabs inner" id="turnaround-toggle" role="group" aria-label="Turnaround">
+              <button class="chip is-active" type="button" data-turnaround="standard">Standard</button>
+              <button class="chip" type="button" data-turnaround="urgent">Urgent 24-hour turnaround (+50% on desk assessment fee, subject to availability)</button>
+            </div>
+          </div>
+          <label class="checks subscriber-toggle"><input type="checkbox" id="subscriber-discount"> Existing subscriber (-10% off custom risk assessments)</label>
+          <div id="site-rate-wrap" class="hidden">
+            <p class="kicker">Site assessment rate</p>
+            <div class="tabs inner" id="site-rate-toggle" role="group" aria-label="Site assessment rate">
+              <button class="chip is-active" type="button" data-site-rate="visit">From £2,500 visit</button>
+              <button class="chip" type="button" data-site-rate="day">£650/day</button>
+            </div>
+            <label id="site-days-wrap" class="hidden">Days on site <input id="site-days" type="number" min="1" max="30" value="1"></label>
+          </div>
+          <div id="full-band-wrap" class="hidden">
+            <p class="kicker">Full assessment quote band</p>
+            <div class="tabs inner" id="full-band-toggle" role="group" aria-label="Full assessment quote band">
+              <button class="chip is-active" type="button" data-full-band="range">£1,800–£2,400 range</button>
+              <button class="chip" type="button" data-full-band="low">£1,800</button>
+              <button class="chip" type="button" data-full-band="high">£2,400</button>
+            </div>
+          </div>
+        </div>
+        <form id="request-form" class="form request-form">
           <label>Area or site <input name="site" required placeholder="Jeddah project site"></label>
           <label>Purpose <input name="purpose" required placeholder="Site visit, 6 January"></label>
           <label>Notes <textarea name="notes" rows="4" placeholder="What you need assessed"></textarea></label>
-          <button class="btn primary" type="submit">Prepare request</button>
+          <p class="fee-live" id="request-fee">Calculated fee: £600</p>
+          <button class="btn primary" type="submit" id="request-submit">Pay per assessment · Checkout preview · £600</button>
         </form>
         <p id="request-status" class="meta"></p>
+        <div id="request-summary" class="checkout-summary hidden" aria-live="polite"></div>
+      </section>
+    </section>
+
+    <section class="view" id="view-commercial">
+      <section class="card panel">
+        <div class="phead">
+          <h3>Commercial model</h3>
+          <span class="meta">GBP, excluding VAT and travel expenses</span>
+        </div>
+        <p class="hero-note request-lead">Subscription tiers and pay-per-assessment rates for Emerald GeoRiskGlobal. Annual billing is 12 months for the price of 10.</p>
+        <h3>Subscription tiers</h3>
+        <div class="tier-grid">
+          <article class="tier-card">
+            <p class="kicker">Country</p>
+            <p class="tier-price">£250/month</p>
+            <p class="meta">£2,500/year</p>
+            <ul>
+              <li>1 country</li>
+              <li>Daily, weekly and monthly reports</li>
+              <li>Breaking alerts</li>
+              <li>Up to 3 recipients</li>
+              <li>1 basic trip assessment/year</li>
+              <li>Analyst calls as add-on</li>
+            </ul>
+          </article>
+          <article class="tier-card popular">
+            <p class="kicker">Regional · Most popular</p>
+            <p class="tier-price">£500/month</p>
+            <p class="meta">£5,000/year</p>
+            <ul>
+              <li>1 region or up to 5 countries</li>
+              <li>Daily, weekly and monthly reports</li>
+              <li>Breaking alerts</li>
+              <li>Up to 8 recipients</li>
+              <li>One 30-min analyst call/month</li>
+              <li>2 basic trip assessments/year</li>
+            </ul>
+          </article>
+          <article class="tier-card">
+            <p class="kicker">Global</p>
+            <p class="tier-price">£1,000/month</p>
+            <p class="meta">£10,000/year</p>
+            <ul>
+              <li>Up to 15 named countries or focused global watch</li>
+              <li>Daily, weekly and monthly reports</li>
+              <li>Breaking alerts</li>
+              <li>Up to 15 recipients</li>
+              <li>Fortnightly analyst calls</li>
+              <li>4 basic trip assessments or 1 full deployment assessment/year</li>
+            </ul>
+          </article>
+          <article class="tier-card">
+            <p class="kicker">Enterprise</p>
+            <p class="tier-price">From £2,000/month</p>
+            <p class="meta">From £20,000/year, quoted</p>
+            <ul>
+              <li>Custom footprint</li>
+              <li>Reports as agreed with SLA</li>
+              <li>Breaking alerts with agreed timescales</li>
+              <li>Custom recipients</li>
+              <li>Named analyst time</li>
+              <li>Risk assessments as agreed</li>
+            </ul>
+          </article>
+        </div>
+        <div class="phead" style="margin-top:18px">
+          <h3>Pay-per-assessment rates</h3>
+          <button class="btn primary" type="button" id="commercial-to-request">Request assessment</button>
+        </div>
+        <div class="assess-grid">
+          <article class="assess-card">
+            <strong>Basic trip assessment</strong>
+            <span class="assess-price">£600</span>
+            <span>Desk-based note for one destination: routes, recent incidents, medical, communications, and clear go/no-go.</span>
+          </article>
+          <article class="assess-card">
+            <strong>Full country or deployment assessment</strong>
+            <span class="assess-price">£1,800–£2,400</span>
+            <span>Mission planning covering threat picture, routes, sites, medical, communications, and contingencies.</span>
+          </article>
+          <article class="assess-card">
+            <strong>Site assessment</strong>
+            <span class="assess-price">From £2,500</span>
+            <span>Or £650/day, plus travel. Visit and written report for an office, bureau, compound, or event.</span>
+          </article>
+        </div>
+        <p class="meta">Urgent 24-hour turnaround is +50% on the desk assessment fee, subject to availability. Existing subscribers receive 10% off custom risk assessments.</p>
+        <h3>Add-ons and terms</h3>
+        <ul class="terms-list">
+          <li>Extra country £150/month</li>
+          <li>Extra recipient £20/month</li>
+          <li>Extra 45-minute call £200</li>
+          <li>Charities, NGOs and media 20% off</li>
+          <li>Annual billing 12 months for 10</li>
+          <li>Subscribers 10% off custom assessments</li>
+          <li>All prices in GBP, excluding VAT and travel expenses</li>
+        </ul>
+        <h3>Market positioning</h3>
+        <p class="meta">Public competitor benchmarks from 21 November 2026 research.</p>
+        <div class="table-wrap">
+          <table class="benchmark-table">
+            <thead><tr><th>Provider</th><th>Published figure</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>RANE Worldview Essential</td><td>$1,600/yr (~£1,220)</td><td>Self-serve generic library</td></tr>
+              <tr><td>Solace Global Intelligence Plus</td><td>£2,750 + VAT/yr</td><td>Weekly global report and alerts</td></tr>
+              <tr><td>Sibylline World Risk Register (2023 published)</td><td>£6,000 SME / £24,000 standard</td><td>Published 2023 register pricing</td></tr>
+              <tr><td>Dataminr</td><td>$22,000–$30,000/yr</td><td>Enterprise alerting</td></tr>
+              <tr><td>Seerist (Control Risks partner)</td><td>$75,000/yr (~£57,300) for 5 users</td><td>Enterprise platform</td></tr>
+              <tr><td>Independent UK security consultants</td><td>£500–£650/day</td><td>Typical site engagement £1,500–£6,000</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </section>
   </div>

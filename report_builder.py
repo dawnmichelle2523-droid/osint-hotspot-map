@@ -689,8 +689,9 @@ def render_html(document: dict) -> str:
     """
     return (
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-        "<link rel=\"icon\" href=\"/static/favicon.ico?v=5\" sizes=\"any\">"
-        "<link rel=\"icon\" type=\"image/png\" href=\"/static/favicon.png?v=5\">"
+        "<link rel=\"icon\" href=\"/static/favicon.ico?v=6\" sizes=\"any\">"
+        "<link rel=\"icon\" type=\"image/png\" href=\"/static/favicon-32x32.png?v=6\">"
+        "<link rel=\"apple-touch-icon\" href=\"/static/apple-touch-icon.png?v=6\">"
         f"<title>GeoRiskGlobal | {_esc(document['scope'])}</title><style>{css}</style></head>"
         f"<body>{cover}{contents}{dashboard}{narrative}{script}</body></html>"
     )

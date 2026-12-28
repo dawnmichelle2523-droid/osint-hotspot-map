@@ -914,8 +914,9 @@ _OPS_TEMPLATE = """<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Check-In — GeoRiskGlobal</title>
-  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
-  <link rel="icon" type="image/png" href="/static/favicon.png?v=5">
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <style>
     :root { color-scheme: dark; --bg: #060A13; --panel: #0D1424; --line: #1E293B; --text: #E2E8F0; --muted: #94A3B8; --gold: #D4AF37; --navy: #102A63; --gold-border: #C5A059; }
     * { box-sizing: border-box; }
@@ -1402,8 +1403,9 @@ _MOBILE_TEMPLATE = """<!DOCTYPE html>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Check in — __CALLSIGN__</title>
-  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
-  <link rel="icon" type="image/png" href="/static/favicon.png?v=5">
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <style>
     :root { color-scheme: dark; --bg: #060A13; --text: #F8FAFC; --muted: #94A3B8; --gold: #D4AF37; }
     * { box-sizing: border-box; }
@@ -1662,8 +1664,9 @@ _SIMPLE_TEMPLATE = """<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>__TITLE__</title>
-  <link rel="icon" href="/static/favicon.ico?v=5" sizes="any">
-  <link rel="icon" type="image/png" href="/static/favicon.png?v=5">
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <style>
     :root { color-scheme: dark; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #060A13; color: #E2E8F0; font: 16px/1.45 "Segoe UI", system-ui, sans-serif; padding: 24px; }

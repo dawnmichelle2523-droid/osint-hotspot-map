@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import portal_config
@@ -201,6 +201,11 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
         cleaned["detail"] = sanitize_text(cleaned.get("detail"))
         cleaned["kind"] = sanitize_text(cleaned.get("kind"), 80)
         cleaned["rating"] = map_rating(cleaned.get("rating") or item.get("rating"))
+        cleaned["timestamp"] = sanitize_text(cleaned.get("timestamp") or item.get("timestamp") or item.get("date"), 40)
+        cleaned["place"] = sanitize_text(cleaned.get("place") or item.get("place") or item.get("location"), 160)
+        cleaned["summary"] = sanitize_text(cleaned.get("summary") or cleaned.get("detail") or item.get("summary"), 400)
+        cleaned["source_name"] = sanitize_text(cleaned.get("source_name") or item.get("source_name") or item.get("source"), 120)
+        cleaned["source_url"] = safe_http_url(cleaned.get("source_url") or item.get("source_url") or item.get("url"))
         pins.append(cleaned)
     area["pins"] = pins
     area["tickers"] = _clean_tickers(source.get("tickers") or source.get("operational_feeds"))
@@ -446,7 +451,7 @@ def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> di
         for key, value in areas.items():
             area_id = portal_ops._area_id(key)
             if area_id is None:
-                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba or lebanon.")
+                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon or hormuz.")
             content.setdefault("areas", {})[area_id] = _clean_area(area_id, value if isinstance(value, dict) else {})
     assessments = payload.get("assessments")
     if isinstance(assessments, dict):
@@ -801,6 +806,7 @@ def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> di
             "clients": client_sections(documents),
             "count": len(documents),
         },
+        "hormuz": hormuz_map_payload(merged, live),
         "refresh_seconds": 30,
         "demonstration": {
             "staff_tracking": {
@@ -829,6 +835,112 @@ def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> di
             ],
         }
     return payload
+
+
+HORMUZ_WINDOW_DAYS = 90
+HORMUZ_CENTER = (26.55, 56.25)
+HORMUZ_ZOOM = 8
+HORMUZ_TOKENS = ("hormuz", "persian gulf", "arabian gulf", "gulf of oman", "strait of hormuz")
+
+
+def _hormuz_text(*parts: object) -> str:
+    return " ".join(str(part or "") for part in parts).lower()
+
+
+def _within_hormuz_window(stamp: object, now: datetime) -> bool:
+    parsed = _stamp(stamp)
+    if parsed is None:
+        return True
+    return parsed >= now - timedelta(days=HORMUZ_WINDOW_DAYS)
+
+
+def _hormuz_incident_from_pin(pin: dict[str, Any]) -> dict[str, Any] | None:
+    if pin.get("lat") is None or pin.get("lng") is None:
+        return None
+    return {
+        "id": sanitize_text(pin.get("id"), 80),
+        "title": sanitize_text(pin.get("label") or pin.get("title"), 240),
+        "date": sanitize_text(pin.get("timestamp") or pin.get("date"), 40),
+        "location": sanitize_text(pin.get("place") or pin.get("label"), 160),
+        "severity": map_rating(pin.get("rating")) or sanitize_text(pin.get("rating"), 40),
+        "summary": sanitize_text(pin.get("summary") or pin.get("detail"), 400),
+        "source_name": sanitize_text(pin.get("source_name"), 120),
+        "source_url": safe_http_url(pin.get("source_url")),
+        "lat": pin.get("lat"),
+        "lng": pin.get("lng"),
+        "layer": "verified",
+    }
+
+
+def _hormuz_incident_from_live(event: dict[str, Any]) -> dict[str, Any] | None:
+    if event.get("lat") is None or event.get("lng") is None:
+        return None
+    haystack = _hormuz_text(event.get("title"), event.get("place"), event.get("country"), event.get("summary"))
+    areas = event.get("areas") or []
+    if "hormuz" not in areas and not any(token in haystack for token in HORMUZ_TOKENS):
+        return None
+    return {
+        "id": sanitize_text(event.get("id"), 80),
+        "title": sanitize_text(event.get("title"), 240),
+        "date": sanitize_text(event.get("timestamp"), 40),
+        "location": sanitize_text(event.get("place") or event.get("country"), 160),
+        "severity": map_rating(event.get("rating")) or sanitize_text(event.get("rating"), 40),
+        "summary": sanitize_text(event.get("summary"), 400),
+        "source_name": sanitize_text(event.get("source_name"), 120),
+        "source_url": safe_http_url(event.get("source_url")),
+        "lat": event.get("lat"),
+        "lng": event.get("lng"),
+        "layer": "unverified",
+    }
+
+
+def hormuz_map_payload(content: dict[str, Any] | None = None, live: dict[str, Any] | None = None, tenant: str = "emerald") -> dict[str, Any]:
+    now = datetime.now(timezone.utc)
+    if content is None or live is None:
+        payload = room_payload(tenant, include_picture=False)
+        return payload.get("hormuz") or {}
+    incidents = []
+    seen: set[str] = set()
+    area = ((content or {}).get("areas") or {}).get("hormuz") or {}
+    for pin in area.get("pins") or []:
+        if not isinstance(pin, dict):
+            continue
+        if not _within_hormuz_window(pin.get("timestamp") or pin.get("date"), now):
+            continue
+        item = _hormuz_incident_from_pin(pin)
+        if not item or not item["title"]:
+            continue
+        marker = item["id"] or item["title"]
+        if marker in seen:
+            continue
+        seen.add(marker)
+        incidents.append(item)
+    for event in (live or {}).get("events") or []:
+        if not isinstance(event, dict):
+            continue
+        if not _within_hormuz_window(event.get("timestamp"), now):
+            continue
+        item = _hormuz_incident_from_live(event)
+        if not item or not item["title"]:
+            continue
+        marker = item["id"] or item["title"]
+        if marker in seen:
+            continue
+        seen.add(marker)
+        incidents.append(item)
+    start = now - timedelta(days=HORMUZ_WINDOW_DAYS)
+    return {
+        "ok": True,
+        "area": "hormuz",
+        "name": "Strait of Hormuz",
+        "center": [HORMUZ_CENTER[0], HORMUZ_CENTER[1]],
+        "zoom": HORMUZ_ZOOM,
+        "window_days": HORMUZ_WINDOW_DAYS,
+        "from": start.strftime("%Y-%m-%d"),
+        "to": now.strftime("%Y-%m-%d"),
+        "count": len(incidents),
+        "incidents": incidents,
+    }
 
 
 def admin_library_flags(tenant: str) -> list[dict[str, Any]]:
