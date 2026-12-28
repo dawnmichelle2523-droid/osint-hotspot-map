@@ -447,7 +447,7 @@
       marker.bindPopup(hormuzPopup(item));
       marker.on("click", function () {
         if ($("hormuz-detail")) {
-          $("hormuz-detail").textContent = [item.title, whenLabel(item.date) || item.date, item.location, item.severity, item.summary].filter(Boolean).join(" — ");
+          $("hormuz-detail").textContent = [item.title, whenLabel(item.date) || item.date, item.location, item.severity, item.summary, item.source_name || item.source_url].filter(Boolean).join(" — ");
         }
       });
       marker.addTo(layer === "verified" ? map.verified : map.live);
