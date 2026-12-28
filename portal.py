@@ -415,6 +415,8 @@ def operations_library_list() -> Response:
             "ok": True,
             "documents": page_docs,
             "clients": portal_ops_room.client_sections(documents),
+            "client_names": sorted({(item.get("client") or "General issue") for item in documents}),
+            "regions": sorted({item.get("region") for item in documents if item.get("region")}),
             "count": total,
             "page": page,
             "page_size": page_size,
@@ -561,6 +563,21 @@ def api_save_proposal() -> Response:
     except portal_proposals.ProposalError as exc:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
     return jsonify({"ok": True, "proposal": stored})
+
+
+@portal_bp.get("/portal/api/operations/library/<document_id>")
+@portal_bp.get("/operations/library/<document_id>")
+def operations_library_document(document_id: str) -> Response:
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    document = document_library.get_document(document_id)
+    if document is None or document.get("tenant") != tenant or not portal_ops_room.document_visible(document, tenant):
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    response = jsonify({"ok": True, "document": portal_ops_room.showcase_document(document)})
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @portal_bp.get("/portal/api/operations/library/<document_id>/file")

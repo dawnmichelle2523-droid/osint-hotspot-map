@@ -65,10 +65,10 @@ async function boot() {
   const documentId = documentIdFromPath();
   const status = document.getElementById("viewer-status");
   try {
-    const list = await api("/portal/api/operations/library");
-    const payload = await list.json();
-    const item = (payload.documents || []).find(function (entry) { return entry.id === documentId; });
-    if (!item) throw new Error("That report is not available in the operations room.");
+    const detail = await api("/portal/api/operations/library/" + encodeURIComponent(documentId));
+    const payload = await detail.json();
+    const item = payload.document;
+    if (!detail.ok || !item) throw new Error("That report is not available in the operations room.");
     document.getElementById("viewer-title").textContent = item.title;
     document.getElementById("viewer-kicker").textContent = [item.region, item.doc_type_label || item.doc_type, item.document_date].filter(Boolean).join(" · ");
     document.getElementById("viewer-meta").textContent = item.client ? "Prepared for " + item.client : "General issue";

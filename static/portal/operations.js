@@ -455,49 +455,42 @@
     $("client-back").addEventListener("click", renderClients);
   }
 
-  function renderReports() {
+  async function renderReports() {
     renderCountrySlots();
-    const docs = ((state.payload || {}).library || {}).documents || [];
-    const q = ($("report-q").value || "").toLowerCase();
-    const client = $("report-client").value;
-    const region = $("report-region") ? $("report-region").value : "";
-    const month = $("report-month") ? $("report-month").value : "";
-    const from = $("report-from").value;
-    const to = $("report-to").value;
-    const filtered = docs.filter(function (item) {
-      if (state.reportType && item.doc_type !== state.reportType) return false;
-      if (client === "General issue" && item.client) return false;
-      if (client && client !== "General issue" && item.client !== client) return false;
-      if (region && item.region !== region && !(region === "Mali & Côte d'Ivoire" && item.region === "Mali")) return false;
-      if (month && String(item.document_date || "").indexOf(month) !== 0) return false;
-      if (from && item.document_date < from) return false;
-      if (to && item.document_date > to) return false;
-      if (q && [item.title, item.client, item.region, item.filename].join(" ").toLowerCase().indexOf(q) < 0) return false;
-      return true;
-    });
-    const clients = {};
-    docs.forEach(function (item) { clients[item.client || "General issue"] = true; });
+    const params = new URLSearchParams();
+    params.set("page", String(state.reportPage || 1));
+    params.set("page_size", "12");
+    if (state.reportType) params.set("type", state.reportType);
+    if ($("report-q").value) params.set("q", $("report-q").value);
+    if ($("report-client").value) params.set("client", $("report-client").value);
+    if ($("report-region") && $("report-region").value) params.set("region", $("report-region").value);
+    if ($("report-month") && $("report-month").value) params.set("month", $("report-month").value);
+    if ($("report-from").value) params.set("from", $("report-from").value);
+    if ($("report-to").value) params.set("to", $("report-to").value);
+    const response = await fetch("/portal/api/operations/library?" + params.toString(), { credentials: "same-origin" });
+    const listing = await response.json();
+    if (!response.ok || !listing.ok) return;
+    const pageItems = listing.documents || [];
     const select = $("report-client");
     const current = select.value;
-    select.innerHTML = '<option value="">All clients</option>' + Object.keys(clients).sort().map(function (name) {
+    select.innerHTML = '<option value="">All clients</option>' + (listing.client_names || []).map(function (name) {
       return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>";
     }).join("");
     select.value = current;
-    const regions = {};
-    docs.forEach(function (item) { if (item.region) regions[item.region] = true; });
     const regionSelect = $("report-region");
     if (regionSelect) {
       const regionCurrent = regionSelect.value;
-      regionSelect.innerHTML = '<option value="">All countries</option>' + Object.keys(regions).sort().map(function (name) {
+      regionSelect.innerHTML = '<option value="">All countries</option>' + (listing.regions || []).map(function (name) {
         return '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + "</option>";
       }).join("");
       regionSelect.value = regionCurrent;
     }
-    const pageSize = 12;
-    const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
-    if (state.reportPage > pages) state.reportPage = pages;
-    const pageItems = filtered.slice((state.reportPage - 1) * pageSize, state.reportPage * pageSize);
-    if ($("report-page")) $("report-page").textContent = "Page " + state.reportPage + " of " + pages;
+    const pages = listing.pages || 1;
+    if (state.reportPage > pages) {
+      state.reportPage = pages;
+      return renderReports();
+    }
+    if ($("report-page")) $("report-page").textContent = "Page " + (listing.page || 1) + " of " + pages + " · " + (listing.count || 0) + " reports";
     const groups = {};
     pageItems.forEach(function (item) {
       const label = item.client || "General issue";

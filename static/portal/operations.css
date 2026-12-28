@@ -93,6 +93,8 @@ body{
 .num{width:28px;height:28px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#04130D;background:#34D399}
 .insight h4,.item strong,.report-card h3,.gname{margin:0;font-size:14.5px;font-weight:750}
 .insight p,.item span,.report-card p,.gdriver,.vsub,p{color:#B7C8C0}
+#client-section .item{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#client-section .item strong{margin-right:4px}
 .insight .cat{display:inline-flex;font-size:10.5px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:3px 9px;margin-bottom:4px;background:rgba(96,165,250,.16);color:#93C5FD}
 .mapframe{flex:1;border-radius:16px;overflow:hidden;border:1px solid rgba(52,211,153,.16);background:#0A1713;min-height:260px}
 .room-map{height:280px}

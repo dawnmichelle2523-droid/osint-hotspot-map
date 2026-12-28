@@ -41,7 +41,6 @@ BANNED_PATTERNS = (
     (re.compile(r"/workspace\S*", re.I), ""),
     (re.compile(r"\bM20\b"), ""),
     (re.compile(r"desk notes", re.I), "daily brief"),
-    (re.compile(r"\bGMT\b"), "UK"),
     (re.compile(r"militia\w*", re.I), "armed group"),
     (re.compile(r"terror\w*", re.I), "security threat"),
     (re.compile(r"iran-backed", re.I), "aligned"),
@@ -74,10 +73,16 @@ def _text(value: object, limit: int = MAX_TEXT) -> str:
     return " ".join(str(value or "").split())[:limit]
 
 
+GMT_TIME_RE = re.compile(r"\b(\d{1,2}:\d{2})\s*GMT\b", re.I)
+GMT_RE = re.compile(r"\bGMT\b", re.I)
+
+
 def sanitize_text(value: object, limit: int = MAX_TEXT) -> str:
     text = _text(value, limit * 2)
     text = EMAIL_RE.sub("", text)
     text = PATH_RE.sub("", text)
+    text = GMT_TIME_RE.sub(r"\1 UK", text)
+    text = GMT_RE.sub("UK time", text)
     for pattern, replacement in BANNED_PATTERNS:
         text = pattern.sub(replacement, text)
     return " ".join(text.split())[:limit]
@@ -505,6 +510,7 @@ def list_showcase_documents(
     date_to: str | None = None,
     query: str | None = None,
     client: str | None = None,
+    reports_only: bool = True,
 ) -> list[dict[str, Any]]:
     documents = document_library.list_documents(
         tenant,
@@ -513,11 +519,20 @@ def list_showcase_documents(
         date_from=date_from,
         date_to=date_to,
         query=query,
+        limit=5000,
     )
     client_key = _text(client, 120).lower()
+    linked = set()
+    if reports_only:
+        import portal_proposals
+
+        linked = portal_proposals.linked_document_ids(tenant)
     visible = []
     for item in documents:
         if not document_visible(item, tenant):
+            continue
+        doc_type_key = _text(item.get("doc_type"), 40).lower()
+        if reports_only and (doc_type_key in {"proposal", "rfq"} or item.get("id") in linked):
             continue
         if client_key:
             item_client = _text(item.get("client"), 120).lower()

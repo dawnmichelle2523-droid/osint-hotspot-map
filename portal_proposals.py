@@ -306,6 +306,27 @@ def _client_keys(client_slug: str) -> set[str]:
     return {key} if key else set()
 
 
+def linked_document_ids(tenant: str) -> set[str]:
+    ids: set[str] = set()
+
+    def walk(item: dict[str, Any]) -> None:
+        for document in item.get("documents") or []:
+            if not isinstance(document, dict):
+                continue
+            for key in ("document_id", "view_document_id"):
+                document_id = _text(document.get(key), 64)
+                if document_id:
+                    ids.add(document_id)
+        for child in item.get("items") or []:
+            if isinstance(child, dict):
+                walk(child)
+
+    for item in portal_store.list_ops_room_proposals(tenant):
+        if isinstance(item, dict):
+            walk(item)
+    return ids
+
+
 def proposals_for_client(tenant: str, client_slug: str) -> list[dict[str, Any]]:
     keys = _client_keys(client_slug)
     matched = []

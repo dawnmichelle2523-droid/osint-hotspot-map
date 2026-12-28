@@ -337,6 +337,8 @@ class OpsRoomTests(unittest.TestCase):
         self.assertNotIn("@", cleaned)
         self.assertNotIn("desk notes", cleaned.lower())
         self.assertNotIn("GMT", cleaned)
+        self.assertIn("09:00 UK", cleaned)
+        self.assertEqual(portal_ops_room.sanitize_text("Times are shown in GMT."), "Times are shown in UK time.")
 
     def test_client_section_hides_other_clients_documents(self):
         self._load_fictional_content()
@@ -544,6 +546,73 @@ class OpsRoomTests(unittest.TestCase):
                 self.assertNotIn("view_pdf", document)
         section_view = self.client.get("/portal/api/operations/clients/northwind-logistics").get_json()
         self.assertEqual(section_view["proposals"][0]["slug"], "northwind")
+
+    def test_proposal_documents_stay_out_of_the_report_library(self):
+        self._load_fictional_content()
+        report = self._upload(title="Example daily report", filename="daily.pdf")
+        linked = self._upload(title="Example linked brief", filename="linked.pdf")
+        proposal = self._upload(title="Example proposal file", doc_type="proposal", filename="proposal.pdf")
+        rfq = self._upload(title="Example rfq file", doc_type="rfq", filename="rfq.pdf")
+        linked_id = linked.get_json()["document"]["id"]
+        proposal_id = proposal.get_json()["document"]["id"]
+        saved = self.client.post(
+            "/api/v1/ops-room/proposals",
+            data=json.dumps(
+                {
+                    "slug": "northwind-rfq",
+                    "title": "Northwind RFQ",
+                    "kind": "rfq",
+                    "client_slug": "northwind-logistics",
+                    "documents": [{"title": "Example linked brief", "category": "Brief", "document_id": linked_id}],
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(saved.status_code, 200, saved.get_data(as_text=True))
+        created = self._create_viewer().get_json()
+        self._set_password(created["set_password_url"])
+        self._login("boss@example.test", "viewer-test-password")
+        listing = self.client.get("/portal/api/operations/library?page_size=100").get_json()
+        titles = [item["title"] for item in listing["documents"]]
+        self.assertIn("Example daily report", titles)
+        self.assertNotIn("Example linked brief", titles)
+        self.assertNotIn("Example proposal file", titles)
+        self.assertNotIn("Example rfq file", titles)
+        section = self.client.get("/portal/api/operations/clients/northwind-logistics").get_json()
+        section_titles = [item["title"] for item in section["documents"]]
+        self.assertNotIn("Example linked brief", section_titles)
+        self.assertNotIn("Example proposal file", section_titles)
+        opened = self.client.get("/portal/api/operations/library/" + proposal_id)
+        self.assertEqual(opened.status_code, 200)
+        self.assertEqual(opened.get_json()["document"]["title"], "Example proposal file")
+        self.assertEqual(report.status_code, 201)
+        self.assertEqual(rfq.status_code, 201)
+
+    def test_viewer_can_open_a_report_beyond_the_first_library_page(self):
+        ids = []
+        for index in range(45):
+            uploaded = self._upload(
+                title="Archive report %02d" % index,
+                filename="archive-%02d.pdf" % index,
+                document_date="2026-11-%02d" % ((index % 28) + 1),
+            )
+            self.assertEqual(uploaded.status_code, 201, uploaded.get_data(as_text=True))
+            ids.append(uploaded.get_json()["document"]["id"])
+        created = self._create_viewer().get_json()
+        self._set_password(created["set_password_url"])
+        self._login("boss@example.test", "viewer-test-password")
+        first = self.client.get("/portal/api/operations/library?page=1&page_size=40").get_json()
+        second = self.client.get("/portal/api/operations/library?page=2&page_size=40").get_json()
+        self.assertEqual(first["count"], 45)
+        self.assertEqual(len(first["documents"]), 40)
+        self.assertEqual(len(second["documents"]), 5)
+        later_id = second["documents"][0]["id"]
+        self.assertNotIn(later_id, [item["id"] for item in first["documents"]])
+        detail = self.client.get("/portal/api/operations/library/" + later_id)
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.get_json()["document"]["id"], later_id)
+        self.assertEqual(self.client.get("/portal/api/operations/library/" + later_id + "/file").status_code, 200)
 
     def test_viewer_cannot_create_another_viewer(self):
         created = self._create_viewer().get_json()
