@@ -445,7 +445,7 @@ def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> di
         for key, value in areas.items():
             area_id = portal_ops._area_id(key)
             if area_id is None:
-                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali or saudi.")
+                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi or cuba.")
             content.setdefault("areas", {})[area_id] = _clean_area(area_id, value if isinstance(value, dict) else {})
     assessments = payload.get("assessments")
     if isinstance(assessments, dict):

@@ -51,6 +51,7 @@ LIBRARY_DOC_TYPES = (
     "monthly",
     "risk assessment",
     "forecast",
+    "situation report",
     "proposal",
     "rfq",
     "other",

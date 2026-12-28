@@ -26,6 +26,7 @@ AREAS: tuple[tuple[str, str], ...] = (
     ("sudan", "Sudan"),
     ("mali", "Mali & Côte d'Ivoire"),
     ("saudi", "Saudi Arabia"),
+    ("cuba", "Cuba"),
 )
 AREA_IDS = tuple(item[0] for item in AREAS)
 AREA_NAMES = {item[0]: item[1] for item in AREAS}
@@ -44,6 +45,7 @@ AREA_ALIASES = {
     "mali and cote d'ivoire": "mali",
     "saudi": "saudi",
     "saudi arabia": "saudi",
+    "cuba": "cuba",
 }
 
 AREA_SECTIONS = (
@@ -386,7 +388,7 @@ def _normalise_areas(raw: object) -> dict[str, dict[str, Any]]:
         area_id = _area_id(key)
         if area_id is None:
             raise OpsError(
-                "Unknown area. Use syria, dez, me, iraq, sudan, mali or saudi."
+                "Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi or cuba."
             )
         patches[area_id] = _clean_area_patch(area_id, value)
     return patches
@@ -435,7 +437,7 @@ def merge_snapshot(current: dict[str, Any] | None, payload: dict[str, Any]) -> d
     area_patches = _normalise_areas(payload.get("areas"))
     shorthand_area = _area_id(payload.get("area")) if payload.get("area") else None
     if payload.get("area") and shorthand_area is None:
-        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali or saudi.")
+        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi or cuba.")
     if shorthand_area:
         shorthand = {key: payload[key] for key in AREA_SECTIONS if key in payload}
         if shorthand:
@@ -544,6 +546,8 @@ def classify_live_event(event: dict[str, Any]) -> list[str]:
         areas.extend(["saudi", "me"])
     if country in MALI_COUNTRIES:
         areas.append("mali")
+    if country == "cuba":
+        areas.append("cuba")
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
     haystack = " ".join(part for part in (country, location, title) if part)
@@ -560,6 +564,8 @@ def classify_live_event(event: dict[str, Any]) -> list[str]:
             areas.extend(["saudi", "me"] if "saudi" in haystack or "riyadh" in haystack or "jeddah" in haystack else ["me"])
         if "mali" in haystack or "bamako" in haystack or "ivoire" in haystack:
             areas.append("mali")
+        if "cuba" in haystack or "havana" in haystack:
+            areas.append("cuba")
         if any(token in haystack for token in ("lebanon", "beirut", "israel", "gaza", "hormuz", "red sea", "jordan")):
             if "me" not in areas:
                 areas.append("me")

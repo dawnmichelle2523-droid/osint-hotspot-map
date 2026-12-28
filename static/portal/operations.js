@@ -8,6 +8,7 @@
     sudan: [[8.5, 21.8], [22.2, 38.6]],
     mali: [[4.3, -8.6], [25.0, 4.3]],
     saudi: [[16.3, 34.5], [32.2, 55.7]],
+    cuba: [[19.5, -85.2], [23.5, -73.8]],
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
@@ -33,7 +34,7 @@
     return state.area === "all" ? "syria" : state.area;
   }
   function areaIds() {
-    return state.area === "all" ? ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi"] : [state.area];
+    return state.area === "all" ? ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba"] : [state.area];
   }
   function areaData(id) {
     return ((state.payload && state.payload.area_data) || {})[id] || {};

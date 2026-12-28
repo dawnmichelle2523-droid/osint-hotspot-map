@@ -367,6 +367,40 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(uploaded.status_code, 201, uploaded.get_data(as_text=True))
         mali = self._upload(title="Mali corridor brief", region="Mali & Côte d'Ivoire", filename="mali.pdf")
         self.assertEqual(mali.status_code, 201, mali.get_data(as_text=True))
+        sitrep = self._upload(
+            title="Example Cuba situation report",
+            region="Cuba",
+            doc_type="sitrep",
+            filename="cuba-sitrep.pdf",
+        )
+        self.assertEqual(sitrep.status_code, 201, sitrep.get_data(as_text=True))
+        self.assertEqual(sitrep.get_json()["document"]["doc_type"], "situation report")
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "cuba": {
+                            "rating": "HIGH",
+                            "rating_note": "Provisional",
+                            "summary": "Example Cuba picture.",
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        self._login("dawn@example.test", "admin-test-password")
+        payload = self.client.get("/portal/api/operations").get_json()
+        self.assertIn({"id": "cuba", "name": "Cuba"}, payload["areas"])
+        self.assertEqual(payload["area_data"]["cuba"]["rating"], "HIGH")
+        slots = [item for item in payload["country_slots"] if item["country"] == "Cuba"]
+        labels = {item["label"]: item["status"] for item in slots}
+        self.assertEqual(labels["Situation report"], "Issued")
+        self.assertEqual(labels["Risk assessment"], "Not yet issued")
 
     def test_admin_can_save_a_client_through_the_api(self):
         saved = self.client.post(

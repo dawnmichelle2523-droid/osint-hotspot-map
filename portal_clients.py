@@ -27,6 +27,7 @@ AREA_IDS = {
     "mali & côte d'ivoire": "mali",
     "mali and cote d'ivoire": "mali",
     "saudi arabia": "saudi",
+    "cuba": "cuba",
 }
 
 class ClientError(ValueError):
@@ -190,6 +191,7 @@ def report_slots(documents: list[dict[str, Any]], areas: list[str]) -> list[dict
         ("weekly", "Weekly"),
         ("monthly", "Monthly"),
         ("risk assessment", "Risk assessment"),
+        ("situation report", "Situation report"),
     )
     slots = []
     countries = areas or sorted({item.get("region") for item in documents if item.get("region")})
@@ -224,6 +226,7 @@ def country_report_slots(tenant: str) -> list[dict[str, Any]]:
         "Sudan",
         "Mali & Côte d'Ivoire",
         "Saudi Arabia",
+        "Cuba",
     ]
     extra = sorted(
         {
