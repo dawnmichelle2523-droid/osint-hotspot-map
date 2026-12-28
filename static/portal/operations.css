@@ -419,8 +419,8 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.
   .areas,.country-nav,.ring-nav{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}
   .areas .chip,.ring-nav .tab,.ring-nav .chip{white-space:nowrap;flex:0 0 auto}
   .hero-row{grid-template-columns:1fr}
-  #view-picture{display:flex;flex-direction:column}
-  #room-ready{display:flex;flex-direction:column;gap:14px}
+  #view-picture.is-active{display:flex;flex-direction:column}
+  #room-ready:not([hidden]){display:flex;flex-direction:column;gap:14px}
   #room-ready .country-rings-card{order:-2}
   #room-ready .exec-strip{order:-1}
 }
