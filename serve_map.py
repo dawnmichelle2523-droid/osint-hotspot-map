@@ -573,6 +573,7 @@ COUNTRY_CENTERS = {
     "Chad": (12.1348, 15.0557),
     "Iran": (35.6892, 51.3890),
     "Lebanon": (33.8938, 35.5018),
+    "Uganda": (0.3476, 32.5825),
     "Israel": (31.7683, 35.2137),
     "Palestine": (31.9522, 35.2332),
     "Jordan": (31.9454, 35.9284),
@@ -726,6 +727,9 @@ GEO_FALLBACKS = {
     "yemen": (15.0, 48.0),
     "syria": (35.0, 38.0),
     "lebanon": (33.8333, 35.8333),
+    "kampala": (0.3476, 32.5825),
+    "entebbe": (0.0512, 32.4637),
+    "uganda": (1.3733, 32.2903),
     "israel": (31.5, 34.75),
     "gaza": (31.5017, 34.4668),
     "sudan": (15.0, 30.0),
@@ -1083,12 +1087,12 @@ _GEO_FALLBACK_ORDER = _LOCALITY_FALLBACKS + tuple(
 )
 _COUNTRY_STEMS = {
     "iran", "iraq", "syria", "yemen", "sudan", "oman", "qatar", "kuwait",
-    "bahrain", "jordan", "israel", "saudi", "lebanon",
+    "bahrain", "jordan", "israel", "saudi", "lebanon", "uganda",
 }
 _COUNTRY_OR_SEA = {
     "iran", "iraq", "jordan", "kuwait", "bahrain", "saudi", "saudi arabia",
     "uae", "united arab emirates", "qatar", "oman", "yemen", "syria", "lebanon",
-    "israel", "gaza", "sudan", "red sea", "bab el mandeb", "bab al mandab",
+    "israel", "gaza", "sudan", "uganda", "red sea", "bab el mandeb", "bab al mandab",
     "strait of hormuz", "hormuz", "persian gulf", "arabian gulf", "gulf of oman",
 }
 GEO_PRECISION_EXACT = "Exact Site"
@@ -3267,6 +3271,8 @@ _GEO_CITY_COUNTRY = {
     "bab el mandeb": "Red Sea / Maritime", "bab al mandab": "Red Sea / Maritime",
     "red sea": "Red Sea / Maritime",
     "gaza": "Palestine",
+    "kampala": "Uganda",
+    "entebbe": "Uganda",
 }
 _COUNTRY_NAME_ORDER = tuple(sorted((
     ("strait of hormuz", "Strait of Hormuz / Gulf"),
@@ -3287,6 +3293,9 @@ _COUNTRY_NAME_ORDER = tuple(sorted((
     ("nabatieh", "Lebanon"),
     ("beirut", "Lebanon"),
     ("lebanon", "Lebanon"),
+    ("kampala", "Uganda"),
+    ("entebbe", "Uganda"),
+    ("uganda", "Uganda"),
     ("amman", "Jordan"),
     ("bahrain", "Bahrain"),
     ("kuwait", "Kuwait"),

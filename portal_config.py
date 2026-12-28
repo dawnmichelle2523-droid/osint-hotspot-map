@@ -17,6 +17,7 @@ REGIONS = (
     "Iraq",
     "Sudan",
     "Deir ez-Zor",
+    "Uganda",
     "Risk Assessments",
     "Other",
 )
@@ -143,6 +144,7 @@ def normalize_region(value: str | None) -> str | None:
         "deirez-zor": "Deir ez-Zor",
         "ksa": "Saudi Arabia",
         "saudi": "Saudi Arabia",
+        "ug": "Uganda",
         "risk assessment": "Risk Assessments",
         "risk": "Risk Assessments",
     }

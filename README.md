@@ -59,6 +59,8 @@ The Strait of Hormuz tab is a live security-incident map for the Persian Gulf an
 
 When a country is selected, Daily, Weekly, Monthly and Country Threat and Risk Assessment tabs open that country's matching reports. Each report opens inline at `/operations/reports/<document_id>`. The Country Threat and Risk Assessment tab also shows the structured weekly assessment when one has been filed.
 
+Uganda is a first-class operations-room country (`uganda`). Until a desk rating is filed, the room shows Uganda at **MEDIUM**. Upload a Uganda Country Threat and Risk Assessment to the private library with `region=Uganda` and `doc_type=risk assessment`. The same document then appears on Uganda's Country Threat and Risk Assessment tab.
+
 The Request assessment tab is a pay-per-assessment checkout preview. Basic trip assessment is £600. Full country or deployment assessment is £1,800–£2,400. Site assessment is from £2,500, or £650/day plus travel. Urgent 24-hour turnaround adds 50% to the desk assessment fee, subject to availability. Existing subscribers receive 10% off custom risk assessments. The preview does not charge a card or send email. All figures are GBP, excluding VAT and travel expenses.
 
 The Commercial model tab, also at `/operations/commercial`, lists the Country, Regional, Global and Enterprise subscription tiers, the same pay-per-assessment rates, add-ons, and public market benchmarks.
@@ -97,7 +99,7 @@ curl -X POST https://emerald-georisk.com/api/v1/ops-room/clients/example-client/
   -F "file=@example-client-logo.png"
 ```
 
-The private library accepts additional regions such as Cuba and Mali & Côte d'Ivoire. Library document types also include `proposal` and `rfq`.
+The private library accepts additional regions such as Cuba, Lebanon, Uganda and Mali & Côte d'Ivoire. Library document types also include `proposal` and `rfq`.
 
 The operations room has a Proposals and RFQs area. Until details are supplied, a section shows the known title and **Documents to follow**. Send a `sections` pack, a `proposals` array, or one section with the API key. A section may contain more than one item, a commercial headline, dated key events, and documents grouped by category. Upload the files to the private library first. A document links when its `document_id` is set, or when its title matches a library document exactly. Spreadsheet files can include a separate PDF view id.
 
@@ -132,7 +134,7 @@ curl -X POST https://emerald-georisk.com/api/v1/ops-snapshot \
   -d '{"mode":"merge","area":"dez","rating":"High","headlines":[{"title":"Example headline","detail":"Example detail","source":"Desk notes"}]}'
 ```
 
-`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored snapshot. Partial updates may include any of `as_of`, `snapshot_label`, `callout`, `desks`, `schedule`, `platform`, or `areas`. Area ids are `syria`, `dez`, `me`, `iraq`, `sudan`, `mali`, `saudi`, `cuba`, `lebanon` and `hormuz`. Inside an area, send only the fields that changed: `rating`, `rating_note`, `ratings`, `headlines`, `counts`, `trend`, `pins`, `triggers`, `air`. A shorthand form also accepts `"area": "syria"` plus those fields at the top level.
+`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored snapshot. Partial updates may include any of `as_of`, `snapshot_label`, `callout`, `desks`, `schedule`, `platform`, or `areas`. Area ids are `syria`, `dez`, `me`, `iraq`, `sudan`, `mali`, `saudi`, `cuba`, `lebanon`, `uganda` and `hormuz`. Inside an area, send only the fields that changed: `rating`, `rating_note`, `ratings`, `headlines`, `counts`, `trend`, `pins`, `triggers`, `air`. A shorthand form also accepts `"area": "syria"` plus those fields at the top level.
 
 ### Records-only sent items and distribution lists
 

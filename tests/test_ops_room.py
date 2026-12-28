@@ -1005,6 +1005,8 @@ class OpsRoomTests(unittest.TestCase):
         lebanon_areas = portal_ops.classify_live_event({"country": "Lebanon", "title": "Strike reported near the town", "location_name": "Example Town"})
         self.assertIn("lebanon", lebanon_areas)
         self.assertIn("me", lebanon_areas)
+        self.assertIn("uganda", portal_ops.classify_live_event({"country": "Uganda", "title": "Clash reported in Kampala", "location_name": "Kampala"}))
+        self.assertIn("uganda", portal_ops.classify_live_event({"title": "Security incident near Entebbe", "location_name": "Entebbe"}))
 
     def test_operational_tickers_are_sanitized_and_reject_unsafe_urls(self):
         stored = self.client.post(
@@ -1176,6 +1178,111 @@ class OpsRoomTests(unittest.TestCase):
         page = self.client.get("/operations").get_data(as_text=True)
         self.assertIn('data-area="lebanon"', page)
         self.assertIn('value="lebanon"', page)
+
+    def test_uganda_is_a_full_operations_area(self):
+        self._login("dawn@example.test", "admin-test-password")
+        empty = self.client.get("/portal/api/operations").get_json()
+        self.assertIn({"id": "uganda", "name": "Uganda"}, empty["areas"])
+        self.assertEqual(empty["area_data"]["uganda"]["rating"], "MEDIUM")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["aviation"]["label"], "Aviation & Airspace")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["travel"]["label"], "Travel Advisories")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["protests"]["label"], "Protests & Civil Unrest")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["weather"]["label"], "Weather")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["utilities"]["label"], "Utilities & Infrastructure")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["borders"]["label"], "Borders & Maritime")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["disasters"]["label"], "Natural Disasters")
+        self.assertEqual(empty["area_data"]["uganda"]["tickers"]["health"]["label"], "Health & Medical")
+        slots = [item for item in empty["country_slots"] if item["country"] == "Uganda"]
+        self.assertEqual({item["doc_type"] for item in slots}, {"daily", "weekly", "monthly", "risk assessment", "situation report"})
+
+        uploaded = self._upload(
+            title="Example Uganda Country Threat and Risk Assessment",
+            region="Uganda",
+            doc_type="risk assessment",
+            filename="uganda-risk-assessment.pdf",
+        )
+        self.assertEqual(uploaded.status_code, 201, uploaded.get_data(as_text=True))
+        daily = self._upload(title="Example Uganda daily", region="UG", doc_type="daily", filename="uganda-daily.pdf")
+        self.assertEqual(daily.status_code, 201, daily.get_data(as_text=True))
+        published = self.client.post(
+            "/api/v1/reports",
+            data={
+                "tenant": "emerald",
+                "region": "Uganda",
+                "tier": "Risk Assessment",
+                "report_date": "2026-12-28",
+                "title": "Example Uganda risk assessment report",
+                "headlines": json.dumps(["A", "B", "C"]),
+                "status": "draft",
+                "notify_subscribers": "false",
+                "pdf": (io.BytesIO(MINIMAL_PDF), "uganda-ra.pdf"),
+            },
+            headers=API_HEADERS,
+        )
+        self.assertEqual(published.status_code, 201, published.get_data(as_text=True))
+        self.assertEqual(published.get_json()["report"]["region"], "Uganda")
+
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "uganda": {
+                            "rating": "HIGH",
+                            "rating_note": "Example Uganda picture.",
+                            "pins": [
+                                {
+                                    "id": "ug-1",
+                                    "lat": 0.3476,
+                                    "lng": 32.5825,
+                                    "label": "Example capital incident",
+                                    "detail": "Fictional unrest report.",
+                                    "kind": "Unrest",
+                                    "rating": "HIGH",
+                                }
+                            ],
+                            "tickers": {
+                                "aviation": {
+                                    "status": "Updated",
+                                    "items": [
+                                        {
+                                            "title": "Example Entebbe airport access note",
+                                            "summary": "A fictional airport access update.",
+                                            "source_name": "Example aviation desk",
+                                            "source_url": "https://example.test/uganda-airport",
+                                        }
+                                    ],
+                                }
+                            },
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        payload = self.client.get("/portal/api/operations").get_json()
+        uganda = payload["area_data"]["uganda"]
+        self.assertEqual(uganda["rating"], "HIGH")
+        self.assertEqual(uganda["pins"][0]["id"], "ug-1")
+        self.assertEqual(uganda["tickers"]["aviation"]["items"][0]["source_url"], "https://example.test/uganda-airport")
+        issued = [item for item in payload["country_slots"] if item["country"] == "Uganda" and item["doc_type"] == "risk assessment"]
+        self.assertTrue(issued)
+        self.assertEqual(issued[0]["status"], "Issued")
+        listing = self.client.get("/portal/api/operations/library?region=Uganda&type=risk assessment").get_json()
+        titles = [item["title"] for item in listing.get("documents") or []]
+        self.assertIn("Example Uganda Country Threat and Risk Assessment", titles)
+        page = self.client.get("/operations").get_data(as_text=True)
+        self.assertIn('data-area="uganda"', page)
+        self.assertIn('value="uganda"', page)
+        js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        self.assertIn("uganda: [[-1.50, 29.50], [4.30, 35.10]]", js)
+        self.assertIn("#FFC000", self.client.get("/static/portal/operations.css").get_data(as_text=True))
+        self.assertTrue(portal_ops._uganda_coordinates_ok((0.3476, 32.5825)))
+        self.assertTrue(portal_ops._uganda_coordinates_ok((0.0512, 32.4637)))
+        self.assertFalse(portal_ops._uganda_coordinates_ok((33.89, 35.50)))
 
     def test_strait_of_hormuz_tab_and_live_map_endpoint(self):
         stored = self.client.post(

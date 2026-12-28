@@ -451,7 +451,7 @@ def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> di
         for key, value in areas.items():
             area_id = portal_ops._area_id(key)
             if area_id is None:
-                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon or hormuz.")
+                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon, uganda or hormuz.")
             content.setdefault("areas", {})[area_id] = _clean_area(area_id, value if isinstance(value, dict) else {})
     assessments = payload.get("assessments")
     if isinstance(assessments, dict):
@@ -752,13 +752,33 @@ def _sanitize_live(live: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _ensure_room_areas(areas: dict[str, Any] | None) -> dict[str, Any]:
+    filled = dict(areas or {})
+    for area_id in portal_ops.AREA_IDS:
+        current = filled.get(area_id)
+        if not isinstance(current, dict):
+            current = _clean_area(area_id, {})
+        else:
+            current = dict(current)
+            current.setdefault("id", area_id)
+            current.setdefault("name", portal_ops.AREA_NAMES[area_id])
+            if "tickers" not in current:
+                current["tickers"] = _clean_tickers({})
+        default_rating = portal_ops.DEFAULT_AREA_RATINGS.get(area_id)
+        if default_rating and not current.get("rating"):
+            current["rating"] = default_rating
+        filled[area_id] = current
+    return filled
+
+
 def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> dict[str, Any]:
     slug = (tenant or "emerald").strip().lower() or "emerald"
     content = ensure_seeded(slug)
     snapshot = portal_store.get_ops_snapshot(slug)
     merged = _overlay_snapshot(content, snapshot)
     live = _sanitize_live(portal_ops.live_reported_events(limit=80))
-    areas = merged.get("areas") or {}
+    areas = _ensure_room_areas(merged.get("areas") if isinstance(merged.get("areas"), dict) else {})
+    merged["areas"] = areas
     for area_id, area in areas.items():
         if not isinstance(area, dict):
             continue
