@@ -810,6 +810,16 @@ def _stored_osint_features() -> list[dict[str, Any]]:
     return features
 
 
+def live_source_url(props: dict[str, Any] | None) -> str:
+    """Read the first http(s) source URL from a live-map feature."""
+    item = props if isinstance(props, dict) else {}
+    for key in ("source_url", "url", "link", "source"):
+        value = _text(item.get(key), 400)
+        if value.startswith("https://") or value.startswith("http://"):
+            return value
+    return ""
+
+
 def live_reported_events(limit: int = 40) -> dict[str, Any]:
     """Read the existing OSINT snapshot and keep covered-area events only."""
     payload: dict[str, Any] = {}
@@ -848,8 +858,9 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
         title = _text(props.get("title") or props.get("summary"), 240)
         if not title:
             continue
+        source_url = live_source_url(props)
         row = {
-            "id": _text(props.get("source_url") or title, 80),
+            "id": _text(source_url or title, 80),
             "title": title,
             "summary": _text(props.get("summary"), 280),
             "place": _text(props.get("location_name") or props.get("country") or props.get("region"), MAX_LABEL),
@@ -858,8 +869,13 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
             "category": _text(props.get("category"), 80),
             "severity": _text(props.get("severity") or props.get("rating"), 40),
             "timestamp": _text(props.get("timestamp"), 40),
-            "source_name": _text(props.get("source_name") or props.get("source"), 120),
-            "source_url": _text(props.get("source_url") or props.get("url"), 400),
+            "source_name": _text(
+                props.get("source_name")
+                or props.get("source_label")
+                or ("" if source_url and _text(props.get("source"), 400) == source_url else props.get("source")),
+                120,
+            ),
+            "source_url": source_url,
             "sources": int(props.get("corroboration_count") or 1),
             "areas": areas,
             "lat": point[0] if point else None,

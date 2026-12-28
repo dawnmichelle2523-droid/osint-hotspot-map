@@ -251,6 +251,135 @@
       '</span><span class="ticker-title">' + escapeHtml(item.title) + "</span>" + link + "</span>";
   }
 
+  function areaNameById(id) {
+    const match = ((state.payload && state.payload.areas) || []).find(function (item) { return item.id === id; });
+    return (match && match.name) || id || "";
+  }
+
+  function normalizeTickerTitle(value) {
+    return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+
+  function severityPillHtml(rating) {
+    const level = String(rating || "").toUpperCase();
+    if (!RING_COLOUR[level]) return "";
+    return '<span class="rating-pill ' + escapeHtml(level) + '">' + escapeHtml(level) + "</span>";
+  }
+
+  function liveFeedPriority(event) {
+    const rank = { EXTREME: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+    return rank[String((event && event.rating) || "").toUpperCase()] || 0;
+  }
+
+  function primaryLiveArea(event) {
+    const ids = (event && event.areas) || [];
+    const order = ["dez", "syria", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "hormuz", "me"];
+    for (let index = 0; index < order.length; index += 1) {
+      if (ids.indexOf(order[index]) >= 0) return order[index];
+    }
+    return ids[0] || "";
+  }
+
+  function liveFeedAreaLabel(event) {
+    if (event && event.country) return event.country;
+    const areaId = primaryLiveArea(event);
+    return areaId ? areaNameById(areaId) : "";
+  }
+
+  function collectVerifiedBriefHeadlines() {
+    const rows = [];
+    areaIds().forEach(function (id) {
+      const rating = areaData(id).rating;
+      (areaData(id).headlines || []).forEach(function (item) {
+        if (!item || !item.title) return;
+        rows.push({
+          kind: "brief",
+          title: item.title,
+          source: item.source || "Brief",
+          rating: item.rating || rating,
+          area: id,
+          areaName: areaNameById(id),
+        });
+      });
+    });
+    return rows;
+  }
+
+  function collectLiveFeedTickerItems() {
+    const events = ((((state.payload || {}).live || {}).events) || []).filter(function (event) {
+      return event && event.title && matchArea(event.areas);
+    }).slice();
+    events.sort(function (left, right) {
+      const priority = liveFeedPriority(right) - liveFeedPriority(left);
+      if (priority) return priority;
+      return String(right.timestamp || "").localeCompare(String(left.timestamp || ""));
+    });
+    const perAreaCap = state.area === "all" ? 3 : 8;
+    const overallCap = state.area === "all" ? 12 : 8;
+    const perArea = {};
+    const picked = [];
+    events.forEach(function (event) {
+      if (picked.length >= overallCap) return;
+      const areaId = primaryLiveArea(event) || state.area;
+      perArea[areaId] = (perArea[areaId] || 0) + 1;
+      if (perArea[areaId] > perAreaCap) return;
+      picked.push({
+        kind: "live",
+        title: event.title,
+        summary: event.summary || "",
+        source_name: event.source_name || "",
+        source_url: event.source_url || "",
+        rating: event.rating,
+        timestamp: event.timestamp || "",
+        area: areaId,
+        areaName: liveFeedAreaLabel(event),
+      });
+    });
+    return picked;
+  }
+
+  function dedupeTickerRows(rows) {
+    const seen = {};
+    const unique = [];
+    (rows || []).forEach(function (row) {
+      const key = normalizeTickerTitle(row && row.title);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      unique.push(row);
+    });
+    return unique;
+  }
+
+  function interleaveTickerRows(briefs, liveItems) {
+    const mixed = [];
+    const total = Math.max(briefs.length, liveItems.length);
+    for (let index = 0; index < total; index += 1) {
+      if (index < briefs.length) mixed.push(briefs[index]);
+      if (index < liveItems.length) mixed.push(liveItems[index]);
+    }
+    return mixed;
+  }
+
+  function headlineTickerItemHtml(item) {
+    const href = safeUrl(item.source_url);
+    const showArea = state.area === "all" && item.areaName;
+    const areaHtml = showArea ? '<span class="ticker-area">' + escapeHtml(item.areaName) + "</span>" : "";
+    const titleText = item.title || item.summary || "";
+    const titleHtml = href
+      ? '<a class="ticker-title" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(titleText) + "</a>"
+      : '<span class="ticker-title">' + escapeHtml(titleText) + "</span>";
+    if (item.kind === "live") {
+      return '<span class="ticker-item is-live"><span class="ticker-badge live-feed">LIVE FEED</span>' +
+        areaHtml + titleHtml + severityPillHtml(item.rating) + "</span>";
+    }
+    if (item.kind === "alert") {
+      return tickerItemHtml(item);
+    }
+    return '<span class="ticker-item is-brief"><span class="ticker-badge brief">' +
+      escapeHtml(item.source || "Brief") + "</span>" + areaHtml + titleHtml +
+      (severityPillHtml(item.rating) || '<span class="ticker-pill gold">Verified</span>') + "</span>";
+  }
+
   function bindTickerPause(root) {
     (root || document).querySelectorAll(".ticker").forEach(function (ticker) {
       if (ticker.dataset.pauseBound) return;
@@ -260,6 +389,8 @@
       ticker.addEventListener("pointerdown", pause);
       ticker.addEventListener("pointerup", resume);
       ticker.addEventListener("pointercancel", resume);
+      ticker.addEventListener("mouseenter", pause);
+      ticker.addEventListener("mouseleave", resume);
       ticker.addEventListener("touchstart", pause, { passive: true });
       ticker.addEventListener("touchend", resume);
     });
@@ -268,39 +399,29 @@
   function renderHeadlineTicker() {
     const track = $("headline-ticker-track");
     if (!track) return;
-    const rows = [];
-    collect("headlines").forEach(function (item) {
-      rows.push({
-        title: item.title,
-        source: item.source,
-        kind: "Desk finding",
-        rating: areaData(selectedArea()).rating,
-        status: "Verified",
-      });
+    const briefs = dedupeTickerRows(collectVerifiedBriefHeadlines());
+    const liveItems = dedupeTickerRows(collectLiveFeedTickerItems()).filter(function (item) {
+      const key = normalizeTickerTitle(item.title);
+      return !briefs.some(function (brief) { return normalizeTickerTitle(brief.title) === key; });
     });
-    (((state.payload || {}).live || {}).events || []).forEach(function (event) {
-      if (!matchArea(event.areas)) return;
-      rows.push({
-        title: event.title,
-        source_name: event.source_name,
-        source_url: event.source_url,
-        kind: event.category || event.section || "Live report",
-        rating: event.rating,
-        status: event.rating || "Live",
-      });
-    });
-    (((state.payload || {}).alerts || []).forEach(function (alert) {
+    const rows = interleaveTickerRows(briefs, liveItems);
+    (((state.payload || {}).alerts) || []).forEach(function (alert) {
       if (state.area !== "all" && alert.area && alert.area !== state.area) return;
       rows.push({
         title: alert.title,
-        kind: "Alert",
+        kind: "alert",
         rating: "HIGH",
         status: "Alert",
         source: alert.when,
       });
-    }));
-    const items = rows.length ? rows.map(tickerItemHtml).join("") : '<span class="ticker-item"><span class="ticker-pill steady">Steady</span> No current headlines for this area</span>';
+    });
+    const uniqueRows = dedupeTickerRows(rows);
+    const items = uniqueRows.length
+      ? uniqueRows.map(headlineTickerItemHtml).join("")
+      : '<span class="ticker-item"><span class="ticker-pill steady">Steady</span> No current headlines for this area</span>';
     track.innerHTML = items + items;
+    const seconds = Math.max(28, Math.min(64, Math.max(uniqueRows.length, 1) * 3.4));
+    track.style.animationDuration = seconds + "s";
     bindTickerPause($("headline-ticker"));
   }
 
