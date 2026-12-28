@@ -236,7 +236,6 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.
   display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:800;
   letter-spacing:.06em;text-transform:uppercase;border:1px solid transparent;white-space:nowrap;
 }
-.ticker-badge.brief{background:rgba(196,149,74,.22);color:#F5C16C;border-color:#C4954A}
 .ticker-badge.live-feed{
   background:linear-gradient(90deg,rgba(16,185,129,.30),rgba(34,211,238,.28));
   color:#67E8F9;border-color:#22D3EE;box-shadow:0 0 10px rgba(34,211,238,.28);

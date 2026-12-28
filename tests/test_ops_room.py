@@ -887,6 +887,26 @@ class OpsRoomTests(unittest.TestCase):
         self.assertIn(".live || {}).events", js)
         self.assertIn("setInterval(load, 30000)", js)
 
+    def test_headline_ticker_uses_only_live_map_feed_items(self):
+        self._login("dawn@example.test", "admin-test-password")
+        js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        ticker_start = js.find("function renderHeadlineTicker")
+        ticker_end = js.find("function renderHeadlines")
+        self.assertGreater(ticker_start, 0)
+        self.assertGreater(ticker_end, ticker_start)
+        ticker_fn = js[ticker_start:ticker_end]
+        self.assertIn("collectLiveFeedTickerItems", ticker_fn)
+        self.assertNotIn("headlines", ticker_fn)
+        self.assertNotIn("collectVerifiedBriefHeadlines", ticker_fn)
+        self.assertNotIn("interleaveTickerRows", ticker_fn)
+        self.assertIn("No live feed items for this area", ticker_fn)
+        cards_fn = js[ticker_end:js.find("function renderWatch")]
+        self.assertIn('collect("headlines")', cards_fn)
+        html = self.client.get("/operations").get_data(as_text=True)
+        self.assertIn("headline-ticker", html)
+        self.assertIn("Top headlines", html)
+        self.assertIn("Verified desk findings", html)
+
     def test_live_maps_keep_security_incidents_and_drop_non_security_items(self):
         kept = [
             {"title": "Armed attack on a checkpoint", "category": "Security", "country": "Syria"},
@@ -1082,12 +1102,18 @@ class OpsRoomTests(unittest.TestCase):
         self.assertIn("touchstart", js)
         self.assertIn("LIVE FEED", js)
         self.assertIn("collectLiveFeedTickerItems", js)
-        self.assertIn("collectVerifiedBriefHeadlines", js)
-        self.assertIn("interleaveTickerRows", js)
+        self.assertNotIn("collectVerifiedBriefHeadlines", js)
+        self.assertNotIn("interleaveTickerRows", js)
+        self.assertNotIn("is-brief", js)
+        self.assertIn("No live feed items for this area", js)
         self.assertIn("noopener noreferrer", js)
         self.assertIn("mouseenter", js)
         self.assertIn("live-feed", css)
-        self.assertIn("ticker-badge.brief", css)
+        self.assertNotIn("ticker-badge.brief", css)
+        self.assertIn("#000000", css)
+        self.assertIn("#FF0000", css)
+        self.assertIn("#FFC000", css)
+        self.assertIn("#00B050", css)
         payload = self.client.get("/portal/api/operations").get_json()
         self.assertIsInstance(payload.get("live"), dict)
         self.assertIsInstance((payload.get("live") or {}).get("events"), list)
