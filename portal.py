@@ -32,6 +32,7 @@ import portal_library as document_library
 import portal_mcp
 import portal_ops
 import portal_clients
+import portal_ops_home
 import portal_ops_room
 import portal_proposals
 import portal_records
@@ -387,6 +388,13 @@ def operations_room_payload() -> Response:
         tenant, documents=((payload.get("library") or {}).get("documents") or None)
     )
     payload["proposals"] = portal_proposals.list_proposals(tenant)
+    try:
+        scope = portal_ops_home.viewer_scope(user, tenant, request.args.get("client") or "")
+        payload = portal_ops_home.apply_scope(payload, scope, tenant)
+    except portal_ops_home.HomeError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    if scope.get("can_switch"):
+        payload["client_switcher"] = portal_clients.directory_payload(tenant)
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -421,6 +429,13 @@ def operations_library_list() -> Response:
         query=request.args.get("q"),
         client=request.args.get("client"),
     )
+    try:
+        scope = portal_ops_home.viewer_scope(user, tenant, request.args.get("client") or "")
+    except portal_ops_home.HomeError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    if scope.get("client"):
+        allowed = {item.get("id") for item in portal_clients.documents_for_client(tenant, scope["client"])}
+        documents = [item for item in documents if item.get("id") in allowed]
     month = (request.args.get("month") or "").strip()
     if month:
         documents = [item for item in documents if str(item.get("document_date") or "").startswith(month[:7])]
@@ -455,7 +470,14 @@ def operations_client_directory() -> Response:
     if error:
         return error
     tenant = (user or {}).get("tenant") or "emerald"
-    response = jsonify(portal_clients.directory_payload(tenant))
+    try:
+        scope = portal_ops_home.viewer_scope(user, tenant, request.args.get("client") or "")
+    except portal_ops_home.HomeError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    payload = portal_clients.directory_payload(tenant)
+    if scope.get("client"):
+        payload = {"ok": True, "clients": [scope["client"]], "weekly_recipients": []}
+    response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -467,8 +489,13 @@ def operations_client_section(slug: str) -> Response:
         return error
     tenant = (user or {}).get("tenant") or "emerald"
     try:
+        scope = portal_ops_home.viewer_scope(user, tenant)
+        if scope.get("client") and portal_clients.slugify(slug) != scope["client"]["slug"]:
+            return jsonify({"ok": False, "message": "This client section is not available for this account."}), 403
         payload = portal_clients.client_section(tenant, slug)
         payload["proposals"] = portal_proposals.proposals_for_client(tenant, slug)
+    except portal_ops_home.HomeError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
     except portal_clients.ClientError as exc:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
     response = jsonify(payload)
@@ -597,6 +624,14 @@ def operations_library_document(document_id: str) -> Response:
     document = document_library.get_document(document_id)
     if document is None or document.get("tenant") != tenant or not portal_ops_room.document_visible(document, tenant):
         return jsonify({"ok": False, "message": "Document not found."}), 404
+    try:
+        scope = portal_ops_home.viewer_scope(user, tenant)
+    except portal_ops_home.HomeError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    if scope.get("client"):
+        allowed = {item.get("id") for item in portal_clients.documents_for_client(tenant, scope["client"])}
+        if document_id not in allowed:
+            return jsonify({"ok": False, "message": "Document not found."}), 404
     response = jsonify({"ok": True, "document": portal_ops_room.showcase_document(document)})
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -612,6 +647,14 @@ def operations_library_file(document_id: str) -> Response:
     document = document_library.get_document(document_id)
     if document is None or document.get("tenant") != tenant or not portal_ops_room.document_visible(document, tenant):
         return jsonify({"ok": False, "message": "Document not found."}), 404
+    try:
+        scope = portal_ops_home.viewer_scope(user, tenant)
+    except portal_ops_home.HomeError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    if scope.get("client"):
+        allowed = {item.get("id") for item in portal_clients.documents_for_client(tenant, scope["client"])}
+        if document_id not in allowed:
+            return jsonify({"ok": False, "message": "Document not found."}), 404
     return _library_file_response_for_operations(document_id)
 
 
@@ -668,6 +711,72 @@ def api_ops_room_ingest() -> Response:
     except portal_ops_room.OpsRoomError as exc:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
     return jsonify({"ok": True, "tenant": tenant, "updated_at": stored.get("updated_at"), "content": stored})
+
+
+def _ops_write_actor() -> Response | None:
+    if portal_auth.request_has_api_key():
+        return None
+    user = portal_auth.current_user()
+    if user is None:
+        return jsonify({"ok": False, "message": "PORTAL_API_KEY is required."}), 401
+    if user.get("role") != "admin":
+        return jsonify({"ok": False, "message": "Administrator access is required."}), 403
+    return jsonify({"ok": False, "message": "PORTAL_API_KEY is required."}), 401
+
+
+@portal_bp.post("/api/v1/ops-room/flash-alerts")
+@portal_bp.put("/api/v1/ops-room/flash-alerts")
+def api_ops_room_flash_alerts() -> Response:
+    denied = _ops_write_actor()
+    if denied:
+        return denied
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "message": "The flash alert body must be a JSON object."}), 400
+    tenant = (payload.get("tenant") or request.args.get("tenant") or "emerald").strip().lower()
+    try:
+        alerts = portal_ops_home.ingest_flash_alerts(payload, tenant)
+    except portal_ops_home.HomeError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify({"ok": True, "tenant": tenant, "flash_alerts": alerts})
+
+
+@portal_bp.get("/api/v1/ops-room/flash-alerts")
+def api_list_ops_room_flash_alerts() -> Response:
+    actor, error = _api_key_or_admin_or_viewer()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    content = portal_ops_room.ensure_seeded(tenant)
+    return jsonify({"ok": True, "tenant": tenant, "flash_alerts": content.get("flash_alerts") or []})
+
+
+@portal_bp.get("/api/v1/ops-room/viewer-clients")
+@portal_bp.get("/portal/api/admin/operations/viewer-clients")
+def api_list_viewer_clients() -> Response:
+    actor, error = _viewer_admin_or_key()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    return jsonify({"ok": True, "tenant": tenant, "mappings": portal_ops_home.list_viewer_mappings(tenant)})
+
+
+@portal_bp.post("/api/v1/ops-room/viewer-clients")
+@portal_bp.put("/api/v1/ops-room/viewer-clients")
+@portal_bp.post("/portal/api/admin/operations/viewer-clients")
+def api_save_viewer_client() -> Response:
+    denied = _ops_write_actor()
+    if denied:
+        return denied
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "message": "The mapping body must be a JSON object."}), 400
+    tenant = (payload.get("tenant") or request.args.get("tenant") or "emerald").strip().lower()
+    try:
+        stored = portal_ops_home.save_viewer_mapping(payload, tenant)
+    except portal_ops_home.HomeError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify({"ok": True, "tenant": tenant, "mapping": stored})
 
 
 def _viewer_admin_or_key() -> tuple[dict | None, Response | None]:
@@ -939,7 +1048,8 @@ def _ops_dashboard_payload() -> Response:
     tenant = (request.args.get("tenant") or user.get("tenant") or "emerald").strip().lower()
     if portal_config.get_tenant(tenant) is None:
         return jsonify({"ok": False, "message": "Unknown tenant."}), 400
-    response = jsonify(portal_ops.dashboard_payload(tenant))
+    payload = portal_ops_home.enrich_dashboard(portal_ops.dashboard_payload(tenant), tenant)
+    response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response
 

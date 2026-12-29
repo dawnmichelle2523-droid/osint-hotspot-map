@@ -336,22 +336,119 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.
 .skeleton-rings{display:flex;gap:12px}
 .skeleton-rings span{width:84px;height:84px;border-radius:50%;display:block}
 @keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
-.ring-row{display:flex;gap:14px;overflow-x:auto;padding:6px 2px 4px}
+.ring-row,.ring-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:18px;padding:8px 2px 4px}
 .country-ring{
-  flex:0 0 auto;width:108px;border:0;background:transparent;color:#F3F7F5;cursor:pointer;
-  display:grid;justify-items:center;gap:6px;padding:0;
+  position:relative;overflow:hidden;width:100%;border:1px solid rgba(52,211,153,.18);border-radius:22px;
+  background:#071A14;color:#F3F7F5;cursor:pointer;
+  display:grid;justify-items:center;gap:8px;padding:0 8px 12px;
 }
-.country-ring svg{width:92px;height:92px}
-.country-ring .flag{font-size:22px;line-height:1}
-.country-ring .cname{font-size:11px;font-weight:750;text-align:center;max-width:100px}
+.country-ring .tile-hero{
+  position:relative;display:block;width:100%;height:196px;background:#071A14;
+}
+.country-ring .tile-map{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  background:#071A14;
+}
+.country-ring .country-ring-open{
+  position:relative;z-index:1;display:grid;justify-items:center;gap:8px;width:100%;
+  border:0;background:transparent;color:inherit;padding:0;cursor:pointer;
+}
+.country-ring .rating-pill,.country-ring .change-marker,
+.country-ring .tile-meta,.country-ring .freshness-chip,.country-ring .pdf-btn{position:relative;z-index:1}
+.country-ring .ring-visual{
+  position:absolute;left:50%;bottom:10px;transform:translateX(-50%);
+  display:inline-block;width:118px;height:118px;z-index:1;border-radius:50%;
+  background:
+    radial-gradient(circle at center, rgba(7,26,20,.78) 58%, transparent 59%),
+    conic-gradient(var(--ring, #93ABA1) var(--pct, 0%), rgba(255,255,255,.10) 0);
+  box-shadow: inset 0 0 0 8px rgba(7,26,20,.35), 0 8px 18px rgba(0,0,0,.35);
+}
+.country-ring .ring-visual.extreme{box-shadow: inset 0 0 0 3px #F3F7F5, 0 0 0 2px #F3F7F5}
+.country-ring .ring-inside{
+  position:absolute;inset:18px;display:flex;align-items:center;justify-content:center;
+  text-align:center;pointer-events:none;
+}
+.country-ring .flag{font-size:48px;line-height:1}
+.country-ring .cname{
+  display:block;position:relative;z-index:1;margin-top:2px;
+  font-size:14px;font-weight:800;text-align:center;max-width:160px;line-height:1.2;
+  color:#F3F7F5;
+}
 .country-ring .rating-pill{margin-top:0}
-.country-ring.extreme svg circle.progress{filter:drop-shadow(0 0 1px #F3F7F5)}
-.exec-strip{padding:16px 18px;display:grid;gap:10px}
-.exec-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-.exec-item{
-  display:grid;gap:4px;padding:12px;border-radius:16px;background:rgba(255,255,255,.035);
-  border:1px solid rgba(255,255,255,.07);color:inherit;text-decoration:none;
+.country-ring .change-marker{font-size:18px;font-weight:800;line-height:1}
+.country-ring .change-marker.up{color:#FF0000}
+.country-ring .change-marker.down{color:#00B050}
+.country-ring .change-marker.steady{color:#C9D8D1}
+.country-ring .tile-meta{font-size:11px;color:#93ABA1;font-weight:650;text-align:center}
+.country-ring .pdf-btn{
+  min-height:32px;padding:0 10px;border-radius:999px;border:1px solid rgba(52,211,153,.35);
+  background:rgba(52,211,153,.12);color:#6EE7B7;font-weight:750;font-size:12px;cursor:pointer;
 }
+.country-ring .pdf-btn:disabled{opacity:.7;cursor:default}
+.country-ring .tile-times{max-width:100%;padding:0 4px}
+.country-ring.extreme svg circle.progress{filter:drop-shadow(0 0 1px #F3F7F5)}
+.exec-strip{padding:12px 14px;display:grid;gap:8px}
+.exec-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.exec-pill{
+  display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 10px 4px 6px;
+  border-radius:999px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);
+  color:#F3F7F5;font-weight:800;font-size:13px;
+}
+.exec-pill i{
+  width:22px;height:22px;border-radius:50%;display:inline-block;border:3px solid currentColor;
+}
+.exec-pill.LOW{color:#00B050;border-color:#00B050}
+.exec-pill.MEDIUM{color:#FFC000;border-color:#FFC000}
+.exec-pill.HIGH{color:#FF0000;border-color:#FF0000}
+.exec-pill.EXTREME{color:#F3F7F5;border-color:#F3F7F5;background:#000000}
+.exec-pill.EXTREME i{border-color:#000000;box-shadow:0 0 0 2px #F3F7F5;background:#000000}
+.exec-changes,.exec-tripwires{display:flex;flex-wrap:wrap;gap:8px}
+.exec-link{
+  border:0;background:transparent;color:#6EE7B7;font-weight:750;cursor:pointer;padding:0;text-align:left;
+}
+.country-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.freshness-row{display:flex;flex-wrap:wrap;gap:8px}
+.freshness-chip{
+  display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:999px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);font-size:12px;font-weight:750;
+}
+.freshness-chip.stale{background:rgba(255,192,0,.16);border-color:#FFC000;color:#FFC000}
+.flash-pin{padding:14px 16px;border-color:#FF0000}
+.flash-pin.extreme{background:#000000;border-color:#F3F7F5;color:#F3F7F5}
+.flash-pin.resolved{opacity:.78;border-color:rgba(255,255,255,.16)}
+.flash-trail{margin:8px 0 0;padding-left:18px;color:#C9D8D1}
+.journey-site{padding:16px 18px;display:grid;gap:10px}
+.journey-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.featured-pdfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+.featured-pdf{
+  display:grid;gap:8px;padding:14px;border-radius:18px;background:rgba(255,255,255,.035);
+  border:1px solid rgba(52,211,153,.18);
+}
+.client-switcher{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:750;color:#C9D8D1}
+.client-switcher select{
+  min-height:34px;border-radius:999px;border:1px solid rgba(255,255,255,.12);
+  background:#0B1F18;color:#F3F7F5;padding:0 10px;
+}
+#home-screen,#country-screen{display:grid;gap:14px}
+#home-screen[hidden],#country-screen[hidden]{display:none !important}
+.section-rings{
+  position:sticky;top:8px;z-index:40;display:flex;gap:8px;overflow-x:auto;padding:8px;
+  background:rgba(7,26,20,.94);border:1px solid rgba(52,211,153,.16);border-radius:18px;backdrop-filter:blur(16px);
+}
+.section-ring{
+  flex:0 0 auto;display:inline-flex;flex-direction:column;align-items:center;gap:4px;
+  min-width:68px;border:0;background:transparent;color:#C9EDE0;cursor:pointer;padding:2px;
+}
+.section-ring .nav-ring{
+  width:42px;height:42px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  border:2px solid rgba(110,231,183,.55);background:rgba(7,26,20,.9);font-size:11px;font-weight:800;
+}
+.section-ring.is-active .nav-ring{border-color:#6EE7B7;box-shadow:0 0 0 3px rgba(52,211,153,.22)}
+.section-ring span:last-child{font-size:10px;font-weight:800;max-width:72px;text-align:center;line-height:1.15}
+.expand-card{cursor:pointer}
+.expand-card .expand-body{display:none}
+.expand-card.is-open .expand-body{display:block}
+.country-toolbar{position:sticky;top:0;z-index:41;padding:4px 0;background:rgba(7,26,20,.92)}
 .vital{
   display:grid;grid-template-columns:48px 1fr auto;align-items:center;gap:12px;min-height:92px;padding:16px 18px;
 }
@@ -462,6 +559,12 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.
   .hero-row{grid-template-columns:1fr}
   #view-picture.is-active{display:flex;flex-direction:column}
   #room-ready:not([hidden]){display:flex;flex-direction:column;gap:14px}
-  #room-ready .country-rings-card{order:-2}
-  #room-ready .exec-strip{order:-1}
+  #home-screen .exec-strip{order:-2}
+  #home-screen .country-rings-card{order:-1}
+  .ring-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .country-ring .tile-hero{height:168px}
+  .country-ring .ring-visual{width:104px;height:104px}
+  .country-ring .flag{font-size:42px}
+  .country-ring .cname{font-size:12px;max-width:140px}
+  .client-switcher{display:none}
 }

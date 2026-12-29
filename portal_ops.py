@@ -902,6 +902,34 @@ def clear_live_cache() -> None:
         _LAST_GOOD_LIVE = None
 
 
+def _live_map_stamp(payload: dict[str, Any] | None) -> str:
+    source = payload if isinstance(payload, dict) else {}
+    summaries = source.get("summaries") if isinstance(source.get("summaries"), dict) else {}
+    summary = source.get("summary") if isinstance(source.get("summary"), dict) else {}
+    for value in (
+        source.get("last_polled_at"),
+        source.get("last_checked_at"),
+        source.get("generated_at"),
+        source.get("updated_at"),
+        summaries.get("updated_at"),
+        summary.get("updated_at"),
+    ):
+        text = _text(value, 40)
+        if parse_stamp(text):
+            return text
+    latest = ""
+    latest_stamp = None
+    for feature in source.get("features") or []:
+        if not isinstance(feature, dict):
+            continue
+        props = feature.get("properties") if isinstance(feature.get("properties"), dict) else feature
+        stamp = parse_stamp(props.get("timestamp") or props.get("published") or feature.get("timestamp"))
+        if stamp is not None and (latest_stamp is None or stamp > latest_stamp):
+            latest_stamp = stamp
+            latest = stamp.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return latest
+
+
 def live_area_status(live: dict[str, Any] | None) -> dict[str, Any]:
     payload = live if isinstance(live, dict) else {}
     checked = payload.get("last_polled_at_uk") or payload.get("last_checked_uk") or ""
@@ -1021,6 +1049,7 @@ def _build_live_reported_events(limit: int = 40) -> dict[str, Any]:
             "events": [],
             "operational": [],
             "last_polled_at": "",
+            "summaries": {},
             "stale": True,
             "error": exc.__class__.__name__,
         }
@@ -1085,7 +1114,7 @@ def _build_live_reported_events(limit: int = 40) -> dict[str, Any]:
         if section:
             operational_out.append({**row, "section": section})
     events_out.sort(key=lambda item: item.get("timestamp") or "", reverse=True)
-    last_polled = _text(payload.get("last_polled_at"), 40)
+    last_polled = _live_map_stamp(payload)
     polled_at = parse_stamp(last_polled)
     stale = True
     if polled_at is not None:
@@ -1101,6 +1130,9 @@ def _build_live_reported_events(limit: int = 40) -> dict[str, Any]:
         "last_polled_at": last_polled,
         "last_polled_at_uk": format_uk(polled_at) if polled_at else "",
         "last_checked_uk": checked_uk,
+        "generated_at": _text(payload.get("generated_at"), 40),
+        "updated_at": _text(payload.get("updated_at"), 40),
+        "summaries": payload.get("summaries") if isinstance(payload.get("summaries"), dict) else {},
         "stale": stale if events_out or last_polled else True,
     }
     result["by_area"] = live_area_status(result)

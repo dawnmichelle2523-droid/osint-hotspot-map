@@ -145,6 +145,13 @@
     return (state.payload && state.payload.snapshot) || { areas: {}, desks: [], schedule: [], platform: {} };
   }
 
+  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "hormuz"];
+  const FLAGS = {
+    syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
+    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", hormuz: "🌊",
+  };
+  const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
+
   function areaIds() {
     if (state.area === "all") return ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda"];
     return [state.area];
@@ -542,9 +549,234 @@
     });
   }
 
+  function changeGlyph(marker) {
+    if (marker === "up") return "▲";
+    if (marker === "down") return "▼";
+    if (marker === "steady") return "●";
+    return "";
+  }
+
+  function silhouetteSvg(id) {
+    const data = ((window.EMERALD_SILHOUETTES || {})[id]) || { focus: [], neighbours: [] };
+    const glowId = "ops-tile-glow-" + id;
+    const grid = '<g stroke="rgba(110,231,183,.16)" stroke-width="0.7">' +
+      [20, 40, 60, 80, 100, 120, 140].map(function (n) { return '<line x1="' + n + '" y1="0" x2="' + n + '" y2="120"/>'; }).join("") +
+      [20, 40, 60, 80, 100].map(function (n) { return '<line x1="0" y1="' + n + '" x2="160" y2="' + n + '"/>'; }).join("") +
+      "</g>";
+    const neighbours = (data.neighbours || []).map(function (d) {
+      return '<path d="' + d + '" fill="none" stroke="rgba(110,231,183,.28)" stroke-width="1"/>';
+    }).join("");
+    const focus = (data.focus || []).map(function (d) {
+      return '<path d="' + d + '" fill="rgba(16,185,129,.16)" stroke="#34D399" stroke-width="2.2" filter="url(#' + glowId + ')"/>';
+    }).join("");
+    return '<svg class="tile-map" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+      '<defs><filter id="' + glowId + '" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+      '<rect width="160" height="120" fill="#071A14"/>' + grid + neighbours + focus + "</svg>";
+  }
+
+  function tileChangeHtml(change, pdf) {
+    if (change.marker) return '<span class="change-marker ' + escapeHtml(change.marker) + '">' + changeGlyph(change.marker) + "</span>";
+    if (!pdf.daily_issued) return '<span class="tile-meta">Daily brief not yet issued</span>';
+    return '<span class="tile-meta">' + escapeHtml(change.label || "No daily counts filed") + "</span>";
+  }
+
+  function tileTimesHtml(freshness) {
+    const desk = freshness.desk_verified_uk ? ("Desk " + freshness.desk_verified_uk) : "Desk time not filed";
+    const live = freshness.live_feed_uk ? ("Live " + freshness.live_feed_uk) : "Live time not filed";
+    const stale = freshness.desk_stale ? " · Desk older than 24 hours" : "";
+    return '<span class="tile-meta tile-times">' + escapeHtml(desk + " · " + live + stale) + "</span>";
+  }
+
+  function tilePdfHtml(pdf) {
+    if (pdf.open_path) return '<button type="button" class="pdf-btn" data-pdf="' + escapeHtml(pdf.open_path) + '">' + escapeHtml(pdf.label || "Open latest PDF") + "</button>";
+    return '<button type="button" class="pdf-btn" disabled>No report on file</button>';
+  }
+
+  function renderHomeVisibility() {
+    const home = state.area === "all";
+    const homeRoot = document.getElementById("ops-home");
+    const toolbar = document.getElementById("country-toolbar");
+    const grid = document.getElementById("ops-country-grid");
+    const bottom = document.getElementById("ops-bottom");
+    const records = document.getElementById("ops-records");
+    const ticker = document.getElementById("ops-ticker");
+    const filters = document.getElementById("area-filters");
+    const flash = document.getElementById("flash-pin");
+    const journey = document.getElementById("journey-site-card");
+    const rings = document.getElementById("section-rings");
+    if (homeRoot) homeRoot.classList.toggle("hidden", !home);
+    if (toolbar) toolbar.classList.toggle("hidden", home);
+    if (grid) grid.classList.toggle("hidden", home);
+    if (bottom) bottom.classList.toggle("hidden", home);
+    if (records) records.classList.toggle("hidden", home);
+    if (ticker) ticker.classList.toggle("hidden", home);
+    if (filters) filters.classList.toggle("hidden", home);
+    if (flash) flash.classList.toggle("hidden", home);
+    if (journey) journey.classList.toggle("hidden", home);
+    if (rings) rings.classList.toggle("hidden", home);
+  }
+
+  function renderCountryRings() {
+    const root = document.getElementById("country-rings");
+    if (!root) return;
+    root.innerHTML = RING_COUNTRIES.map(function (id) {
+      const data = areaData(id);
+      const rating = canonicalRating(data.rating);
+      const fraction = RING[rating] || 0;
+      const colour = ratingColour(rating);
+      const circ = 2 * Math.PI * 68;
+      const offset = circ - circ * fraction;
+      const change = data.change || {};
+      const freshness = data.freshness || {};
+      const pdf = data.latest_pdf || {};
+      return '<article class="country-ring">' +
+        '<button type="button" class="country-ring-open" data-area="' + id + '">' +
+        '<span class="tile-hero">' + silhouetteSvg(id) +
+        '<span class="ring-visual' + (rating === "EXTREME" ? " extreme" : "") + '" style="--ring:' + colour + ';--pct:' + Math.round((RING[rating] || 0) * 100) + '%">' +
+        '<span class="ring-inside"><span class="flag">' + (FLAGS[id] || "") + "</span></span></span></span>" +
+        '<span class="cname">' + escapeHtml(data.name || id) + "</span></button>" +
+        '<span class="rating-pill ' + escapeHtml(rating) + '">' + escapeHtml(rating || "Rating pending") + "</span>" +
+        tileChangeHtml(change, pdf) +
+        tileTimesHtml(freshness) +
+        tilePdfHtml(pdf) +
+        "</article>";
+    }).join("");
+    root.querySelectorAll("[data-area]").forEach(function (button) {
+      button.addEventListener("click", function () { selectOpsArea(button.getAttribute("data-area")); });
+    });
+    root.querySelectorAll("[data-pdf]").forEach(function (button) {
+      button.addEventListener("click", function () { location.href = button.getAttribute("data-pdf"); });
+    });
+  }
+
+  function renderExecStrip() {
+    const root = document.getElementById("exec-strip");
+    if (!root) return;
+    const executive = (state.payload || {}).executive || {};
+    const counts = executive.counts || {};
+    const changes = executive.changes || [];
+    const tripwires = executive.tripwires || [];
+    root.innerHTML = '<div class="panel-head"><h2>Executive strip</h2><p>Ratings, 24-hour changes and tripwires</p></div>' +
+      '<div class="exec-pills">' + ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
+        return '<span class="exec-pill ' + rating + '"><i aria-hidden="true"></i>' + rating + " · " + String(counts[rating] || 0) + "</span>";
+      }).join("") +
+      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button></div>" +
+      '<div class="exec-changes">' + (changes.length ? changes.map(function (item) {
+        return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
+          escapeHtml(item.name) + " · " + escapeHtml(item.previous) + " to " + escapeHtml(item.rating) + "</button>";
+      }).join("") : "<span>No rating changes in the last 24 hours</span>") + "</div>" +
+      '<div class="exec-tripwires hidden" id="tripwire-list">' + (tripwires.length ? tripwires.map(function (item) {
+        return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
+          escapeHtml(item.name) + " · " + escapeHtml(item.trigger) + "</button>";
+      }).join("") : "") + "</div>";
+    root.querySelectorAll("[data-area]").forEach(function (button) {
+      button.addEventListener("click", function () { selectOpsArea(button.getAttribute("data-area")); });
+    });
+    const jump = document.getElementById("tripwire-jump");
+    if (jump) jump.addEventListener("click", function () {
+      const list = document.getElementById("tripwire-list");
+      if (list) list.classList.toggle("hidden");
+    });
+  }
+
+  function renderFlashAndJourney() {
+    const flash = document.getElementById("flash-pin");
+    const journeyRoot = document.getElementById("journey-site-card");
+    const freshnessRoot = document.getElementById("country-freshness");
+    const area = areaData(state.area === "all" ? "syria" : state.area);
+    const alerts = ((state.payload || {}).flash_alerts || []).filter(function (item) {
+      const areas = item.areas || [];
+      return state.area === "all" || !areas.length || areas.indexOf(state.area) >= 0;
+    });
+    if (flash) {
+      flash.classList.toggle("hidden", state.area === "all" || !alerts.length);
+      flash.classList.toggle("extreme", alerts.some(function (item) { return String(item.severity || "").toUpperCase() === "EXTREME"; }));
+      flash.innerHTML = alerts.map(function (item) {
+        const trail = (item.updates || []).map(function (row) {
+          return "<li>" + escapeHtml(row.at || "") + " · " + escapeHtml(row.text) + "</li>";
+        }).join("");
+        return "<article><div class=\"panel-head\"><h2>Flash Alert</h2><p>" + escapeHtml(item.status === "resolved" ? "Resolved" : (item.severity || "HIGH")) +
+          "</p></div><strong>" + escapeHtml(item.title) + "</strong><p>" + escapeHtml(item.detail) + "</p>" +
+          (trail ? "<ol>" + trail + "</ol>" : "") + "</article>";
+      }).join("");
+    }
+    if (journeyRoot) {
+      const journey = area.journey || {};
+      const sites = area.sites || [];
+      journeyRoot.innerHTML = '<div class="panel-head"><h2>Journey and site check</h2></div>' +
+        (!(journey.primary_airport || journey.notam_status || (journey.hospitals || []).length || (journey.emergency_contacts || []).length || sites.length)
+          ? "<p>No journey or site check has been filed for this country.</p>"
+          : '<div class="journey-grid"><article><strong>Primary airport</strong><p>' + escapeHtml(journey.primary_airport || "Not filed") +
+            "</p></article><article><strong>NOTAM status</strong><p>" + escapeHtml(journey.notam_status || "Not filed") +
+            "</p></article><article><strong>Airport to site route</strong><p>" + escapeHtml(journey.route_risk || "Not filed") +
+            "</p></article></div>" +
+            ((journey.hospitals || []).map(function (item) {
+              return "<p><strong>" + escapeHtml(item.name) + "</strong> · " + escapeHtml(item.distance || "Distance not filed") + "</p>";
+            }).join("") || "<p>No trauma hospitals have been filed for this country.</p>") +
+            ((journey.emergency_contacts || []).map(function (item) {
+              return "<p><strong>" + escapeHtml(item.label) + "</strong> · " + escapeHtml(item.phone || "Number not filed") + "</p>";
+            }).join("") || "<p>No 24-hour emergency contacts have been filed for this country.</p>"));
+    }
+    if (freshnessRoot) {
+      const freshness = area.freshness || {};
+      freshnessRoot.innerHTML = '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") +
+        '</span><span class="freshness-chip">' + escapeHtml(freshness.live_feed_label || "Live feed time not available") + "</span>" +
+        (freshness.desk_stale ? '<span class="freshness-chip stale">Desk data is older than 24 hours</span>' : "");
+    }
+    const pdfBtn = document.getElementById("country-pdf-btn");
+    const pdf = area.latest_pdf || {};
+    if (pdfBtn) {
+      if (pdf.open_path) {
+        pdfBtn.classList.remove("hidden");
+        pdfBtn.href = pdf.open_path;
+      } else {
+        pdfBtn.classList.add("hidden");
+      }
+    }
+    renderOpsSectionRings();
+  }
+
+  function renderOpsSectionRings() {
+    const root = document.getElementById("section-rings");
+    if (!root) return;
+    const tabs = [
+      ["flash", "Flash"], ["vitals", "Vitals"], ["map", "Map"], ["journey", "Journey"],
+      ["headlines", "Headlines"], ["triggers", "Tripwires"], ["air", "Air"],
+    ];
+    root.innerHTML = tabs.map(function (pair) {
+      return '<button type="button" class="section-ring" data-section-tab="' + pair[0] + '"><span class="nav-ring">' +
+        pair[1].slice(0, 2) + "</span><span>" + pair[1] + "</span></button>";
+    }).join("");
+    root.querySelectorAll("[data-section-tab]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        const id = button.getAttribute("data-section-tab");
+        const target = document.querySelector('[data-section="' + id + '"]') || document.getElementById(id + "-list") || document.getElementById("headline-list");
+        if (id === "headlines") document.getElementById("headline-list").scrollIntoView({ behavior: "smooth", block: "start" });
+        else if (id === "triggers") document.getElementById("trigger-list").scrollIntoView({ behavior: "smooth", block: "start" });
+        else if (id === "air") document.getElementById("air-list").scrollIntoView({ behavior: "smooth", block: "start" });
+        else if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }
+
+  function selectOpsArea(areaId) {
+    state.area = areaId || "all";
+    document.querySelectorAll("#area-filters .chip").forEach((chip) => {
+      chip.classList.toggle("is-active", chip.getAttribute("data-area") === state.area);
+    });
+    const hash = state.area !== "all" ? "#" + state.area : "";
+    history.replaceState(null, "", location.pathname + hash);
+    renderAll();
+  }
+
   function renderAll() {
+    renderHomeVisibility();
     paintCountryChips();
     renderStatus();
+    renderExecStrip();
+    renderCountryRings();
+    if (state.area === "all") return;
+    renderFlashAndJourney();
     renderGauges();
     renderSpark();
     renderCounts();
@@ -577,10 +809,15 @@
   document.getElementById("area-filters").addEventListener("click", (event) => {
     const button = event.target.closest("[data-area]");
     if (!button) return;
-    state.area = button.getAttribute("data-area") || "all";
-    document.querySelectorAll("#area-filters .chip").forEach((chip) => {
-      chip.classList.toggle("is-active", chip === button);
-    });
+    selectOpsArea(button.getAttribute("data-area") || "all");
+  });
+  const back = document.getElementById("back-to-countries");
+  if (back) back.addEventListener("click", function () { selectOpsArea("all"); });
+  const startHash = (location.hash || "").replace(/^#/, "");
+  if (startHash && RING_COUNTRIES.indexOf(startHash) >= 0) state.area = startHash;
+  window.addEventListener("hashchange", function () {
+    const hash = (location.hash || "").replace(/^#/, "");
+    state.area = RING_COUNTRIES.indexOf(hash) >= 0 ? hash : "all";
     renderAll();
   });
 

@@ -20,16 +20,34 @@
     syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
     saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", hormuz: "🌊",
   };
-  const RING_COUNTRIES = ["syria", "dez", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda"];
+  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "hormuz"];
   const SECURITY_PIN_KINDS = /security|conflict|attack|clash|crime|protest|unrest|watch|incident|military/i;
   const state = {
-    area: "syria", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "",
+    area: "all", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "",
     showSteadyFeeds: false, countryReport: "", assessType: "basic", turnaround: "standard",
     subscriber: false, siteRate: "visit", siteDays: 1, fullBand: "range",
     requestSeq: 0, clientSeq: 0, reportSeq: 0, hormuzSeq: 0, loadSeq: 0,
     clientAbort: null, reportAbort: null, hormuzAbort: null, loadAbort: null,
-    openOp: "",
+    openOp: "", section: "vitals", openCards: {},
   };
+  const SECTION_TABS = [
+    ["flash", "Flash"],
+    ["vitals", "Vitals"],
+    ["pulse", "Pulse"],
+    ["forecast", "Forecast"],
+    ["map", "Map"],
+    ["journey", "Journey"],
+    ["tickers", "Tickers"],
+    ["aviation", "Aviation"],
+    ["travel", "Travel"],
+    ["protests", "Protests"],
+    ["weather", "Weather"],
+    ["utilities", "Utilities"],
+    ["borders", "Borders"],
+    ["maritime", "Maritime"],
+    ["health-disasters", "Health"],
+    ["reports", "Reports"],
+  ];
   const COUNTRY_REPORT_LABELS = {
     daily: "Daily",
     weekly: "Weekly",
@@ -54,8 +72,17 @@
   function selectedArea() {
     return state.area === "all" ? "syria" : state.area;
   }
+  function homeTiles() {
+    const scoped = (((state.payload || {}).viewer || {}).area_ids) || [];
+    if (scoped.length) return RING_COUNTRIES.filter(function (id) { return scoped.indexOf(id) >= 0 || (id === "hormuz" && scoped.indexOf("me") >= 0); });
+    return RING_COUNTRIES.slice();
+  }
   function areaIds() {
-    return state.area === "all" ? ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda"] : [state.area];
+    if (state.area === "all") return homeTiles().filter(function (id) { return id !== "hormuz"; });
+    return [state.area];
+  }
+  function isHomeScreen() {
+    return state.view === "picture" && state.area === "all";
   }
   function areaData(id) {
     return ((state.payload && state.payload.area_data) || {})[id] || {};
@@ -114,9 +141,11 @@
     if (name === "request") updateRequestFee();
     if (name === "hormuz") renderHormuzMap();
     const focused = name === "hormuz";
-    if ($("area-filters")) $("area-filters").classList.toggle("hidden", focused);
-    if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", focused || state.area === "all");
-    if ($("headline-ticker")) $("headline-ticker").classList.toggle("hidden", focused);
+    const home = name === "picture" && state.area === "all";
+    if ($("area-filters")) $("area-filters").classList.toggle("hidden", focused || home);
+    if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", focused || home || state.area === "all");
+    if ($("headline-ticker")) $("headline-ticker").classList.toggle("hidden", focused || home);
+    if ($("demo-row")) $("demo-row").hidden = home || name !== "picture";
     document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
       chip.classList.toggle("is-active", name === "country-reports" && chip.dataset.countryReport === state.countryReport);
     });
@@ -415,13 +444,26 @@
   }
 
   function renderHeadlines() {
-    const rows = collect("headlines").slice(0, 3);
+    const rows = collect("headlines").slice(0, 6);
     $("headline-list").innerHTML = rows.map(function (item, index) {
-      return '<article class="insight"><div class="num">' + (index + 1) + '</div><div><span class="cat">' +
-        escapeHtml(item.source || "Desk finding") + "</span><h4>" + escapeHtml(item.title) + "</h4><p>" +
+      const open = state.openCards["headline-" + index];
+      return '<article class="insight expand-card' + (open ? " is-open" : "") + '" data-expand="headline-' + index + '"><div class="num">' + (index + 1) + '</div><div><span class="cat">' +
+        escapeHtml(item.source || "Desk finding") + "</span><h4>" + escapeHtml(item.title) + '</h4><p class="expand-body">' +
         escapeHtml(item.detail) + "</p></div></article>";
     }).join("") || '<p class="meta">No headlines for this area.</p>';
+    bindExpandCards($("headline-list"));
     renderHeadlineTicker();
+  }
+
+  function bindExpandCards(root) {
+    if (!root) return;
+    root.querySelectorAll("[data-expand]").forEach(function (card) {
+      card.addEventListener("click", function () {
+        const key = card.dataset.expand;
+        state.openCards[key] = !state.openCards[key];
+        card.classList.toggle("is-open", !!state.openCards[key]);
+      });
+    });
   }
 
   function renderWatch() {
@@ -701,8 +743,7 @@
       ["maritime", "Maritime"],
       ["health-disasters", "Natural Disasters & Health"],
     ];
-    const toggle = '<div class="op-toolbar"><h2>Operational picture</h2><button type="button" class="btn" id="steady-feeds-toggle">' +
-      (state.showSteadyFeeds ? "Hide steady sections" : "Show steady sections") + "</button></div>";
+    const toggle = '<div class="op-toolbar"><h2>Operational picture</h2><span class="meta">Each subsection opens in one tap</span></div>';
     const sections = keys.map(function (pair) {
       const key = pair[0];
       const label = pair[1];
@@ -723,13 +764,14 @@
           }).join("");
         }
       }
-      if (key !== "weather" && !state.showSteadyFeeds && !items.length) return "";
       const open = state.openOp === key;
-      const cards = items.length ? items.map(function (item) {
+      const cards = items.length ? items.map(function (item, index) {
         const href = safeUrl(item.source_url);
-        const link = href ? '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.source_name || "Source") + "</a>" : '<span class="meta">' + escapeHtml(item.source_name || "Source not linked") + "</span>";
-        return '<article class="op-card"><div class="phead"><strong>' + escapeHtml(item.title) + '</strong><span class="rating-pill">' + escapeHtml(item.status || status) +
-          "</span></div><p>" + escapeHtml(item.summary) + "</p><p class=\"meta\">" + link + (item.timestamp ? " · " + escapeHtml(whenLabel(item.timestamp)) : "") + "</p></article>";
+        const link = href ? '<a class="btn primary" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">Open source</a>' : '<span class="meta">' + escapeHtml(item.source_name || "Source not linked") + "</span>";
+        const cardKey = "op-" + key + "-" + index;
+        const cardOpen = state.openCards[cardKey];
+        return '<article class="op-card expand-card' + (cardOpen ? " is-open" : "") + '" data-expand="' + cardKey + '"><div class="phead"><strong>' + escapeHtml(item.title) + '</strong><span class="rating-pill">' + escapeHtml(item.status || status) +
+          "</span></div><div class=\"expand-body\"><p>" + escapeHtml(item.summary) + "</p><p class=\"meta\">" + link + (item.timestamp ? " · " + escapeHtml(whenLabel(item.timestamp)) : "") + "</p></div></article>";
       }).join("") : '<p class="meta">No current items in this section.</p>';
       return '<div class="op-card-wrap' + (open ? " is-open" : "") + '"><button type="button" class="op-row" data-op="' + escapeHtml(key) +
         '"><span class="icon-badge" aria-hidden="true">●</span><span class="op-copy"><strong>' + escapeHtml(label) +
@@ -744,14 +786,38 @@
         renderOperational();
       });
     });
+    bindExpandCards(root);
+    root.querySelectorAll("a").forEach(function (link) {
+      link.addEventListener("click", function (event) { event.stopPropagation(); });
+    });
     bindTickerPause(root);
-    const button = $("steady-feeds-toggle");
-    if (button) {
-      button.addEventListener("click", function () {
-        state.showSteadyFeeds = !state.showSteadyFeeds;
-        renderOperational();
-      });
+  }
+
+  function jumpToSection(sectionId) {
+    state.section = sectionId;
+    const tickerKeys = ["aviation", "travel", "protests", "weather", "utilities", "borders", "maritime", "health-disasters"];
+    if (tickerKeys.indexOf(sectionId) >= 0) {
+      state.openOp = sectionId;
+      renderOperational();
+      const feeds = $("operational-feeds");
+      if (feeds) feeds.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      const target = document.querySelector('[data-section="' + sectionId + '"]');
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+    renderSectionRings();
+  }
+
+  function renderSectionRings() {
+    const root = $("section-rings");
+    if (!root) return;
+    root.innerHTML = SECTION_TABS.map(function (pair) {
+      return '<button type="button" class="section-ring' + (state.section === pair[0] ? " is-active" : "") + '" data-section-tab="' + pair[0] + '">' +
+        '<span class="nav-ring" aria-hidden="true">' + pair[1].slice(0, 2) + "</span><span>" + pair[1] + "</span></button>";
+    }).join("");
+    root.querySelectorAll("[data-section-tab]").forEach(function (button) {
+      button.addEventListener("click", function () { jumpToSection(button.dataset.sectionTab); });
+    });
   }
 
   function freshnessLabel(documentDate) {
@@ -771,27 +837,94 @@
     }) || null;
   }
 
+  function changeGlyph(marker) {
+    if (marker === "up") return "▲";
+    if (marker === "down") return "▼";
+    if (marker === "steady") return "●";
+    return "";
+  }
+
+  function silhouetteSvg(id) {
+    const data = ((window.EMERALD_SILHOUETTES || {})[id]) || { focus: [], neighbours: [] };
+    const glowId = "tile-glow-" + id;
+    const grid = '<g stroke="rgba(110,231,183,.16)" stroke-width="0.7">' +
+      [20, 40, 60, 80, 100, 120, 140].map(function (n) { return '<line x1="' + n + '" y1="0" x2="' + n + '" y2="120"/>'; }).join("") +
+      [20, 40, 60, 80, 100].map(function (n) { return '<line x1="0" y1="' + n + '" x2="160" y2="' + n + '"/>'; }).join("") +
+      "</g>";
+    const neighbours = (data.neighbours || []).map(function (d) {
+      return '<path d="' + d + '" fill="none" stroke="rgba(110,231,183,.28)" stroke-width="1"/>';
+    }).join("");
+    const focus = (data.focus || []).map(function (d) {
+      return '<path d="' + d + '" fill="rgba(16,185,129,.16)" stroke="#34D399" stroke-width="2.2" filter="url(#' + glowId + ')"/>';
+    }).join("");
+    return '<svg class="tile-map" viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+      '<defs><filter id="' + glowId + '" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+      '<rect width="160" height="120" fill="#071A14"/>' +
+      grid + neighbours + focus + "</svg>";
+  }
+
+  function tileChangeHtml(change, pdf) {
+    if (change.marker) {
+      return '<span class="change-marker ' + escapeHtml(change.marker) + '" title="' + escapeHtml(change.label || "") + '">' + changeGlyph(change.marker) + "</span>";
+    }
+    if (!pdf.daily_issued) return '<span class="tile-meta">Daily brief not yet issued</span>';
+    return '<span class="tile-meta">' + escapeHtml(change.label || "No daily counts filed") + "</span>";
+  }
+
+  function tileTimesHtml(freshness) {
+    const desk = freshness.desk_verified_uk ? ("Desk " + freshness.desk_verified_uk) : "Desk time not filed";
+    const live = freshness.live_feed_uk ? ("Live " + freshness.live_feed_uk) : "Live time not filed";
+    const stale = freshness.desk_stale ? " · Desk older than 24 hours" : "";
+    return '<span class="tile-meta tile-times">' + escapeHtml(desk + " · " + live + stale) + "</span>";
+  }
+
+  function tilePdfHtml(pdf) {
+    if (pdf.open_path) {
+      return '<button type="button" class="pdf-btn" data-pdf="' + escapeHtml(pdf.open_path) + '">' + escapeHtml(pdf.label || "Open latest PDF") + "</button>";
+    }
+    return '<button type="button" class="pdf-btn" disabled>No report on file</button>';
+  }
+
   function renderCountryRings() {
     const root = $("country-rings");
     if (!root) return;
-    root.innerHTML = RING_COUNTRIES.map(function (id) {
+    const tiles = homeTiles();
+    if (!tiles.length) {
+      root.innerHTML = '<p class="meta">No countries are linked to this client home yet.</p>';
+      return;
+    }
+    root.innerHTML = tiles.map(function (id) {
       const data = areaData(id);
       const rating = normalizeRating(data.rating);
       const fraction = RING[rating] || 0;
       const colour = RING_COLOUR[rating] || "#93ABA1";
-      const circ = 2 * Math.PI * 38;
+      const circ = 2 * Math.PI * 68;
       const offset = circ - circ * fraction;
       const name = areaNameById(id);
-      return '<button type="button" class="country-ring' + (rating === "EXTREME" ? " extreme" : "") + '" data-area="' + id + '">' +
-        '<svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="38" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/>' +
-        (rating === "EXTREME" ? '<circle cx="46" cy="46" r="38" fill="none" stroke="#F3F7F5" stroke-width="12" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 46 46)"/>' : "") +
-        '<circle class="progress" cx="46" cy="46" r="38" fill="none" stroke="' + colour + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 46 46)"/></svg>' +
-        '<span class="flag">' + (FLAGS[id] || "") + '</span><span class="cname">' + escapeHtml(name) +
-        '</span><span class="rating-pill ' + escapeHtml(rating) + '">' + escapeHtml(ratingLabel(rating)) + "</span></button>";
+      const change = data.change || {};
+      const freshness = data.freshness || {};
+      const pdf = data.latest_pdf || {};
+      return '<article class="country-ring' + (rating === "EXTREME" ? " extreme" : "") + '">' +
+        '<button type="button" class="country-ring-open" data-area="' + id + '" aria-label="Open ' + escapeHtml(name) + '">' +
+        '<span class="tile-hero">' + silhouetteSvg(id) +
+        '<span class="ring-visual' + (rating === "EXTREME" ? " extreme" : "") + '" style="--ring:' + colour + ';--pct:' + Math.round((RING[rating] || 0) * 100) + '%">' +
+        '<span class="ring-inside"><span class="flag">' + (FLAGS[id] || "") + "</span></span></span></span>" +
+        '<span class="cname">' + escapeHtml(name) + "</span></button>" +
+        '<span class="rating-pill ' + escapeHtml(rating) + '">' + escapeHtml(ratingLabel(rating)) + "</span>" +
+        tileChangeHtml(change, pdf) +
+        tileTimesHtml(freshness) +
+        tilePdfHtml(pdf) +
+        "</article>";
     }).join("");
     root.querySelectorAll("[data-area]").forEach(function (button) {
       button.addEventListener("click", function () {
         selectArea(button.dataset.area);
+      });
+    });
+    root.querySelectorAll("[data-pdf]").forEach(function (button) {
+      button.addEventListener("click", function (event) {
+        event.stopPropagation();
+        location.href = button.dataset.pdf;
       });
     });
   }
@@ -799,22 +932,167 @@
   function renderExecStrip() {
     const root = $("exec-strip");
     if (!root) return;
-    root.innerHTML = '<div class="phead"><h3>Executive overview</h3><span class="meta">Ratings, report freshness and latest PDF</span></div><div class="exec-grid">' +
-      RING_COUNTRIES.map(function (id) {
-        const name = areaNameById(id);
-        const data = areaData(id);
-        const daily = latestSlot(name, "daily");
-        const risk = latestSlot(name, "risk assessment");
-        const slot = (daily && daily.issued && daily.document) ? daily : risk;
-        const doc = slot && slot.document;
-        const freshness = doc ? freshnessLabel(doc.document_date) : "Not yet issued";
-        const href = doc && doc.download_path ? doc.download_path : "";
-        return '<a class="exec-item" href="' + escapeHtml(href || "#") + '"' + (href ? "" : ' aria-disabled="true"') + ">" +
-          "<strong>" + (FLAGS[id] || "") + " " + escapeHtml(name) + "</strong>" +
-          '<span class="rating-pill ' + escapeHtml(String(data.rating || "").toUpperCase()) + '">' + escapeHtml(ratingLabel(data.rating)) + "</span>" +
-          "<span class=\"meta\">" + escapeHtml(freshness) + "</span>" +
-          (href ? "<span>Open latest PDF</span>" : "<span>PDF not yet issued</span>") + "</a>";
-      }).join("") + "</div>";
+    const executive = (state.payload || {}).executive || {};
+    const counts = executive.counts || {};
+    const changes = executive.changes || [];
+    const tripwires = executive.tripwires || [];
+    root.innerHTML = '<div class="phead"><h3>Executive strip</h3><span class="meta">Ratings, 24-hour changes and tripwires</span></div>' +
+      '<div class="exec-pills">' + ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
+        return '<span class="exec-pill ' + rating + '"><i aria-hidden="true"></i>' + rating + " · " + String(counts[rating] || 0) + "</span>";
+      }).join("") +
+      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button></div>" +
+      '<div class="exec-changes">' + (changes.length ? changes.map(function (item) {
+        return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
+          escapeHtml(item.name) + " · " + escapeHtml(item.previous) + " to " + escapeHtml(item.rating) +
+          (item.at_uk ? " · " + escapeHtml(item.at_uk) : "") + "</button>";
+      }).join("") : '<span class="meta">No rating changes in the last 24 hours</span>') + "</div>" +
+      '<div class="exec-tripwires hidden" id="tripwire-list">' + (tripwires.length ? tripwires.map(function (item) {
+        return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
+          escapeHtml(item.name) + " · " + escapeHtml(item.trigger) + "</button>";
+      }).join("") : "") + "</div>";
+    root.querySelectorAll("[data-area]").forEach(function (button) {
+      button.addEventListener("click", function () { selectArea(button.dataset.area); });
+    });
+    const jump = $("tripwire-jump");
+    if (jump) jump.addEventListener("click", function () {
+      const list = $("tripwire-list");
+      if (list) {
+        list.classList.toggle("hidden");
+        if (!list.classList.contains("hidden")) list.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
+  }
+
+  function renderFlashPin() {
+    const root = $("flash-pin");
+    if (!root) return;
+    const areaId = selectedArea();
+    const alerts = ((state.payload || {}).flash_alerts || []).filter(function (item) {
+      const areas = item.areas || [];
+      return !areas.length || areas.indexOf(areaId) >= 0;
+    });
+    if (!alerts.length) {
+      root.classList.add("hidden");
+      root.innerHTML = "";
+      return;
+    }
+    root.classList.remove("hidden");
+    root.innerHTML = alerts.map(function (item) {
+      const extreme = String(item.severity || "").toUpperCase() === "EXTREME";
+      const trail = (item.updates || []).map(function (row) {
+        return "<li>" + escapeHtml(whenLabel(row.at) || row.at || "") + " · " + escapeHtml(row.text) + "</li>";
+      }).join("");
+      return '<article class="flash-alert' + (extreme ? " extreme" : "") + (item.status === "resolved" ? " resolved" : "") + '">' +
+        '<div class="phead"><h3>Flash Alert</h3><span class="rating-pill ' + escapeHtml(String(item.severity || "HIGH").toUpperCase()) + '">' +
+        escapeHtml(item.status === "resolved" ? "Resolved" : (item.severity || "HIGH")) + "</span></div>" +
+        "<strong>" + escapeHtml(item.title) + "</strong><p>" + escapeHtml(item.detail) + "</p>" +
+        '<p class="meta">' + escapeHtml(whenLabel(item.created_at) || item.created_at || "") +
+        (item.updated_at ? " · Updated " + escapeHtml(whenLabel(item.updated_at) || item.updated_at) : "") + "</p>" +
+        (trail ? '<ol class="flash-trail">' + trail + "</ol>" : "") + "</article>";
+    }).join("");
+    root.classList.toggle("extreme", alerts.some(function (item) { return String(item.severity || "").toUpperCase() === "EXTREME" && item.status !== "resolved"; }));
+  }
+
+  function renderJourneySite() {
+    const root = $("journey-site-card");
+    if (!root) return;
+    const data = areaData(selectedArea());
+    const journey = data.journey || {};
+    const sites = data.sites || [];
+    const hospitals = journey.hospitals || [];
+    const contacts = journey.emergency_contacts || [];
+    const empty = !journey.primary_airport && !journey.notam_status && !journey.route_risk && !hospitals.length && !contacts.length && !sites.length;
+    root.innerHTML = '<div class="phead"><h3>Journey and site check</h3><span class="meta">Filed airport, route, hospital and contact data</span></div>' +
+      (empty ? '<p class="meta">No journey or site check has been filed for this country.</p>' :
+        '<div class="journey-grid">' +
+        '<article class="item"><strong>Primary airport</strong><span>' + escapeHtml(journey.primary_airport || "Not filed") + "</span></article>" +
+        '<article class="item"><strong>NOTAM status</strong><span>' + escapeHtml(journey.notam_status || "Not filed") +
+        (journey.notam_detail ? " · " + escapeHtml(journey.notam_detail) : "") + "</span></article>" +
+        '<article class="item"><strong>Airport to site route</strong><span>' + escapeHtml(journey.route_risk || "Not filed") +
+        (journey.route_detail ? " · " + escapeHtml(journey.route_detail) : "") + "</span></article>" +
+        "</div>" +
+        (hospitals.length ? "<h3>Nearest trauma hospitals</h3>" + hospitals.map(function (item) {
+          return '<article class="item"><strong>' + escapeHtml(item.name) + "</strong><span>" + escapeHtml(item.distance || "Distance not filed") +
+            (item.detail ? " · " + escapeHtml(item.detail) : "") + "</span></article>";
+        }).join("") : '<p class="meta">No trauma hospitals have been filed for this country.</p>') +
+        (contacts.length ? "<h3>24-hour emergency contacts</h3>" + contacts.map(function (item) {
+          return '<article class="item"><strong>' + escapeHtml(item.label) + "</strong><span>" + escapeHtml(item.phone || "Number not filed") +
+            " · " + escapeHtml(item.hours || "24-hour") + "</span></article>";
+        }).join("") : '<p class="meta">No 24-hour emergency contacts have been filed for this country.</p>') +
+        (sites.length ? "<h3>Sites</h3>" + sites.map(function (item) {
+          return '<article class="item"><strong>' + escapeHtml(item.name) + "</strong><span>" + escapeHtml(item.place || "") +
+            (item.detail ? " · " + escapeHtml(item.detail) : "") + "</span></article>";
+        }).join("") : ""));
+  }
+
+  function renderCountryFreshness() {
+    const root = $("country-freshness");
+    if (!root) return;
+    const freshness = areaData(selectedArea()).freshness || {};
+    root.innerHTML = '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") + "</span>" +
+      '<span class="freshness-chip">' + escapeHtml(freshness.live_feed_label || "Live feed time not available") + "</span>" +
+      (freshness.desk_stale ? '<span class="freshness-chip stale">Desk data is older than 24 hours</span>' : "");
+  }
+
+  function renderCountryPdfRow() {
+    const root = $("country-pdf-row");
+    if (!root) return;
+    const pdf = areaData(selectedArea()).latest_pdf;
+    const button = $("country-pdf-btn");
+    if (!pdf || !pdf.open_path) {
+      root.innerHTML = '<p class="meta">No matching PDF has been filed for this country.</p>';
+      if (button) button.classList.add("hidden");
+      return;
+    }
+    root.innerHTML = '<a class="btn primary" href="' + escapeHtml(pdf.open_path) + '">Open latest PDF</a>' +
+      '<p class="meta">' + escapeHtml(pdf.title || "Latest report") + (pdf.document_date ? " · " + escapeHtml(pdf.document_date) : "") + "</p>";
+    if (button) {
+      button.classList.remove("hidden");
+      button.href = pdf.open_path;
+    }
+  }
+
+  function renderClientHomeChrome() {
+    const viewer = (state.payload || {}).viewer || {};
+    const client = viewer.client || {};
+    if ($("home-title")) $("home-title").textContent = viewer.home === "client" ? ((client.name || "Client") + " home") : "Country risk";
+    if ($("home-meta")) $("home-meta").textContent = viewer.home === "client" ? "Countries, sites, forecasts and reports for this client" : "Tap a country to open its view";
+    const extra = $("client-home-extra");
+    if (extra) {
+      if (viewer.home !== "client") {
+        extra.innerHTML = "";
+      } else {
+        const featured = (state.payload || {}).featured_reports || [];
+        const alerts = ((state.payload || {}).flash_alerts || []).filter(function (item) { return item.status !== "resolved"; });
+        const featuredHtml = featured.length ? '<div class="featured-pdfs">' + featured.map(function (item) {
+          return '<article class="featured-pdf"><strong>' + escapeHtml(item.heading || item.title) + "</strong>" +
+            '<span class="meta">' + escapeHtml(item.title || "") + (item.document_date ? " · " + escapeHtml(item.document_date) : "") + "</span>" +
+            (item.open_path ? '<a class="btn primary" href="' + escapeHtml(item.open_path) + '">Open latest PDF</a>' : '<span class="tile-meta">Daily brief not yet issued</span>') +
+            (item.area ? '<button type="button" class="btn" data-area="' + escapeHtml(item.area) + '">Open ' + escapeHtml(areaNameById(item.area)) + "</button>" : "") +
+            "</article>";
+        }).join("") + "</div>" : '<p class="meta">No featured briefs are filed for this client yet.</p>';
+        extra.innerHTML = (alerts.length ? alerts.map(function (item) {
+          return '<article class="item flash-pin' + (String(item.severity).toUpperCase() === "EXTREME" ? " extreme" : "") + '"><strong>Flash Alert · ' +
+            escapeHtml(item.title) + "</strong><span>" + escapeHtml(item.detail) + "</span></article>";
+        }).join("") : "") + featuredHtml;
+        extra.querySelectorAll("[data-area]").forEach(function (button) {
+          button.addEventListener("click", function () { selectArea(button.dataset.area); });
+        });
+      }
+    }
+    const wrap = $("client-switcher-wrap");
+    const select = $("client-switcher");
+    if (!wrap || !select) return;
+    const directory = ((state.payload || {}).client_switcher || {}).clients || [];
+    if (!viewer.can_switch || !directory.length) {
+      wrap.classList.add("hidden");
+      return;
+    }
+    wrap.classList.remove("hidden");
+    const current = viewer.client_slug || "";
+    select.innerHTML = '<option value="">Full portfolio</option>' + directory.map(function (item) {
+      return '<option value="' + escapeHtml(item.slug) + '"' + (item.slug === current ? " selected" : "") + ">" + escapeHtml(item.name) + "</option>";
+    }).join("");
   }
 
   function hourBuckets() {
@@ -1005,11 +1283,34 @@
     if ($("area-feed-status")) $("area-feed-status").textContent = text;
   }
 
+  function writeDeepLink() {
+    const hash = state.area && state.area !== "all" ? "#" + state.area : "";
+    const next = location.pathname + location.search.replace(/([?&])area=[^&]*/g, "").replace(/[?&]$/, "") + hash;
+    if (location.pathname + location.search + location.hash !== next) history.replaceState(null, "", next || location.pathname);
+  }
+
+  function readDeepLink() {
+    const params = new URLSearchParams(location.search);
+    const fromQuery = params.get("area") || "";
+    const fromHash = (location.hash || "").replace(/^#/, "");
+    const wanted = fromQuery || fromHash;
+    if (wanted && (RING_COUNTRIES.indexOf(wanted) >= 0 || wanted === "all")) return wanted;
+    return "all";
+  }
+
   function selectArea(areaId) {
-    state.area = areaId;
+    if (areaId === "hormuz") {
+      state.area = "hormuz";
+      writeDeepLink();
+      showView("hormuz");
+      return;
+    }
+    state.area = areaId || "all";
     document.querySelectorAll("#area-filters .chip").forEach(function (chip) {
-      chip.classList.toggle("is-active", chip.dataset.area === areaId);
+      chip.classList.toggle("is-active", chip.dataset.area === state.area);
     });
+    if (state.view !== "picture" && state.view !== "country-reports") showView("picture");
+    writeDeepLink();
     renderPicture();
     syncCountryReportTabs();
     if (state.view === "map") renderMap("room-map-full");
@@ -1024,9 +1325,23 @@
     if ($("room-ready")) $("room-ready").hidden = !payload.ok;
     $("status-pill").textContent = payload.callout ? "Live operations picture" : (payload.ok ? "Live operations picture" : "Loading");
     $("date-label").textContent = payload.generated_at_uk || "";
+    const home = isHomeScreen();
+    if ($("home-screen")) $("home-screen").hidden = !home;
+    if ($("country-screen")) $("country-screen").hidden = home;
+    if ($("area-filters")) $("area-filters").classList.toggle("hidden", home || state.view === "hormuz");
+    if ($("headline-ticker")) $("headline-ticker").classList.toggle("hidden", home || state.view === "hormuz");
+    if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", home || state.area === "all" || state.view === "hormuz");
+    if ($("demo-row")) $("demo-row").hidden = home;
     paintCountryChips();
     renderCountryRings();
     renderExecStrip();
+    renderClientHomeChrome();
+    if (home) return;
+    renderSectionRings();
+    renderFlashPin();
+    renderJourneySite();
+    renderCountryFreshness();
+    renderCountryPdfRow();
     renderRing();
     renderVitals();
     renderTodayPulse();
@@ -1348,7 +1663,8 @@
     state.loadAbort = new AbortController();
     let response;
     try {
-      response = await fetch("/portal/api/operations", { credentials: "same-origin", signal: state.loadAbort.signal });
+      const client = new URLSearchParams(location.search).get("client");
+      response = await fetch("/portal/api/operations" + (client ? ("?client=" + encodeURIComponent(client)) : ""), { credentials: "same-origin", signal: state.loadAbort.signal });
     } catch (err) {
       if (err && err.name === "AbortError") return;
       return;
@@ -1362,6 +1678,11 @@
     if (seq !== state.loadSeq) return;
     if (!response.ok || !payload.ok) return;
     state.payload = payload;
+    if (!state.deepLinkApplied) {
+      state.area = readDeepLink();
+      state.deepLinkApplied = true;
+      if (state.area === "hormuz") showView("hormuz");
+    }
     renderPicture();
     if (state.view === "reports") renderReports();
     if (state.view === "risk") renderRisk();
@@ -1497,8 +1818,20 @@
     if (payload.user && (payload.user.role === "admin" || payload.user.role === "viewer")) $("admin-ops-link").hidden = false;
   }).catch(function () {});
 
-  document.querySelector('#area-filters [data-area="syria"]').classList.add("is-active");
-  document.querySelector('#area-filters [data-area="all"]').classList.remove("is-active");
+  document.querySelector('#area-filters [data-area="all"]').classList.add("is-active");
+  document.querySelector('#area-filters [data-area="syria"]').classList.remove("is-active");
+  if ($("back-to-countries")) $("back-to-countries").addEventListener("click", function () { selectArea("all"); showView("picture"); });
+  if ($("client-switcher")) $("client-switcher").addEventListener("change", function () {
+    const slug = $("client-switcher").value;
+    const url = new URL(location.href);
+    if (slug) url.searchParams.set("client", slug);
+    else url.searchParams.delete("client");
+    location.href = url.pathname + url.search + url.hash;
+  });
+  window.addEventListener("hashchange", function () {
+    state.area = readDeepLink();
+    renderPicture();
+  });
   if (location.pathname.indexOf("/operations/commercial") >= 0 || location.hash === "#view-commercial" || location.hash === "#commercial") {
     showView("commercial");
   }
