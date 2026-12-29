@@ -26,6 +26,7 @@ import app as app_module
 import portal_auth
 import portal_ops
 import portal_ops_room
+import serve_map
 import portal_store
 import portal_viewers
 
@@ -852,8 +853,8 @@ class OpsRoomTests(unittest.TestCase):
                 "type": "Feature",
                 "geometry": {"type": "Point", "coordinates": [32.5, 15.5]},
                 "properties": {
-                    "title": "Example live market incident",
-                    "summary": "Fictional Sudan live map security incident.",
+                    "title": "Example live market clash",
+                    "summary": "Fictional armed clash at the market.",
                     "category": "Conflict",
                     "country": "Sudan",
                     "location_name": "Example Town",
@@ -875,7 +876,7 @@ class OpsRoomTests(unittest.TestCase):
         live_events = (payload.get("live") or {}).get("events") or []
         live_titles = [item["title"] for item in live_events]
         self.assertIn("Example live checkpoint clash", live_titles)
-        self.assertIn("Example live market incident", live_titles)
+        self.assertIn("Example live market clash", live_titles)
         syria_live = next(item for item in live_events if item["title"] == "Example live checkpoint clash")
         self.assertIn("syria", syria_live["areas"])
         self.assertEqual(syria_live["country"], "Syria")
@@ -883,7 +884,7 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(syria_live["source_url"], "https://example.test/live-syria")
         self.assertEqual(portal_ops.live_source_url({"source": "https://example.test/from-source"}), "https://example.test/from-source")
         self.assertEqual(portal_ops.live_source_url({"source": "Example desk"}), "")
-        sudan_live = next(item for item in live_events if item["title"] == "Example live market incident")
+        sudan_live = next(item for item in live_events if item["title"] == "Example live market clash")
         self.assertIn("sudan", sudan_live["areas"])
         self.assertEqual(sudan_live["rating"], "EXTREME")
         js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
@@ -1378,6 +1379,66 @@ class OpsRoomTests(unittest.TestCase):
         self.assertEqual(portal_ops.operational_category(airport), "aviation")
         clash = {"title": "Armed clash reported in Garissa", "category": "Security", "country": "Kenya", "location_name": "Garissa"}
         self.assertTrue(portal_ops.is_security_live_event(clash))
+
+    def test_feature_stories_are_not_live_security_incidents(self):
+        feature = {
+            "title": "The Nairobi roundabout home to 50 churches",
+            "summary": "The roundabout lies on one on Nairobi's busiest roads, but the churches now face an uncertain future.",
+            "category": "Security",
+            "feed_category": "Security",
+            "country": "Kenya",
+            "location_name": "Nairobi",
+        }
+        self.assertFalse(portal_ops.is_security_live_event({"title": feature["title"]}))
+        self.assertFalse(portal_ops.is_security_live_event(feature))
+        self.assertEqual(serve_map.classify_threat(feature["title"] + " " + feature["summary"]), (None, ""))
+        similar = [
+            {"title": "A quiet Sunday market in Kampala", "summary": "Traders sold fruit beside the cathedral.", "feed_category": "Security", "country": "Uganda"},
+            {"title": "Kenyan runners prepare for the city marathon", "summary": "The race starts beside the park.", "category": "Security", "country": "Kenya"},
+            {"title": "Damascus museum reopens its textile gallery", "summary": "The exhibition includes old silk.", "feed_category": "Conflict", "country": "Syria"},
+            {"title": "Khartoum cafe serves a new breakfast menu", "summary": "The owner opened a second room.", "category": "Security", "country": "Sudan"},
+            {"title": "Baghdad book fair draws weekend visitors", "summary": "Publishers brought new novels.", "feed_category": "Security", "country": "Iraq"},
+            {"title": "Nairobi fashion week opens downtown", "summary": "Designers showed summer cloth.", "category": "Security", "country": "Kenya"},
+        ]
+        for item in similar:
+            self.assertFalse(portal_ops.is_security_live_event(item), item["title"])
+        kept = [
+            {"title": "Attack on a church in Nairobi", "summary": "Worshippers were leaving the service.", "feed_category": "Security", "country": "Kenya"},
+            {"title": "Shooting reported in Mombasa", "country": "Kenya"},
+            {"title": "Bombing in Damascus", "country": "Syria"},
+            {"title": "Kidnap reported in Khartoum", "country": "Sudan"},
+            {"title": "Armed clash in Baghdad", "country": "Iraq"},
+            {"title": "Violent protest in Nairobi", "country": "Kenya"},
+            {"title": "Gunmen attack a village", "summary": "The attack happened before dawn.", "country": "Syria"},
+            {"title": "Security update", "summary": "A bombing was reported in Khartoum.", "feed_category": "Security", "country": "Sudan"},
+        ]
+        for item in kept:
+            self.assertTrue(portal_ops.is_security_live_event(item), item["title"])
+        features = []
+        for index, item in enumerate([feature] + similar + kept):
+            features.append({
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [36.8219, -1.2921]},
+                "properties": {
+                    **item,
+                    "timestamp": "2026-12-29T07:34:00Z",
+                    "source_url": "https://example.test/feature-%s" % index,
+                },
+            })
+        with patch("portal_ops._live_features_from_payload", return_value=features), patch(
+            "serve_map.data_response", return_value={"features": features}
+        ):
+            live = portal_ops.live_reported_events(limit=40)
+        titles = [item["title"] for item in live["events"]]
+        self.assertNotIn(feature["title"], titles)
+        for item in similar:
+            self.assertNotIn(item["title"], titles)
+        for item in kept:
+            self.assertIn(item["title"], titles)
+        sanitized = portal_ops_room._sanitize_live({"ok": True, "events": [feature] + kept})
+        sanitized_titles = [item["title"] for item in sanitized["events"]]
+        self.assertNotIn(feature["title"], sanitized_titles)
+        self.assertIn("Attack on a church in Nairobi", sanitized_titles)
         import feed_quality
         town = feed_quality.geolocate(title="Clash in Mombasa", country="Kenya")
         self.assertEqual(town["area"], "Mombasa")

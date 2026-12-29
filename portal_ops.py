@@ -578,7 +578,16 @@ SECURITY_LIVE_RE = re.compile(
     r"\b("
     r"strike|airstrike|air strike|clash|armed attack|attack|shooting|intercept\w*|"
     r"killed|killing|murder|violent crime|arrest\w*|raid\w*|maritime attack|"
-    r"protest\w*|unrest|riot\w*|deployment|deployed|troops"
+    r"protest\w*|unrest|riot\w*|deployment|deployed|troops|"
+    r"bomb(?:ing|ed|s)?|explosion|kidnap\w*|abduct\w*|gunmen|gunman|shot|armed"
+    r")\b",
+    re.I,
+)
+STRONG_INCIDENT_RE = re.compile(
+    r"\b("
+    r"airstrike|air strike|armed attack|attack(?:ed|s)?|shooting|shot|"
+    r"bomb(?:ing|ed|s)?|explosion|kidnap\w*|abduct\w*|gunmen|gunman|"
+    r"armed clash|clash(?:es)?|killed|killing|violent protest\w*"
     r")\b",
     re.I,
 )
@@ -697,23 +706,35 @@ def weather_condition(event: dict[str, Any] | None) -> str:
     return found[0] if found else ""
 
 
+def _incident_text(event: dict[str, Any]) -> tuple[str, str]:
+    title = _text(event.get("title"), 280)
+    summary = _text(event.get("summary"), 280)
+    return title, summary
+
+
+def has_incident_evidence(event: dict[str, Any] | None) -> bool:
+    """True only when the title or summary itself describes an incident."""
+    if not isinstance(event, dict):
+        return False
+    title, summary = _incident_text(event)
+    if SECURITY_LIVE_RE.search(title):
+        return True
+    return bool(STRONG_INCIDENT_RE.search(summary))
+
+
 def is_security_live_event(event: dict[str, Any] | None) -> bool:
     """Keep genuine security incidents and drop non-security live-map items."""
     if not isinstance(event, dict):
         return False
     category = _text(event.get("category") or event.get("feed_category"), 80).lower()
-    text = " ".join(
-        _text(event.get(key), 280)
-        for key in ("title", "summary", "category", "feed_category", "place", "location_name")
-    )
+    title, summary = _incident_text(event)
+    text = " ".join(part for part in (title, summary) if part)
     if category in NON_SECURITY_CATEGORIES or NON_SECURITY_LIVE_RE.search(text):
         return False
     section = operational_category(event)
     if section and section != "protests":
         return False
-    if category in SECURITY_CATEGORIES or SECURITY_LIVE_RE.search(text):
-        return True
-    return False
+    return has_incident_evidence(event)
 
 
 GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
