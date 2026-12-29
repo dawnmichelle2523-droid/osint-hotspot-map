@@ -105,8 +105,8 @@
       ((entry.sources || []).length
         ? '<ul class="starlink-sources">' + entry.sources.map(sourceHtml).join("") + "</ul>"
         : '<p class="starlink-empty">No sources filed.</p>') +
-      '<p class="starlink-checked">Sources last updated: ' + escapeHtml(shownDate(entry.sources_last_updated)) +
-        ". Last checked by Emerald: " + escapeHtml(shownDate(entry.last_checked || entry.checked_on)) + ".</p>" +
+      '<p class="starlink-checked">Sources last updated - ' + escapeHtml(shownDate(entry.sources_last_updated)) +
+        ". Last checked by Emerald - " + escapeHtml(shownDate(entry.last_checked || entry.checked_on)) + ".</p>" +
       "</article>";
   }
 
@@ -122,7 +122,7 @@
     if (!button || !panel) return;
     const masthead = document.getElementById("country-masthead-name");
     const country = (area && area.name) || (masthead && masthead.textContent.trim()) || "this country";
-    button.setAttribute("aria-label", "Starlink rules for " + country);
+    button.setAttribute("aria-label", "Starlink rules");
     const packed = entriesFor(areaId, area || {}, syria || {});
     button.onclick = function () {
       const open = panel.classList.contains("hidden");
@@ -137,7 +137,7 @@
       panel.innerHTML =
         '<div class="starlink-panel-head">' +
           '<div class="starlink-identity">' + flagHtml(areaId) +
-            "<h2>Starlink rules: " + escapeHtml(country) + "</h2>" +
+            "<h2>Starlink rules - " + escapeHtml(country) + "</h2>" +
             (single ? statusHtml(packed.entries[0]) : "") +
           "</div>" +
           '<button class="btn starlink-close" type="button">Close</button>' +

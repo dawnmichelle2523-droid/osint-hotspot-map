@@ -663,8 +663,8 @@ html,body.ops-body,body.ops-room{height:auto;min-height:100%}
   .site-header,.ops-top,.country-toolbar{position:static}
   .section-rings{position:sticky;top:0}
 }
-.country-toolbar .starlink-btn,.starlink-btn{display:inline-flex;align-items:center;gap:6px;height:46px;min-height:46px;padding:6px 8px;background:#fff;border-color:#0b5a41;color:#0b3b2d}
-.starlink-logo{display:block;width:59px;height:30px;object-fit:contain}
+.country-toolbar .starlink-btn,.starlink-btn{display:inline-flex;align-items:center;gap:8px;height:46px;min-height:46px;padding:8px 12px;background:#fff;border-color:#0b5a41;color:#0b3b2d}
+.starlink-logo{display:block;height:28px;width:auto}
 .starlink-panel{margin:10px 0 14px;padding:16px;background:#f6f3ec;border:1px solid rgba(11,59,45,.16);border-radius:6px;color:#0b3b2d}
 .starlink-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
 .starlink-identity{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
