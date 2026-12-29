@@ -75,7 +75,19 @@
     }).format(new Date());
   }
   function tickClocks() {
-    $("clock-uk").textContent = zonedClock("Europe/London") + " UK";
+    const date = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric",
+    }).format(new Date());
+    $("clock-uk").textContent = date + ", " + zonedClock("Europe/London") + " UK";
+  }
+  function formatDay(value) {
+    const stamp = String(value || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(stamp)) return String(value || "");
+    const date = new Date(stamp + "T00:00:00Z");
+    return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(date);
+  }
+  function tidyDates(text) {
+    return String(text || "").replace(/\b\d{4}-\d{2}-\d{2}\b/g, function (stamp) { return formatDay(stamp); });
   }
   function selectedArea() {
     return state.area === "all" ? "syria" : state.area;
@@ -296,11 +308,11 @@
     root.hidden = false;
     root.innerHTML = vitals.map(function (item) {
       const tone = item.delta_tone || "steady";
-      return '<article class="card vital"><span class="icon-badge" aria-hidden="true">●</span><div><div class="vnum">' +
-        escapeHtml(item.value) + '</div><div class="vsub">' + escapeHtml(item.detail || item.label) +
-        "</div></div><div class=\"vname\">" + escapeHtml(item.label) +
-        (item.delta ? ' · <span class="delta ' + escapeHtml(tone) + '">' + escapeHtml(item.delta) + "</span>" : "") +
-        "</div></article>";
+      return '<article class="card vital"><div class="vname">' + escapeHtml(item.label) +
+        '</div><div class="vnum">' + escapeHtml(item.value) + '</div><div class="vsub">' +
+        escapeHtml(item.detail || "") + "</div>" +
+        (item.delta ? '<div class="vcompare"><span class="delta ' + escapeHtml(tone) + '">' + escapeHtml(item.delta) + "</span></div>" : "") +
+        "</article>";
     }).join("");
   }
 
@@ -607,8 +619,11 @@
   function ensureMap(id) {
     if (state.maps[id] || typeof L === "undefined") return state.maps[id];
     const map = L.map(id, { zoomControl: false, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 16, attribution: "&copy; OpenStreetMap contributors",
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
+    }).addTo(map);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(map);
     map.verified = L.layerGroup().addTo(map);
     map.live = L.layerGroup().addTo(map);
@@ -840,7 +855,7 @@
     if (!root) return;
     root.innerHTML = SECTION_TABS.map(function (pair) {
       return '<button type="button" class="section-ring' + (state.section === pair[0] ? " is-active" : "") + '" data-section-tab="' + pair[0] + '">' +
-        '<span class="nav-ring" aria-hidden="true">' + pair[1].slice(0, 2) + "</span><span>" + pair[1] + "</span></button>";
+        "<span>" + pair[1] + "</span></button>";
     }).join("");
     root.querySelectorAll("[data-section-tab]").forEach(function (button) {
       button.addEventListener("click", function () { jumpToSection(button.dataset.sectionTab); });
@@ -900,10 +915,10 @@
   function riskGraphHtml(rating) {
     const order = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
     const index = order.indexOf(rating);
-    const colour = RING_COLOUR[rating] || "rgba(255,255,255,.12)";
+    const colour = RING_COLOUR[rating] || "rgba(11,59,45,.16)";
     const bars = order.map(function (_level, position) {
       const on = index >= 0 && position <= index;
-      return '<i class="' + (on ? "on" : "") + '" style="--bar:' + (on ? colour : "rgba(243,247,245,.14)") + '"></i>';
+      return '<i class="' + (on ? "on" : "") + '" style="--bar:' + (on ? colour : "rgba(11,59,45,.16)") + '"></i>';
     }).join("");
     return '<span class="risk-graph' + (rating === "EXTREME" ? " extreme" : "") + '" aria-hidden="true">' + bars + "</span>";
   }
@@ -985,16 +1000,17 @@
     const counts = executive.counts || {};
     const changes = executive.changes || [];
     const tripwires = executive.tripwires || [];
-    root.innerHTML = '<div class="phead"><h3>Executive strip</h3><span class="meta">Ratings, 24-hour changes and tripwires</span></div>' +
-      '<div class="exec-pills">' + ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
-        return '<span class="exec-pill ' + rating + '"><i aria-hidden="true"></i>' + rating + " · " + String(counts[rating] || 0) + "</span>";
+    root.innerHTML = ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
+        const colour = rating === "EXTREME" ? "#000000" : rating === "HIGH" ? "#FF0000" : rating === "MEDIUM" ? "#FFC000" : "#00B050";
+        const label = rating === "EXTREME" ? "Extreme" : rating === "HIGH" ? "High" : rating === "MEDIUM" ? "Medium" : "Low";
+        return '<span><i style="background:' + colour + (rating === "EXTREME" ? ";border:1px solid #0b3b2d" : "") + '"></i>' + String(counts[rating] || 0) + " " + label + "</span>";
       }).join("") +
-      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button></div>" +
-      '<div class="exec-changes">' + (changes.length ? changes.map(function (item) {
+      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button>" +
+      (changes.length ? changes.map(function (item) {
         return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
           escapeHtml(item.name) + " · " + escapeHtml(item.previous) + " to " + escapeHtml(item.rating) +
           (item.at_uk ? " · " + escapeHtml(item.at_uk) : "") + "</button>";
-      }).join("") : '<span class="meta">No rating changes in the last 24 hours</span>') + "</div>" +
+      }).join("") : "<span>No rating changes in the last 24 hours</span>") +
       '<div class="exec-tripwires hidden" id="tripwire-list">' + (tripwires.length ? tripwires.map(function (item) {
         return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
           escapeHtml(item.name) + " · " + escapeHtml(item.trigger) + "</button>";
@@ -1158,8 +1174,11 @@
         const featured = (state.payload || {}).featured_reports || [];
         const alerts = ((state.payload || {}).flash_alerts || []).filter(function (item) { return item.status !== "resolved"; });
         const featuredHtml = featured.length ? '<div class="featured-pdfs">' + featured.map(function (item) {
-          return '<article class="featured-pdf"><strong>' + escapeHtml(item.heading || item.title) + "</strong>" +
-            '<span class="meta">' + escapeHtml(item.title || "") + (item.document_date ? " · " + escapeHtml(item.document_date) : "") + "</span>" +
+          const briefTitle = tidyDates(item.title || "");
+          const briefDay = item.document_date ? formatDay(item.document_date) : "";
+          const briefMeta = briefTitle + (briefDay && briefTitle.indexOf(briefDay) < 0 ? " · " + briefDay : "");
+          return '<article class="featured-pdf"><strong>' + escapeHtml(item.heading || briefTitle) + "</strong>" +
+            '<span class="meta">' + escapeHtml(briefMeta) + "</span>" +
             (item.open_path ? '<a class="btn primary" href="' + escapeHtml(item.open_path) + '">Open latest PDF</a>' : '<span class="tile-meta">Daily brief not yet issued</span>') +
             (item.area ? '<button type="button" class="btn" data-area="' + escapeHtml(item.area) + '">Open ' + escapeHtml(areaNameById(item.area)) + "</button>" : "") +
             "</article>";
@@ -1402,6 +1421,7 @@
     document.querySelectorAll("#area-filters .chip").forEach(function (chip) {
       chip.classList.toggle("is-active", chip.dataset.area === state.area);
     });
+    if (state.area !== "all") window.scrollTo(0, 0);
     if (state.view !== "picture" && state.view !== "country-reports") showView("picture");
     writeDeepLink();
     renderPicture();
@@ -1412,12 +1432,24 @@
     if (state.view === "country-reports") renderCountryReports();
   }
 
+  function revealCountryRating() {
+    window.scrollTo(0, 0);
+    const level = $("ring-level");
+    const hero = $("section-vitals");
+    if (!level || !hero) return;
+    const box = level.getBoundingClientRect();
+    const viewH = (window.visualViewport && window.visualViewport.height) || document.documentElement.clientHeight || window.innerHeight;
+    if (box.top < 72 || box.bottom > viewH - 72) {
+      hero.scrollIntoView({ block: "start" });
+    }
+  }
+
   function renderPicture() {
     const payload = state.payload || {};
     if ($("room-skeleton")) $("room-skeleton").hidden = !!payload.ok;
     if ($("room-ready")) $("room-ready").hidden = !payload.ok;
     $("status-pill").textContent = payload.callout ? "Live operations picture" : (payload.ok ? "Live operations picture" : "Loading");
-    $("date-label").textContent = payload.generated_at_uk || "";
+    if ($("date-label")) $("date-label").textContent = "";
     const home = isHomeScreen();
     if ($("home-screen")) $("home-screen").hidden = !home;
     if ($("country-screen")) $("country-screen").hidden = home;
@@ -1430,6 +1462,7 @@
     renderExecStrip();
     renderClientHomeChrome();
     if (home) return;
+    revealCountryRating();
     renderSectionRings();
     renderFlashPin();
     renderJourneySite();

@@ -434,12 +434,13 @@
   function ensureMap() {
     if (state.map || typeof L === "undefined") return;
     state.map = L.map("ops-map", { zoomControl: false, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
-      attribution: "Tiles &copy; Esri",
+      attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(state.map);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
+      attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(state.map);
     state.verifiedLayer = L.layerGroup().addTo(state.map);
     state.liveLayer = L.layerGroup().addTo(state.map);
@@ -596,10 +597,10 @@
   function riskGraphHtml(rating) {
     const order = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
     const index = order.indexOf(rating);
-    const colour = RING_COLOUR[rating] || "rgba(255,255,255,.12)";
+    const colour = RING_COLOUR[rating] || "rgba(11,59,45,.16)";
     const bars = order.map(function (_level, position) {
       const on = index >= 0 && position <= index;
-      return '<i class="' + (on ? "on" : "") + '" style="--bar:' + (on ? colour : "rgba(243,247,245,.14)") + '"></i>';
+      return '<i class="' + (on ? "on" : "") + '" style="--bar:' + (on ? colour : "rgba(11,59,45,.16)") + '"></i>';
     }).join("");
     return '<span class="risk-graph' + (rating === "EXTREME" ? " extreme" : "") + '" aria-hidden="true">' + bars + "</span>";
   }
@@ -693,15 +694,16 @@
     const counts = executive.counts || {};
     const changes = executive.changes || [];
     const tripwires = executive.tripwires || [];
-    root.innerHTML = '<div class="panel-head"><h2>Executive strip</h2><p>Ratings, 24-hour changes and tripwires</p></div>' +
-      '<div class="exec-pills">' + ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
-        return '<span class="exec-pill ' + rating + '"><i aria-hidden="true"></i>' + rating + " · " + String(counts[rating] || 0) + "</span>";
+    root.innerHTML = ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
+        const colour = rating === "EXTREME" ? "#000000" : rating === "HIGH" ? "#FF0000" : rating === "MEDIUM" ? "#FFC000" : "#00B050";
+        const label = rating === "EXTREME" ? "Extreme" : rating === "HIGH" ? "High" : rating === "MEDIUM" ? "Medium" : "Low";
+        return '<span><i style="background:' + colour + (rating === "EXTREME" ? ";border:1px solid #0b3b2d" : "") + '"></i>' + String(counts[rating] || 0) + " " + label + "</span>";
       }).join("") +
-      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button></div>" +
-      '<div class="exec-changes">' + (changes.length ? changes.map(function (item) {
+      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button>" +
+      (changes.length ? changes.map(function (item) {
         return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
           escapeHtml(item.name) + " · " + escapeHtml(item.previous) + " to " + escapeHtml(item.rating) + "</button>";
-      }).join("") : "<span>No rating changes in the last 24 hours</span>") + "</div>" +
+      }).join("") : "<span>No rating changes in the last 24 hours</span>") +
       '<div class="exec-tripwires hidden" id="tripwire-list">' + (tripwires.length ? tripwires.map(function (item) {
         return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
           escapeHtml(item.name) + " · " + escapeHtml(item.trigger) + "</button>";
@@ -801,8 +803,7 @@
       ["headlines", "Headlines"], ["triggers", "Tripwires"], ["air", "Air"],
     ];
     root.innerHTML = tabs.map(function (pair) {
-      return '<button type="button" class="section-ring" data-section-tab="' + pair[0] + '"><span class="nav-ring">' +
-        pair[1].slice(0, 2) + "</span><span>" + pair[1] + "</span></button>";
+      return '<button type="button" class="section-ring" data-section-tab="' + pair[0] + '"><span>' + pair[1] + "</span></button>";
     }).join("");
     root.querySelectorAll("[data-section-tab]").forEach(function (button) {
       button.addEventListener("click", function () {
@@ -821,6 +822,7 @@
     document.querySelectorAll("#area-filters .chip").forEach((chip) => {
       chip.classList.toggle("is-active", chip.getAttribute("data-area") === state.area);
     });
+    if (state.area !== "all") window.scrollTo(0, 0);
     const hash = state.area !== "all" ? "#" + state.area : "";
     history.replaceState(null, "", location.pathname + hash);
     renderAll();

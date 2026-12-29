@@ -422,6 +422,23 @@ class OpsUpgradeTests(unittest.TestCase):
             self.assertIn(".svg", source)
         self.assertIn("flex-wrap:nowrap", css.replace(" ", ""))
         self.assertIn("white-space:nowrap", css.replace(" ", ""))
+        ivory = self.client.get("/static/portal/ivory.css")
+        ivory_css = ivory.get_data(as_text=True)
+        ivory.close()
+        self.assertIn("#f6f3ec", ivory_css)
+        self.assertIn("Playfair Display", ivory_css)
+        self.assertIn("aspect-ratio:4/5", ivory_css.replace(" ", ""))
+        self.assertIn("justify-content:space-between", ivory_css.replace(" ", ""))
+        for font_name in (
+            "inter-latin-400.woff2",
+            "inter-latin-500.woff2",
+            "playfair-display-latin-500.woff2",
+            "OFL-Inter.txt",
+            "OFL-Playfair-Display.txt",
+        ):
+            font = self.client.get("/static/portal/fonts/" + font_name)
+            self.assertEqual(font.status_code, 200, font_name)
+            font.close()
         for code in ("sy", "iq", "sd", "mlci", "sa", "cu", "lb", "ug"):
             full = self.client.get("/static/portal/flags/" + code + ".webp")
             small = self.client.get("/static/portal/flags/" + code + "-sm.webp")

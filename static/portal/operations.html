@@ -8,18 +8,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Client operations room — Emerald Solutions</title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;650;700;800&display=swap">
+  <link rel="preload" href="/static/portal/fonts/inter-latin-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/portal/fonts/playfair-display-latin-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/portal/operations.css">
+  <link rel="stylesheet" href="/static/portal/ivory.css">
   <script src="/static/portal/country-silhouettes.js"></script>
 </head>
 <body class="ops-room">
   <a class="skip" href="#room-main">Skip to operations room</a>
   <div class="page" id="room-main">
     <header class="site-header">
-      <img class="logo logo-desktop" src="/static/emerald-georiskglobal-dark-horizontal.png" width="1064" height="330" alt="Emerald GeoRiskGlobal">
-      <img class="logo-mark" src="/static/emerald-georiskglobal-dark-crest.png" width="72" height="72" alt="">
+      <img class="logo logo-desktop" src="/static/portal/brand/emerald-georiskglobal-light.webp" width="360" height="111" alt="Emerald GeoRiskGlobal">
+      <img class="logo-mark" src="/static/portal/brand/emerald-georiskglobal-light.webp" width="360" height="111" alt="">
       <h1 id="mobile-title" class="site-title">Live picture</h1>
       <nav class="tabs site-menu" aria-label="Operations room views">
         <button class="tab is-active" type="button" data-view="picture">Countries</button>
@@ -39,14 +40,19 @@
         </div>
       </nav>
       <div class="site-actions">
-        <span class="pill status"><span class="dot"></span><span id="status-pill">Ratings from today's briefs</span></span>
-        <span class="dateblock"><span class="wd" id="clock-uk">--:--:-- UK</span> <span class="dt" id="date-label">28 December 2026</span></span>
+        <span class="dateblock"><span class="wd" id="clock-uk">--:-- UK</span> <span class="dt" id="date-label" hidden></span></span>
         <label class="client-switcher hidden" id="client-switcher-wrap">Client
           <select id="client-switcher" aria-label="Client home"></select>
         </label>
-        <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
-        <a class="btn ghost" id="admin-ops-link" href="/admin" hidden>Operator view</a>
-        <a class="btn ghost" href="/portal/logout">Sign out</a>
+        <details class="account-menu">
+          <summary>Account</summary>
+          <div class="account-panel">
+            <span class="pill status"><span class="dot"></span><span id="status-pill">Ratings from today's briefs</span></span>
+            <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
+            <a class="btn ghost" id="admin-ops-link" href="/admin" hidden>Operator view</a>
+            <a class="btn ghost" href="/portal/logout">Sign out</a>
+          </div>
+        </details>
       </div>
       <button class="icon-btn alert-bell" type="button" id="alert-bell" aria-label="Live feed status">
         <span class="bell-dot" id="alert-bell-dot"></span>
@@ -92,12 +98,11 @@
       </div>
       <div id="room-ready" hidden>
       <div id="home-screen">
-      <section class="card exec-strip" id="exec-strip" aria-label="Executive overview"></section>
       <section class="card country-rings-card" id="client-home-card">
         <div class="home-intro">
           <h1 id="home-title">Country risk</h1>
           <p class="home-lead" id="home-meta">Choose a country to see its live picture, maps and reports.</p>
-          <div class="rating-legend" id="home-legend"></div>
+          <section class="exec-strip quiet-line" id="exec-strip" aria-label="Executive overview"></section>
         </div>
         <div id="client-home-extra" class="stack"></div>
         <div class="ring-grid" id="country-rings"></div>
@@ -111,7 +116,6 @@
       </div>
       <nav class="section-rings" id="section-rings" aria-label="Country subsections"></nav>
       <section class="card flash-pin hidden" id="flash-pin" data-section="flash" aria-label="Flash alerts"></section>
-      <section class="card journey-site" id="journey-site-card" data-section="journey"></section>
       <div class="hero-row" id="section-vitals" data-section="vitals">
         <section class="card hero">
           <div class="kicker">Daily risk ring</div>
@@ -139,6 +143,7 @@
         </section>
         <section class="vitals" id="vital-grid"></section>
       </div>
+      <section class="card journey-site" id="journey-site-card" data-section="journey"></section>
       <section class="card pulse-card" id="today-pulse" data-section="pulse">
         <div class="phead"><h3>Today's pulse</h3><span class="meta">Local time · verified timestamps only</span></div>
         <div class="pulse-hero">

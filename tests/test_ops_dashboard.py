@@ -258,7 +258,7 @@ class OpsDashboardTests(unittest.TestCase):
         for needle in (
             "Operations centre",
             "Daily picture",
-            "/static/emerald-georiskglobal-dark-horizontal.png",
+            "/static/portal/brand/emerald-georiskglobal-light.webp",
             'alt="Emerald GeoRiskGlobal"',
             "GeoRiskGlobal",
             "United Kingdom",
