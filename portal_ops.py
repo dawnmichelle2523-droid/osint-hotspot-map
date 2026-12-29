@@ -574,20 +574,55 @@ NON_SECURITY_LIVE_RE = re.compile(
     r")\b",
     re.I,
 )
+# Reuses the serve_map threat vocabulary, with the inflections those patterns miss.
 SECURITY_LIVE_RE = re.compile(
     r"\b("
-    r"strike|airstrike|air strike|clash|armed attack|attack|shooting|intercept\w*|"
-    r"killed|killing|murder|violent crime|arrest\w*|raid\w*|maritime attack|"
-    r"protest\w*|unrest|riot\w*|deployment|deployed|troops|"
-    r"bomb(?:ing|ed|s)?|explosion|kidnap\w*|abduct\w*|gunmen|gunman|shot|armed"
+    r"airstrike|air strike|drone strike|drone attack|clash(?:es|ed)?|armed attack|attack(?:s|ed|ing)?|"
+    r"shoot(?:ing|s)?|gunfire|gunshot|gunmen|gunman|intercept\w*|"
+    r"kill(?:s|ed|ing)?|murder(?:s|ed)?|wound(?:s|ed)?|injur(?:y|ed|ies)|casualt(?:y|ies)|"
+    r"violent crime|arrest(?:s|ed)?|raid(?:s|ed)?|maritime attack|"
+    r"protest(?:s|ed|ers)?|unrest|riot(?:s|ed)?|deployment|deployed|troops|"
+    r"bomb(?:s|ed|ing|er)?|blast(?:s|ed)?|explosions?|detonat(?:e|es|ed|ion)|"
+    r"ied|vbied|suicide bomber|landmines?|land mines?|roadside mines?|mines?|"
+    r"rockets?|missiles?|mortars?|artillery|shell(?:s|ed|ing)?|"
+    r"ambush(?:es|ed)?|incursion|kidnap\w*|abduct\w*|assassinat(?:e|es|ed|ion)|"
+    r"detain(?:s|ed)?|detention|loot(?:s|ed|ing)?|piracy attack|pirate attack|hijack(?:s|ed|ing)?|"
+    r"shot|armed|seize[sd]? weapons|weapons shipment"
     r")\b",
     re.I,
 )
-STRONG_INCIDENT_RE = re.compile(
+CLEAR_INCIDENT_RE = re.compile(
     r"\b("
-    r"airstrike|air strike|armed attack|attack(?:ed|s)?|shooting|shot|"
-    r"bomb(?:ing|ed|s)?|explosion|kidnap\w*|abduct\w*|gunmen|gunman|"
-    r"armed clash|clash(?:es)?|killed|killing|violent protest\w*"
+    r"airstrike|air strike|drone strike|drone attack|armed attack|attack(?:s|ed|ing)?|"
+    r"shoot(?:ing|s)?|gunfire|gunshot|gunmen|gunman|"
+    r"kill(?:s|ed|ing)?|murder(?:s|ed)?|wound(?:s|ed)?|injur(?:y|ed|ies)|casualt(?:y|ies)|"
+    r"bomb(?:s|ed|ing|er)?|detonat(?:e|es|ed|ion)|"
+    r"ied|vbied|suicide bomber|landmines?|land mines?|roadside mines?|"
+    r"rockets?|missiles?|mortars?|artillery|shell(?:s|ed|ing)?|"
+    r"ambush(?:es|ed)?|assassinat(?:e|es|ed|ion)|"
+    r"clash(?:es|ed)?|seize[sd]? weapons|weapons shipment"
+    r")\b",
+    re.I,
+)
+ARABIC_INCIDENT_RE = re.compile(
+    r"قصف|مدفعي|انفجار|عبوة|صاروخ|هاون|إطلاق نار|اطلاق نار|كمين|خطف|اختطاف|"
+    r"مقتل|قتل|قتلى|جرحى|جريح|اشتباك|هجوم|تفجير|اغتيال|احتجاز|اعتقال|نهب|قرصنة|"
+    r"مسيرة|توغل|لغم|ألغام|مسلح|رصاص"
+)
+FEATURE_STORY_RE = re.compile(
+    r"\b("
+    r"film|movie|novel|book fair|award|marathon|fashion week|museum|cafe|breakfast menu|"
+    r"sunday market|textile gallery|city marathon|fashion week|"
+    r"coffee price|tea exports|price explosion|population explosion|heart attack|"
+    r"labou?r strike|workers strike|port strike|home to \d+ churches|roundabout home to"
+    r")\b",
+    re.I,
+)
+CONTEXT_EXCLUSION_RE = re.compile(
+    r"\b("
+    r"heart attack|price explosion|population explosion|coffee price|"
+    r"labou?r strike|workers(?:'|’) strike|port strike|strike at .{0,40}port|"
+    r"film about|movie about|book about|wins award"
     r")\b",
     re.I,
 )
@@ -706,35 +741,68 @@ def weather_condition(event: dict[str, Any] | None) -> str:
     return found[0] if found else ""
 
 
-def _incident_text(event: dict[str, Any]) -> tuple[str, str]:
-    title = _text(event.get("title"), 280)
-    summary = _text(event.get("summary"), 280)
-    return title, summary
+def _incident_text(event: dict[str, Any]) -> str:
+    return " ".join(
+        _text(event.get(key), 400)
+        for key in ("title", "summary", "original_text")
+        if _text(event.get(key), 400)
+    )
+
+
+def _without_exclusions(text: str) -> str:
+    return CONTEXT_EXCLUSION_RE.sub(" ", text)
+
+
+def has_clear_incident_evidence(text: str) -> bool:
+    cleaned = _without_exclusions(text)
+    return bool(CLEAR_INCIDENT_RE.search(cleaned) or ARABIC_INCIDENT_RE.search(cleaned))
 
 
 def has_incident_evidence(event: dict[str, Any] | None) -> bool:
-    """True only when the title or summary itself describes an incident."""
+    """True when the title, summary, or untranslated text describes an incident."""
     if not isinstance(event, dict):
         return False
-    title, summary = _incident_text(event)
-    if SECURITY_LIVE_RE.search(title):
+    text = _incident_text(event)
+    if has_clear_incident_evidence(text):
         return True
-    return bool(STRONG_INCIDENT_RE.search(summary))
+    if FEATURE_STORY_RE.search(text) or CONTEXT_EXCLUSION_RE.search(text):
+        return False
+    return bool(SECURITY_LIVE_RE.search(_without_exclusions(text)) or ARABIC_INCIDENT_RE.search(text))
 
 
 def is_security_live_event(event: dict[str, Any] | None) -> bool:
-    """Keep genuine security incidents and drop non-security live-map items."""
+    """Keep genuine security incidents and drop non-security live-map items.
+
+    The portal sees titles after serve_map and global_feeds translate them when
+    translation succeeds. Arabic is still checked because some items arrive
+    untranslated. A Security label alone is not enough, but an ambiguous
+    Security-labelled item is kept unless it is clearly a feature story.
+    """
     if not isinstance(event, dict):
         return False
     category = _text(event.get("category") or event.get("feed_category"), 80).lower()
-    title, summary = _incident_text(event)
-    text = " ".join(part for part in (title, summary) if part)
+    text = _incident_text(event)
+    advisory = (
+        category in NON_SECURITY_CATEGORIES
+        or category in {"travel advisory", "health", "cyber"}
+        or bool(NON_SECURITY_LIVE_RE.search(text))
+    )
+    if advisory and not has_clear_incident_evidence(text):
+        return False
+    if advisory and category in {"travel advisory", "health", "cyber", "advisory", "travel", "disaster", "seismic", "weather", "earthquake", "natural disaster"}:
+        return False
+    if has_clear_incident_evidence(text):
+        return True
+    if FEATURE_STORY_RE.search(text) or CONTEXT_EXCLUSION_RE.search(text):
+        return False
     if category in NON_SECURITY_CATEGORIES or NON_SECURITY_LIVE_RE.search(text):
         return False
     section = operational_category(event)
-    if section and section != "protests":
+    if section and section != "protests" and not has_incident_evidence(event):
         return False
-    return has_incident_evidence(event)
+    if has_incident_evidence(event):
+        return True
+    return category in SECURITY_CATEGORIES
 
 
 GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (

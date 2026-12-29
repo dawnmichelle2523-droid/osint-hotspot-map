@@ -1439,6 +1439,68 @@ class OpsRoomTests(unittest.TestCase):
         sanitized_titles = [item["title"] for item in sanitized["events"]]
         self.assertNotIn(feature["title"], sanitized_titles)
         self.assertIn("Attack on a church in Nairobi", sanitized_titles)
+
+    def test_incident_vocabulary_keeps_real_reports_and_drops_feature_matches(self):
+        must_pass = [
+            "IED blast on road near Mandera wounds four police",
+            "RSF shells El Fasher market",
+            "Artillery fire reported in Daraa countryside",
+            "Rocket lands near Erbil airport",
+            "Two bodies found with gunshot wounds in Deir ez-Zor",
+            "Bandits kill three herders in Baringo",
+            "Assassination of local commander in Daraa",
+            "قصف مدفعي على ريف درعا",
+            "Suicide bomber targets Mogadishu checkpoint",
+            "Coast guard seizes weapons shipment",
+            "Mortar rounds hit a village outside Homs",
+            "Missile strike reported near Kirkuk",
+            "Landmine wounds two farmers in Gedaref",
+            "Gunfire heard after an ambush near Bentiu",
+            "Drone attack on a base outside Erbil",
+            "Armed incursion reported near Quneitra",
+            "Journalist detained at a checkpoint in Khartoum",
+            "Looting after clashes in Omdurman",
+            "Piracy warning after a vessel is hijacked off Somalia",
+            "Shelling hits a market in El Fasher",
+            "Gunmen wound a driver in Mandera",
+            "Explosion injures three in Mogadishu",
+            "Troops ambushed on the road to Wajir",
+            "Airstrike reported in Idlib countryside",
+            "Clash kills two in Deir ez-Zor",
+            "Bomb detonates near a police post in Garissa",
+            "Roadside mine blast in Turkana",
+            "Kidnappers seize a trader in Kaduna",
+            "Protest turns violent in Khartoum",
+            "Arrest after a raid in Damascus",
+            "Attack on a church in Aleppo",
+            "Shooting wounds a guard in Basra",
+            "Artillery shells fall near Daraa",
+            "Rocket fire reported in Erbil",
+            "IED blast reported in Mogadishu",
+            "Casualties reported after clashes in Nyala",
+            "Hostage taken in a raid near Baidoa",
+            "Armed men kill a herder in Samburu",
+            "Suicide bombing at a checkpoint in Kismayo",
+            "Navy intercepts a weapons shipment",
+        ]
+        must_fail = [
+            "Kenya's coffee price explosion",
+            "Film about kidnapping wins award in Nairobi",
+            "Tea exports hit by strike at Mombasa port",
+            "Heart attack deaths rise in Kenya",
+            "The Nairobi roundabout home to 50 churches",
+        ]
+        for title in must_pass:
+            self.assertTrue(
+                portal_ops.is_security_live_event({"title": title, "feed_category": "Security", "country": "Kenya"}),
+                title,
+            )
+        for title in must_fail:
+            self.assertFalse(
+                portal_ops.is_security_live_event({"title": title, "feed_category": "Security", "country": "Kenya"}),
+                title,
+            )
+        self.assertGreaterEqual(len(must_pass), 40)
         import feed_quality
         town = feed_quality.geolocate(title="Clash in Mombasa", country="Kenya")
         self.assertEqual(town["area"], "Mombasa")
