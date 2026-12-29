@@ -696,6 +696,9 @@
     const refresh = function () {
       if (!map || !node.offsetWidth || !node.offsetHeight) return;
       map.invalidateSize();
+      if (id === "room-map-hormuz") return;
+      const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
+      map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
     };
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(refresh).observe(node);
@@ -748,6 +751,7 @@
       if (item.layer && item.layer !== "verified") return;
       hormuzItems.push(item);
       const marker = L.marker([item.lat, item.lng], { icon: pinIcon("verified", item.severity, item), title: item.title, keyboard: true });
+      marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(item) : "#F6F3EC";
       const bits = window.EmeraldMapPins ? window.EmeraldMapPins.popupBits(item, "Verified desk incident") : { html: "" };
       marker.bindPopup(hormuzPopup(item) + bits.html);
       marker.on("click", function () {
@@ -760,6 +764,7 @@
     });
     clusterMap(map, hormuzMarkers);
     paintMapKey("hormuz-legend", hormuzItems);
+    if ($("hormuz-shown")) $("hormuz-shown").textContent = hormuzItems.length + (hormuzItems.length === 1 ? " incident shown on this map" : " incidents shown on this map");
     if ($("hormuz-count")) $("hormuz-count").textContent = (payload.count || 0) + ((payload.count === 1) ? " incident" : " incidents");
     if ($("hormuz-range")) $("hormuz-range").textContent = "Last 3 months · " + (payload.from || "") + " to " + (payload.to || "");
     if ($("hormuz-meta")) $("hormuz-meta").textContent = "Live security incidents · last 3 months";
@@ -791,6 +796,7 @@
         seen[key] = true;
         shown.push(pin);
         const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified", pin.rating, pin), title: pin.label, keyboard: true });
+        marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(pin) : "#F6F3EC";
         const bits = window.EmeraldMapPins ? window.EmeraldMapPins.popupBits(pin, "Verified desk incident") : { html: "<br>Verified desk incident", category: "", rating: "" };
         marker.bindPopup("<strong>" + escapeHtml(pin.label) + "</strong>" + bits.html + "<br>" + escapeHtml(pin.detail || ""));
         marker.on("click", function () {
@@ -802,6 +808,8 @@
     });
     clusterMap(map, markers);
     paintMapKey(id === "room-map-full" ? "room-map-full-legend" : "room-map-legend", shown);
+    const shownLine = $(id === "room-map-full" ? "room-map-full-shown" : "room-map-shown");
+    if (shownLine) shownLine.textContent = shown.length + (shown.length === 1 ? " incident shown on this map" : " incidents shown on this map");
     (((state.payload || {}).live || {}).events || []).forEach(function (event) {
       if (!event || !matchArea(eventAreas(event)) || event.lat == null || event.lng == null) return;
     });
@@ -812,6 +820,7 @@
     };
     fit();
     setTimeout(fit, 80);
+    setTimeout(fit, 320);
   }
   function fillCategories() {
     const select = $("map-category");
@@ -955,10 +964,18 @@
     }
     if (state.section === "map") {
       const map = state.maps["room-map"];
-      if (map) setTimeout(function () { map.invalidateSize(); }, 40);
+      if (map) [60, 240, 500].forEach(function (delay) {
+        setTimeout(function () {
+          map.invalidateSize();
+          const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
+          map.fitBounds(bounds, { padding: [18, 18], maxZoom: 8 });
+        }, delay);
+      });
     }
     const rings = $("section-rings");
-    if (rings) window.scrollTo(0, Math.max(0, rings.getBoundingClientRect().top + window.scrollY - 8));
+    if (rings && state.section && state.section !== "overview") {
+      window.scrollTo(0, Math.max(0, rings.getBoundingClientRect().top + window.scrollY - 8));
+    }
   }
 
   function renderCountryMasthead(rating) {
@@ -991,7 +1008,10 @@
     });
     let current = state.section;
     let best = 0;
-    sections.forEach(function (node) {
+    const mast = $("country-masthead");
+    const mastVisible = mast && mast.getBoundingClientRect().bottom > 80;
+    if (mastVisible && (!state.section || state.section === "overview")) current = "overview";
+    else sections.forEach(function (node) {
       const rect = node.getBoundingClientRect();
       const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, stickyBottom);
       if (visible > best) {

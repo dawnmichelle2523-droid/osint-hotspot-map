@@ -526,7 +526,12 @@
     state.liveLayer = L.layerGroup().addTo(state.map);
     state.map.fitBounds(AREA_BOUNDS.all, { padding: [12, 12] });
     const node = document.getElementById("ops-map");
-    const refresh = function () { if (state.map && node && node.offsetHeight) state.map.invalidateSize(); };
+    const refresh = function () {
+      if (!state.map || !node || !node.offsetHeight) return;
+      state.map.invalidateSize();
+      const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
+      state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+    };
     if (node && typeof ResizeObserver !== "undefined") new ResizeObserver(refresh).observe(node);
     window.addEventListener("resize", refresh);
   }
@@ -548,6 +553,7 @@
         seen[key] = true;
         shown.push(pin);
         const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified", pin.rating, pin), title: pin.label, keyboard: true });
+        marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(pin) : "#F6F3EC";
         const bits = window.EmeraldMapPins ? window.EmeraldMapPins.popupBits(pin, "Verified desk finding") : { html: "<br>Verified desk finding" };
         marker.bindPopup(
           "<strong>" + escapeHtml(pin.label) + "</strong>" + bits.html + "<br>" +
@@ -562,6 +568,7 @@
       if (!matchArea((event && event.areas) || []) || event.lat == null || event.lng == null) return;
       shown.push(event);
       const marker = L.marker([event.lat, event.lng], { icon: pinIcon("unverified", event.rating || event.severity, event), title: event.title, keyboard: true });
+      marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(event) : "#F6F3EC";
       const bits = window.EmeraldMapPins ? window.EmeraldMapPins.popupBits(event, "Unverified reported event") : { html: "<br>Unverified reported event" };
       marker.bindPopup(
         "<strong>" + escapeHtml(event.place || event.country) + "</strong>" + bits.html + "<br>" +
@@ -574,16 +581,20 @@
     if (window.EmeraldMapPins) window.EmeraldMapPins.bindCluster(state.map, state.clusterLayer, markers);
     const legend = document.getElementById("ops-map-legend");
     if (legend && window.EmeraldMapPins) legend.innerHTML = window.EmeraldMapPins.legendHtml(shown);
+    const shownLine = document.getElementById("ops-map-shown");
+    if (shownLine) shownLine.textContent = shown.length + (shown.length === 1 ? " incident shown on this map" : " incidents shown on this map");
     const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
     const liveCount = live.filter((event) => matchArea((event && event.areas) || [])).length;
     els.caption.textContent = "Verified desk pins and unverified reported events. Live reported events in view: " + liveCount + ". Positions are approximate.";
     const fit = () => {
+      if (!state.map) return;
       state.map.invalidateSize();
       state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
     };
     fit();
     setTimeout(fit, 80);
     setTimeout(fit, 300);
+    setTimeout(fit, 700);
   }
 
   function tickerText(value) {
@@ -946,6 +957,13 @@
     shell.classList.toggle("is-section-focus", !!focus);
     shell.setAttribute("data-focus", focus || "overview");
     renderFlashAndJourney();
+    if (state.map) {
+      setTimeout(function () {
+        state.map.invalidateSize();
+        const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
+        state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      }, 80);
+    }
     const mapPanel = document.getElementById("section-map");
     if (focus === "map" && state.map) {
       setTimeout(function () {
@@ -956,7 +974,7 @@
     }
     if (mapPanel && focus === "map") mapPanel.scrollIntoView({ block: "start" });
     const rings = document.getElementById("section-rings");
-    if (rings) rings.scrollIntoView({ block: "start" });
+    if (rings && focus) rings.scrollIntoView({ block: "start" });
   }
 
   function syncAreaChips() {

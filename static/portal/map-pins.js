@@ -1,20 +1,21 @@
 (function (global) {
   const RATINGS = { LOW: 1, MEDIUM: 1, HIGH: 1, EXTREME: 1 };
   const PALETTE = [
-    { id: "blue", colour: "#2F6BFF" },
-    { id: "cyan", colour: "#00B7D4" },
-    { id: "violet", colour: "#7C4DFF" },
-    { id: "magenta", colour: "#D63AD6" },
-    { id: "pink", colour: "#FF4FA3" },
-    { id: "turquoise", colour: "#1ECAD3" },
+    { id: "blue", colour: "#2563EB" },
+    { id: "orange", colour: "#EA580C" },
+    { id: "violet", colour: "#7C3AED" },
+    { id: "cyan", colour: "#06B6D4" },
+    { id: "pink", colour: "#DB2777" },
+    { id: "indigo", colour: "#4338CA" },
   ];
+  const RATING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
   const KNOWN = {
     "israeli military activity": "blue",
-    "armed attack": "magenta",
+    "armed attack": "pink",
     "attack or clash": "violet",
     "strike": "cyan",
-    "killing, crime or arrest": "pink",
-    "ied or war remnant": "turquoise",
+    "killing, crime or arrest": "orange",
+    "ied or war remnant": "indigo",
   };
 
   function ratingOf(value) {
@@ -42,6 +43,12 @@
     return found ? found.colour : "#F4F7F5";
   }
 
+  function itemColour(item) {
+    const rating = ratingOf(item && (item.rating || item.severity));
+    if (rating) return RATING_COLOUR[rating];
+    return colourFor(toneFor(categoryOf(item)));
+  }
+
   function isNew(item) {
     const stamp = item && (item.timestamp || item.date);
     if (!stamp) return false;
@@ -66,8 +73,8 @@
     return L.divIcon({
       className: "ops-pin " + (unverified ? "unverified" : "verified") + " " + shape + " " + tone + fresh,
       html: '<span class="pin-mark" title="' + label.replace(/"/g, "") + '"></span>',
-      iconSize: [22, 22],
-      iconAnchor: [11, 11],
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
     });
   }
 
@@ -104,22 +111,29 @@
       const tone = toneFor(category);
       return '<span><i class="key-pin shape-square tone-' + tone + '"></i>' + category + "</span>";
     });
-    if (untyped || !types.length) typeRows.push('<span><i class="key-pin shape-square tone-neutral"></i>Type not filed</span>');
+    if (untyped) typeRows.push('<span><i class="key-pin shape-square tone-neutral"></i>Type not filed</span>');
     const ratingOrder = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
     const ratingRows = ratingOrder.filter(function (rating) { return ratingSeen[rating]; }).map(function (rating) {
       return '<span><i class="key-pin shape-circle rated ' + rating + '"></i>' + rating + "</span>";
     });
-    if (!ratingRows.length) ratingRows.push("<span>No rating filed</span>");
+    const ratingBlock = ratingRows.length
+      ? '<div><strong>Risk rating</strong><div class="legend">' + ratingRows.join("") + "</div></div>"
+      : "";
     return '<div class="map-key"><div><strong>Incident type</strong><div class="legend">' + typeRows.join("") +
-      '</div></div><div><strong>Risk rating</strong><div class="legend">' + ratingRows.join("") + "</div></div></div>";
+      "</div></div>" + ratingBlock + "</div>";
   }
 
-  function clusterIcon(count) {
+  function clusterIcon(members) {
+    const colours = members.map(function (marker) { return marker._pinColour || "#F6F3EC"; });
+    const slice = 360 / colours.length;
+    const stops = colours.map(function (colour, index) {
+      return colour + " " + (index * slice) + "deg " + ((index + 1) * slice) + "deg";
+    }).join(", ");
     return L.divIcon({
       className: "ops-cluster",
-      html: "<span>" + count + "</span>",
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
+      html: '<span class="cluster-ring" style="background:conic-gradient(' + stops + ')"><b>' + members.length + "</b></span>",
+      iconSize: [32, 32],
+      iconAnchor: [16, 16],
     });
   }
 
@@ -156,7 +170,7 @@
           group.addLayer(marker);
           return;
         }
-        const cluster = L.marker(marker.getLatLng(), { icon: clusterIcon(members.length), keyboard: true, title: members.length + " incidents" });
+        const cluster = L.marker(marker.getLatLng(), { icon: clusterIcon(members), keyboard: true, title: members.length + " incidents" });
         cluster.on("click", function () {
           if (map.getZoom() < 12) map.setView(marker.getLatLng(), Math.min(12, map.getZoom() + 2));
           else {
@@ -191,6 +205,7 @@
     ratingOf: ratingOf,
     categoryOf: categoryOf,
     colourFor: colourFor,
+    itemColour: itemColour,
     toneFor: toneFor,
     icon: icon,
     popupBits: popupBits,
