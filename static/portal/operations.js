@@ -166,6 +166,7 @@
     const focused = name === "hormuz";
     const home = name === "picture" && state.area === "all";
     if ($("area-filters")) $("area-filters").classList.toggle("hidden", focused || home);
+    syncAreaChips();
     if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", focused || home || state.area === "all");
     if ($("headline-ticker")) $("headline-ticker").classList.toggle("hidden", focused || home);
     if ($("demo-row")) $("demo-row").hidden = home || name !== "picture";
@@ -1452,6 +1453,31 @@
     });
   }
 
+  function syncAreaChips() {
+    const row = $("area-filters");
+    if (!row) return;
+    const wanted = state.area === "hormuz" ? "all" : state.area;
+    let active = null;
+    row.querySelectorAll(".country-chip").forEach(function (chip) {
+      const on = chip.dataset.area === wanted;
+      chip.classList.toggle("is-active", on);
+      if (on) {
+        chip.setAttribute("aria-current", "true");
+        active = chip;
+      } else {
+        chip.removeAttribute("aria-current");
+      }
+    });
+    if (active && window.matchMedia("(max-width: 860px)").matches) revealAreaChip(row, active);
+  }
+
+  function revealAreaChip(row, chip) {
+    const left = chip.offsetLeft;
+    const right = left + chip.offsetWidth;
+    if (left < row.scrollLeft + 8) row.scrollLeft = Math.max(0, left - 12);
+    else if (right > row.scrollLeft + row.clientWidth - 8) row.scrollLeft = right - row.clientWidth + 12;
+  }
+
   function renderFeedStatus() {
     const live = ((state.payload || {}).live) || {};
     const byArea = live.by_area || {};
@@ -1485,9 +1511,7 @@
       return;
     }
     state.area = areaId || "all";
-    document.querySelectorAll("#area-filters .chip").forEach(function (chip) {
-      chip.classList.toggle("is-active", chip.dataset.area === state.area);
-    });
+    syncAreaChips();
     if (state.area !== "all") window.scrollTo(0, 0);
     if (state.view !== "picture" && state.view !== "country-reports") showView("picture");
     writeDeepLink();
@@ -1517,6 +1541,7 @@
     if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", home || state.area === "all" || state.view === "hormuz");
     if ($("demo-row")) $("demo-row").hidden = home;
     paintCountryChips();
+    syncAreaChips();
     renderCountryRings();
     renderExecStrip();
     renderClientHomeChrome();
@@ -2044,8 +2069,7 @@
     if (payload.user && (payload.user.role === "admin" || payload.user.role === "viewer")) $("admin-ops-link").hidden = false;
   }).catch(function () {});
 
-  document.querySelector('#area-filters [data-area="all"]').classList.add("is-active");
-  document.querySelector('#area-filters [data-area="syria"]').classList.remove("is-active");
+  syncAreaChips();
   if ($("back-to-countries")) $("back-to-countries").addEventListener("click", function () { selectArea("all"); showView("picture"); });
   if ($("client-switcher")) $("client-switcher").addEventListener("change", function () {
     const slug = $("client-switcher").value;
@@ -2057,6 +2081,7 @@
   window.addEventListener("resize", function () { scheduleStickyOffsets(); });
   window.addEventListener("hashchange", function () {
     state.area = readDeepLink();
+    syncAreaChips();
     renderPicture();
   });
   if (location.pathname.indexOf("/operations/commercial") >= 0 || location.hash === "#view-commercial" || location.hash === "#commercial") {

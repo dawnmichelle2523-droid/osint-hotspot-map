@@ -429,7 +429,8 @@ h2,.panel-head h2,.ops-body h2{color:#0b3b2d}
   .site-actions{display:contents}
   .site-header .dateblock{display:none}
   .account-menu{grid-area:account;justify-self:end}
-  .client-switcher{grid-area:client;display:flex!important;width:100%;max-width:100%}
+  .client-switcher:not(.hidden){grid-area:client;display:flex!important;width:100%;max-width:100%}
+  .client-switcher.hidden,.client-switcher.hidden select{display:none!important}
   .client-switcher select{width:100%;max-width:100%;min-width:0}
   .alert-bell,.site-header .logo-mark,.site-title{display:none!important}
   .country-masthead h1{font-size:36px}

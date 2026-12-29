@@ -820,11 +820,30 @@
     });
   }
 
+  function syncAreaChips() {
+    const row = document.getElementById("area-filters");
+    if (!row) return;
+    let active = null;
+    row.querySelectorAll(".country-chip").forEach((chip) => {
+      const on = chip.getAttribute("data-area") === state.area;
+      chip.classList.toggle("is-active", on);
+      if (on) {
+        chip.setAttribute("aria-current", "true");
+        active = chip;
+      } else {
+        chip.removeAttribute("aria-current");
+      }
+    });
+    if (!active || !window.matchMedia("(max-width: 860px)").matches) return;
+    const left = active.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < row.scrollLeft + 8) row.scrollLeft = Math.max(0, left - 12);
+    else if (right > row.scrollLeft + row.clientWidth - 8) row.scrollLeft = right - row.clientWidth + 12;
+  }
+
   function selectOpsArea(areaId) {
     state.area = areaId || "all";
-    document.querySelectorAll("#area-filters .chip").forEach((chip) => {
-      chip.classList.toggle("is-active", chip.getAttribute("data-area") === state.area);
-    });
+    syncAreaChips();
     if (state.area !== "all") window.scrollTo(0, 0);
     const hash = state.area !== "all" ? "#" + state.area : "";
     history.replaceState(null, "", location.pathname + hash);
@@ -834,6 +853,7 @@
   function renderAll() {
     renderHomeVisibility();
     paintCountryChips();
+    syncAreaChips();
     renderStatus();
     renderExecStrip();
     renderCountryRings();
@@ -877,9 +897,11 @@
   if (back) back.addEventListener("click", function () { selectOpsArea("all"); });
   const startHash = (location.hash || "").replace(/^#/, "");
   if (startHash && RING_COUNTRIES.indexOf(startHash) >= 0) state.area = startHash;
+  syncAreaChips();
   window.addEventListener("hashchange", function () {
     const hash = (location.hash || "").replace(/^#/, "");
     state.area = RING_COUNTRIES.indexOf(hash) >= 0 ? hash : "all";
+    syncAreaChips();
     renderAll();
   });
 
