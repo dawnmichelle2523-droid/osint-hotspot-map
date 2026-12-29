@@ -33,6 +33,7 @@ AREAS: tuple[tuple[str, str], ...] = (
     ("cuba", "Cuba"),
     ("lebanon", "Lebanon"),
     ("uganda", "Uganda"),
+    ("kenya", "Kenya"),
     ("hormuz", "Strait of Hormuz"),
 )
 AREA_IDS = tuple(item[0] for item in AREAS)
@@ -56,6 +57,9 @@ AREA_ALIASES = {
     "lebanon": "lebanon",
     "uganda": "uganda",
     "ug": "uganda",
+    "kenya": "kenya",
+    "kenyan": "kenya",
+    "ke": "kenya",
     "hormuz": "hormuz",
     "strait of hormuz": "hormuz",
     "strait of hormuz / gulf": "hormuz",
@@ -65,7 +69,13 @@ AREA_ALIASES = {
 
 DEFAULT_AREA_RATINGS = {
     "uganda": "MEDIUM",
+    "kenya": "HIGH",
 }
+
+
+def unknown_area_message() -> str:
+    names = list(AREA_IDS)
+    return "Unknown area. Use " + ", ".join(names[:-1]) + " or " + names[-1] + "."
 
 AREA_SECTIONS = (
     "rating",
@@ -412,7 +422,7 @@ def _normalise_areas(raw: object) -> dict[str, dict[str, Any]]:
         area_id = _area_id(key)
         if area_id is None:
             raise OpsError(
-                "Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon, uganda or hormuz."
+                unknown_area_message()
             )
         patches[area_id] = _clean_area_patch(area_id, value)
     return patches
@@ -461,7 +471,7 @@ def merge_snapshot(current: dict[str, Any] | None, payload: dict[str, Any]) -> d
     area_patches = _normalise_areas(payload.get("areas"))
     shorthand_area = _area_id(payload.get("area")) if payload.get("area") else None
     if payload.get("area") and shorthand_area is None:
-        raise OpsError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon, uganda or hormuz.")
+        raise OpsError(unknown_area_message())
     if shorthand_area:
         shorthand = {key: payload[key] for key in AREA_SECTIONS if key in payload}
         if shorthand:
@@ -742,6 +752,13 @@ GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("uganda", (
         "uganda", "ugandan", "kampala", "entebbe", "jinja", "gulu", "mbarara",
     )),
+    ("kenya", (
+        "kenya", "kenyan", "nairobi", "mombasa", "kisumu", "nakuru", "eldoret",
+        "mandera", "wajir", "garissa", "dadaab", "lamu", "moyale", "marsabit",
+        "isiolo", "turkana", "lodwar", "kakuma", "west pokot", "baringo",
+        "samburu", "laikipia", "bungoma", "machakos", "elwak", "liboi",
+        "hulugho", "north rift", "boni",
+    )),
     ("hormuz", (
         "hormuz", "strait of hormuz", "persian gulf", "arabian gulf", "gulf of oman",
     )),
@@ -753,7 +770,7 @@ GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
 )
 SOMALIA_TOKENS = ("somalia", "somali", "mogadishu", "hargeisa", "puntland", "kismayo")
-PRIMARY_AREA_ORDER = ("dez", "cuba", "lebanon", "uganda", "iraq", "sudan", "mali", "saudi", "syria", "hormuz", "me")
+PRIMARY_AREA_ORDER = ("dez", "cuba", "lebanon", "uganda", "kenya", "iraq", "sudan", "mali", "saudi", "syria", "hormuz", "me")
 LIVE_CACHE_TTL = 15.0
 _LIVE_LOCK = threading.Lock()
 _LIVE_CACHE: dict[str, Any] = {"at": 0.0, "limit": 0, "payload": None}
@@ -793,6 +810,15 @@ def _match_geography(haystack: str) -> list[str]:
             continue
         if any(_has_phrase(haystack, phrase) for phrase in phrases):
             areas.append(area_id)
+    if "kenya" in areas:
+        kenya_named = _has_phrase(haystack, "kenya") or _has_phrase(haystack, "kenyan")
+        neighbour = any(_has_phrase(haystack, token) for token in ("somalia", "somali", "ethiopia", "ethiopian", "uganda", "ugandan"))
+        inland = any(_has_phrase(haystack, phrase) for phrase in (
+            "nairobi", "mombasa", "kisumu", "nakuru", "eldoret", "garissa", "wajir",
+            "lamu", "isiolo", "nakuru", "machakos", "bungoma", "kakuma", "lodwar",
+        ))
+        if neighbour and not kenya_named and not inland:
+            areas = [area_id for area_id in areas if area_id != "kenya"]
     if "dez" in areas:
         areas.extend(["syria", "me"])
     if any(area_id in areas for area_id in ("syria", "iraq", "saudi", "lebanon", "hormuz")):
@@ -825,6 +851,8 @@ def geography_areas(event: dict[str, Any] | None) -> list[str]:
     headline_areas = _match_geography(headline) if headline else []
     if headline_areas:
         return headline_areas
+    if headline and located:
+        return _match_geography((headline + " " + located).strip())
     return _match_geography(located) if located else []
 
 
@@ -857,6 +885,8 @@ def _country_fallback_areas(event: dict[str, Any]) -> list[str]:
         areas.extend(["lebanon", "me"])
     if country in {"uganda", "ug"}:
         areas.append("uganda")
+    if country in {"kenya", "ke", "kenyan"}:
+        areas.append("kenya")
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
     return _unique_areas(areas)
@@ -972,6 +1002,55 @@ def _uganda_coordinates_ok(point: tuple[float, float] | None) -> bool:
         return True
     lat, lng = point
     return -1.50 <= lat <= 4.30 and 29.50 <= lng <= 35.10
+
+
+def _kenya_coordinates_ok(point: tuple[float, float] | None) -> bool:
+    if point is None:
+        return True
+    lat, lng = point
+    return -4.8 <= lat <= 5.6 and 33.8 <= lng <= 41.95
+
+
+def location_precision_label(value: object) -> str:
+    text = _text(value, 40).lower()
+    if not text:
+        return ""
+    if text in {"exact", "exact site"}:
+        return "Exact"
+    if text in {"city / area", "city / governorate", "town", "town-level"}:
+        return "Town-level"
+    if "country" in text or "area" in text or "region" in text or "fallback" in text:
+        return "Area-level"
+    return ""
+
+
+def broad_location(value: object) -> bool:
+    return location_precision_label(value) == "Area-level"
+
+
+KENYA_TOWNS = (
+    "nairobi", "mombasa", "kisumu", "nakuru", "eldoret", "mandera", "wajir",
+    "garissa", "dadaab", "lamu", "moyale", "marsabit", "isiolo", "lodwar",
+    "kakuma", "bungoma", "machakos", "elwak", "liboi", "hulugho",
+)
+KENYA_BROAD = (
+    "kenya", "kenyan", "turkana", "west pokot", "baringo", "samburu",
+    "laikipia", "north rift", "boni",
+)
+
+
+def kenya_live_precision(event: dict[str, Any]) -> str:
+    haystack = _geography_haystack(event)
+    town = any(_has_phrase(haystack, phrase) for phrase in KENYA_TOWNS)
+    broad = any(_has_phrase(haystack, phrase) for phrase in KENYA_BROAD)
+    labelled = location_precision_label(event.get("geo_precision"))
+    if town and labelled == "Exact":
+        return "Exact"
+    if town:
+        return "Town-level"
+    if labelled == "Area-level" or broad or labelled == "Exact":
+        return "Area-level"
+    return labelled
 
 
 def _feature_point(feature: dict[str, Any]) -> tuple[float, float] | None:
@@ -1100,6 +1179,8 @@ def _build_live_reported_events(limit: int = 40, payload: dict[str, Any] | None 
             areas = [area_id for area_id in areas if area_id != "lebanon"]
         if "uganda" in areas and not _uganda_coordinates_ok(point) and not _keep_area_despite_coordinates(props, "uganda"):
             areas = [area_id for area_id in areas if area_id != "uganda"]
+        if "kenya" in areas and not _kenya_coordinates_ok(point) and not _keep_area_despite_coordinates(props, "kenya"):
+            areas = [area_id for area_id in areas if area_id != "kenya"]
         if not areas:
             continue
         title = _text(props.get("title") or props.get("summary"), 240)
@@ -1131,9 +1212,17 @@ def _build_live_reported_events(limit: int = 40, payload: dict[str, Any] | None 
             "area_name": area_display_name(primary),
             "lat": point[0] if point else None,
             "lng": point[1] if point else None,
+            "geo_precision": _text(props.get("geo_precision"), 40),
+            "location_precision": location_precision_label(props.get("geo_precision")),
             "layer": "unverified",
             "label": "Unverified reported event",
         }
+        if "kenya" in areas:
+            precision = kenya_live_precision(props)
+            row["location_precision"] = precision
+            if precision == "Area-level" or not _kenya_coordinates_ok(point):
+                row["lat"] = None
+                row["lng"] = None
         section = operational_category(props)
         if is_security_live_event(props):
             events_out.append(row)

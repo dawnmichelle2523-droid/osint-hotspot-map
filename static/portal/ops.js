@@ -11,6 +11,7 @@
     cuba: [[19.5, -85.2], [23.5, -73.8]],
     lebanon: [[33.05, 35.05], [34.70, 36.65]],
     uganda: [[-1.50, 29.50], [4.30, 35.10]],
+    kenya: [[-4.8, 33.8], [5.6, 41.95]],
   };
   const RATING_SCORE = {
     low: 18,
@@ -26,6 +27,7 @@
 
   const state = {
     area: "all",
+    section: "overview",
     payload: null,
     map: null,
     verifiedLayer: null,
@@ -145,23 +147,23 @@
     return (state.payload && state.payload.snapshot) || { areas: {}, desks: [], schedule: [], platform: {} };
   }
 
-  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "hormuz"];
+  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "hormuz"];
   const FLAGS = {
     syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
-    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", hormuz: "🌊",
+    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", kenya: "🇰🇪", hormuz: "🌊",
   };
   const FLAG_FILES = {
     syria: ["sy"], dez: ["sy"], iraq: ["iq"], sudan: ["sd"], mali: ["ml", "ci"],
-    saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"],
+    saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"], kenya: ["ke"],
   };
   const TILE_FLAGS = {
     syria: "sy", dez: "sy", iraq: "iq", sudan: "sd", mali: "mlci",
-    saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug",
+    saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug", kenya: "ke",
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
 
   function areaIds() {
-    if (state.area === "all") return ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda"];
+    if (state.area === "all") return ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya"];
     return [state.area];
   }
 
@@ -231,8 +233,21 @@
       const y = 50 - (value / max) * 42;
       return x.toFixed(1) + "," + y.toFixed(1);
     }).join(" ");
+    const coords = values.map((value, index) => {
+      const x = values.length === 1 ? 160 : 16 + (index / (values.length - 1)) * 288;
+      const y = 108 - (value / max) * 78;
+      return { x: x, y: y, label: (trend[index] && trend[index].label) || "", value: value };
+    });
+    const line = coords.map((point) => point.x.toFixed(1) + "," + point.y.toFixed(1)).join(" ");
+    const fill = "16,118 " + line + " " + coords[coords.length - 1].x.toFixed(1) + ",118";
+    els.spark.setAttribute("viewBox", "0 0 320 140");
     els.spark.innerHTML =
-      '<polyline fill="none" stroke="#3DDC97" stroke-width="2.5" points="' + points + '"></polyline>';
+      '<polygon fill="rgba(246,243,236,0.22)" points="' + fill + '"></polygon>' +
+      '<polyline fill="none" stroke="#f6f3ec" stroke-width="2.5" points="' + line + '"></polyline>' +
+      coords.map((point) => (
+        '<text x="' + point.x.toFixed(1) + '" y="134" text-anchor="middle" fill="#f6f3ec" font-size="11">' +
+        escapeHtml(point.label) + "</text>"
+      )).join("");
   }
 
   function renderCounts() {
@@ -291,18 +306,82 @@
       seenAir[key] = true;
       uniqueAir.push(item);
     });
-    fillList(els.headlines, windowRows(headlines, 3), "No verified headlines in this snapshot.", (item) => (
+    const headlineBlock = els.headlines && els.headlines.closest(".side-block");
+    const triggerBlock = els.triggers && els.triggers.closest(".side-block");
+    const airBlock = els.air && els.air.closest(".side-block");
+    if (headlineBlock) headlineBlock.hidden = false;
+    if (triggerBlock) triggerBlock.hidden = false;
+    if (airBlock) airBlock.hidden = false;
+    fillList(els.headlines, headlines, "No headlines filed for this country", (item) => (
       "<li><strong>" + escapeHtml(item.title) + "</strong><span>" +
       escapeHtml(item.area) + " · " + escapeHtml(item.detail) + "</span></li>"
     ));
-    fillList(els.triggers, windowRows(triggers, 3), "No triggers in this snapshot.", (item) => (
+    fillList(els.triggers, triggers, "No tripwires filed for this country", (item) => (
       "<li><strong>" + escapeHtml(item.place) + " · " + escapeHtml(item.status) + "</strong><span>" +
       escapeHtml(item.trigger) + "</span></li>"
     ));
-    fillList(els.air, windowRows(uniqueAir, 3), "No airport or airspace rows in this snapshot.", (item) => (
+    fillList(els.air, uniqueAir, "No airport entries filed for this country", (item) => (
       "<li><strong>" + escapeHtml(item.place) + " · " + escapeHtml(item.status) +
       "</strong><span>" + escapeHtml(item.detail) + "</span></li>"
     ));
+  }
+
+  function headlineBandItems() {
+    const live = (((state.payload && state.payload.live) || {}).events || []).filter(function (event) {
+      return event && event.title && matchArea((event && event.areas) || []);
+    }).map(function (event) {
+      const areaId = ((event.areas || [])[0]) || state.area;
+      const area = areaData(areaId);
+      return {
+        tag: "Live",
+        title: event.title,
+        country: (area && area.name) || event.country || "",
+        area: areaId,
+        date: "",
+        source_url: event.source_url || "",
+        rating: event.rating || "",
+        detail: event.summary || event.title,
+      };
+    });
+    const desk = [];
+    areaIds().forEach(function (id) {
+      const area = areaData(id);
+      (area.headlines || []).forEach(function (item) {
+        if (!item || !item.title) return;
+        desk.push({
+          tag: "Desk",
+          title: item.title,
+          country: area.name || id,
+          area: id,
+          date: item.source || "",
+          source_url: item.source_url || "",
+          rating: "",
+          detail: item.detail || item.title,
+        });
+      });
+    });
+    const seen = {};
+    return live.concat(desk).filter(function (item) {
+      const key = String(item.title || "").toLowerCase();
+      if (!key || seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
+  }
+
+  function renderHeadlineBand() {
+    const root = document.getElementById("headline-ticker");
+    if (!root || !window.EmeraldHeadlineBand) return;
+    root.classList.toggle("is-slim", state.area === "all");
+    window.EmeraldHeadlineBand.render(root, headlineBandItems(), function (item) {
+      if (item.tag === "Live" && item.source_url && /^https?:/i.test(item.source_url)) {
+        window.open(item.source_url, "_blank", "noopener,noreferrer");
+        return;
+      }
+      if (item.area && item.area !== state.area) selectOpsArea(item.area);
+      const list = document.getElementById("headline-list");
+      if (list) list.scrollIntoView({ block: "center" });
+    });
   }
 
   function personLabel(person) {
@@ -421,12 +500,12 @@
     }
   }
 
-  function pinIcon(kind, rating) {
-    const pulse = reducedMotion() ? "" : " pulse";
+  function pinIcon(kind, rating, item) {
+    if (window.EmeraldMapPins) return window.EmeraldMapPins.icon(item || { rating: rating }, kind);
     const level = canonicalRating(rating);
     const rated = level ? " rated " + level : "";
     return L.divIcon({
-      className: "ops-pin " + kind + rated + pulse,
+      className: "ops-pin " + kind + rated,
       html: "<span></span>",
       iconSize: [16, 16],
       iconAnchor: [8, 8],
@@ -448,7 +527,12 @@
     state.liveLayer = L.layerGroup().addTo(state.map);
     state.map.fitBounds(AREA_BOUNDS.all, { padding: [12, 12] });
     const node = document.getElementById("ops-map");
-    const refresh = function () { if (state.map && node && node.offsetHeight) state.map.invalidateSize(); };
+    const refresh = function () {
+      if (!state.map || !node || !node.offsetHeight) return;
+      state.map.invalidateSize();
+      const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
+      state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+    };
     if (node && typeof ResizeObserver !== "undefined") new ResizeObserver(refresh).observe(node);
     window.addEventListener("resize", refresh);
   }
@@ -458,41 +542,73 @@
     if (!state.map) return;
     state.verifiedLayer.clearLayers();
     state.liveLayer.clearLayers();
+    if (state.clusterLayer) state.clusterLayer.clearLayers();
     const seen = {};
+    const markers = [];
+    const shown = [];
+    const pending = [];
+    areaIds().forEach((id) => {
+      (areaData(id).pins || []).forEach((pin) => {
+        if (state.area === "all" && id === "syria" && /deir ez-zor|al-omar/i.test(pin.label || "")) return;
+        pending.push(pin);
+      });
+    });
+    (((state.payload && state.payload.live) || {}).events || []).forEach((event) => {
+      if (!matchArea((event && event.areas) || []) || event.lat == null || event.lng == null) return;
+      pending.push(event);
+    });
+    if (window.EmeraldMapPins) window.EmeraldMapPins.prepare(pending);
     areaIds().forEach((id) => {
       (areaData(id).pins || []).forEach((pin) => {
         if (state.area === "all" && id === "syria" && /deir ez-zor|al-omar/i.test(pin.label || "")) return;
         const key = pin.lat + "," + pin.lng + "," + pin.label;
         if (seen[key]) return;
         seen[key] = true;
-        const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified", pin.rating), title: pin.label });
+        shown.push(pin);
+        const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified", pin.rating, pin), title: pin.label, keyboard: true });
+        marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(pin) : "#F6F3EC";
+        const bits = window.EmeraldMapPins ? window.EmeraldMapPins.popupBits(pin, "Verified desk finding") : { html: "<br>Verified desk finding" };
         marker.bindPopup(
-          "<strong>" + escapeHtml(pin.label) + "</strong><br>Verified desk finding<br>" +
-          escapeHtml(pin.detail || "") + "<br>" + escapeHtml(pin.kind || "")
+          "<strong>" + escapeHtml(pin.label) + "</strong>" + bits.html + "<br>" +
+          escapeHtml(pin.detail || "")
         );
-        marker.addTo(state.verifiedLayer);
+        if (window.EmeraldMapPins) window.EmeraldMapPins.watchMarker(marker);
+        markers.push(marker);
       });
     });
     const live = ((state.payload && state.payload.live) || {}).events || [];
     live.forEach((event) => {
       if (!matchArea((event && event.areas) || []) || event.lat == null || event.lng == null) return;
-      const marker = L.marker([event.lat, event.lng], { icon: pinIcon("unverified", event.rating || event.severity), title: event.title });
+      shown.push(event);
+      const marker = L.marker([event.lat, event.lng], { icon: pinIcon("unverified", event.rating || event.severity, event), title: event.title, keyboard: true });
+      marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(event) : "#F6F3EC";
+      const bits = window.EmeraldMapPins ? window.EmeraldMapPins.popupBits(event, "Unverified reported event") : { html: "<br>Unverified reported event" };
       marker.bindPopup(
-        "<strong>" + escapeHtml(event.place || event.country) + "</strong><br>Unverified reported event<br>" +
+        "<strong>" + escapeHtml(event.place || event.country) + "</strong>" + bits.html +
+        (event.location_precision ? "<br>Location precision: " + escapeHtml(event.location_precision) : "") + "<br>" +
         escapeHtml(event.title)
       );
-      marker.addTo(state.liveLayer);
+      if (window.EmeraldMapPins) window.EmeraldMapPins.watchMarker(marker);
+      markers.push(marker);
     });
+    if (!state.clusterLayer) state.clusterLayer = L.layerGroup().addTo(state.map);
+    if (window.EmeraldMapPins) window.EmeraldMapPins.bindCluster(state.map, state.clusterLayer, markers);
+    const legend = document.getElementById("ops-map-legend");
+    if (legend && window.EmeraldMapPins) legend.innerHTML = window.EmeraldMapPins.legendHtml(shown);
+    const shownLine = document.getElementById("ops-map-shown");
+    if (shownLine) shownLine.textContent = shown.length + (shown.length === 1 ? " incident shown on this map" : " incidents shown on this map");
     const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
     const liveCount = live.filter((event) => matchArea((event && event.areas) || [])).length;
     els.caption.textContent = "Verified desk pins and unverified reported events. Live reported events in view: " + liveCount + ". Positions are approximate.";
     const fit = () => {
+      if (!state.map) return;
       state.map.invalidateSize();
       state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
     };
     fit();
     setTimeout(fit, 80);
     setTimeout(fit, 300);
+    setTimeout(fit, 700);
   }
 
   function tickerText(value) {
@@ -728,10 +844,16 @@
       const areas = item.areas || [];
       return state.area === "all" || !areas.length || areas.indexOf(state.area) >= 0;
     });
+    const activeAlerts = alerts.filter(function (item) { return item.status !== "resolved"; });
     if (flash) {
-      flash.classList.toggle("hidden", state.area === "all" || !alerts.length);
-      flash.classList.toggle("extreme", alerts.some(function (item) { return String(item.severity || "").toUpperCase() === "EXTREME"; }));
-      flash.innerHTML = alerts.map(function (item) {
+      const showFlash = state.area !== "all" && (activeAlerts.length || state.section === "flash");
+      flash.classList.toggle("hidden", !showFlash);
+      flash.classList.toggle("extreme", activeAlerts.some(function (item) { return String(item.severity || "").toUpperCase() === "EXTREME"; }));
+      if (!activeAlerts.length) {
+        const last = alerts[0];
+        flash.innerHTML = '<div class="panel-head"><h2>Flash alerts</h2></div><p>No active flash alerts</p>' +
+          (last ? "<article><strong>" + escapeHtml(last.title) + "</strong><p>" + escapeHtml(last.detail || "") + "</p></article>" : "");
+      } else flash.innerHTML = activeAlerts.map(function (item) {
         const trail = (item.updates || []).map(function (row) {
           return "<li>" + escapeHtml(row.at || "") + " · " + escapeHtml(row.text) + "</li>";
         }).join("");
@@ -744,7 +866,7 @@
       const journey = area.journey || {};
       const sites = area.sites || [];
       const filed = Boolean(journey.primary_airport || journey.notam_status || (journey.hospitals || []).length || (journey.emergency_contacts || []).length || sites.length);
-      journeyRoot.classList.toggle("hidden", state.area === "all" || !filed);
+      journeyRoot.classList.toggle("hidden", state.area === "all" || (!filed && state.section !== "journey"));
       journeyRoot.innerHTML = '<div class="panel-head"><h2>Journey and site check</h2></div>' +
         (!(journey.primary_airport || journey.notam_status || (journey.hospitals || []).length || (journey.emergency_contacts || []).length || sites.length)
           ? "<p>No journey or site check has been filed for this country.</p>"
@@ -758,6 +880,15 @@
             ((journey.emergency_contacts || []).map(function (item) {
               return "<p><strong>" + escapeHtml(item.label) + "</strong> · " + escapeHtml(item.phone || "Number not filed") + "</p>";
             }).join("") || "<p>No 24-hour emergency contacts have been filed for this country.</p>"));
+      journeyRoot.innerHTML += '<form id="ops-journey-form" class="journey-form"><label>From <input name="origin" required></label> <label>To <input name="destination" required></label> <button class="btn" type="submit">Check route</button></form><div id="ops-journey-result"></div>';
+      const form = document.getElementById("ops-journey-form");
+      if (form) form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        const area = areaData(state.area);
+        document.getElementById("ops-journey-result").innerHTML = "<article><strong>" + escapeHtml(form.origin.value) + " to " + escapeHtml(form.destination.value) +
+          "</strong><span>Current area rating: " + escapeHtml(area.rating || "No rating stated") + ". " +
+          escapeHtml(area.rating_note || "Use the latest brief before travel.") + "</span></article>";
+      });
     }
     if (freshnessRoot) {
       const freshness = area.freshness || {};
@@ -765,9 +896,10 @@
       const change = area.change || {};
       const pdf = area.latest_pdf || {};
       const changeText = change.marker ? ((changeGlyph(change.marker) + " " + (change.label || "")).trim()) : (change.label || "");
-      const reportText = pdf.daily_issued ? "Daily brief issued" : (pdf.label || "Daily brief not yet issued");
+      const reportText = pdf.daily_issued ? "Daily brief issued" : "Daily brief not yet issued";
+      const showChange = changeText && changeText !== reportText && changeText !== "Daily brief not yet issued";
       freshnessRoot.innerHTML = '<span class="freshness-chip">' + escapeHtml(rating || "Not rated") + "</span>" +
-        (changeText ? '<span class="freshness-chip">' + escapeHtml(changeText) + "</span>" : "") +
+        (showChange ? '<span class="freshness-chip">' + escapeHtml(changeText) + "</span>" : "") +
         '<span class="freshness-chip">' + escapeHtml(reportText) + "</span>" +
         '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") +
         '</span><span class="freshness-chip">' + escapeHtml(freshness.live_feed_label || "Live feed time not available") + "</span>" +
@@ -802,22 +934,62 @@
     const root = document.getElementById("section-rings");
     if (!root) return;
     const tabs = [
-      ["flash", "Flash"], ["vitals", "Vitals"], ["map", "Map"], ["journey", "Journey"],
+      ["overview", "Overview"], ["flash", "Flash"], ["vitals", "Vitals"], ["map", "Map"], ["journey", "Journey"],
       ["headlines", "Headlines"], ["triggers", "Tripwires"], ["air", "Air"],
     ];
     root.innerHTML = tabs.map(function (pair) {
-      return '<button type="button" class="section-ring" data-section-tab="' + pair[0] + '"><span>' + pair[1] + "</span></button>";
+      const on = state.section === pair[0];
+      return '<button type="button" class="section-ring' + (on ? " is-active" : "") + '" data-section-tab="' + pair[0] + '"' + (on ? ' aria-current="true"' : "") + "><span>" + pair[1] + "</span></button>";
     }).join("");
     root.querySelectorAll("[data-section-tab]").forEach(function (button) {
       button.addEventListener("click", function () {
-        const id = button.getAttribute("data-section-tab");
-        const target = document.querySelector('[data-section="' + id + '"]') || document.getElementById(id + "-list") || document.getElementById("headline-list");
-        if (id === "headlines") document.getElementById("headline-list").scrollIntoView({ behavior: "smooth", block: "start" });
-        else if (id === "triggers") document.getElementById("trigger-list").scrollIntoView({ behavior: "smooth", block: "start" });
-        else if (id === "air") document.getElementById("air-list").scrollIntoView({ behavior: "smooth", block: "start" });
-        else if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        openOpsSection(button.getAttribute("data-section-tab"));
       });
     });
+  }
+
+  function writeOpsHash() {
+    const hash = state.area !== "all" ? "#" + state.area + (state.section && state.section !== "overview" ? "/" + state.section : "") : "";
+    if ((location.hash || "") !== hash) history.pushState(null, "", location.pathname + hash);
+  }
+
+  function openOpsSection(sectionId) {
+    state.section = sectionId || "overview";
+    document.querySelectorAll("#section-rings [data-section-tab]").forEach(function (button) {
+      const on = button.getAttribute("data-section-tab") === state.section;
+      button.classList.toggle("is-active", on);
+      if (on) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+    });
+    writeOpsHash();
+    applyOpsSectionFocus();
+  }
+
+  function applyOpsSectionFocus() {
+    const shell = document.querySelector(".ops-shell");
+    if (!shell || state.area === "all") return;
+    const focus = state.section && state.section !== "overview" ? state.section : "";
+    shell.classList.toggle("is-section-focus", !!focus);
+    shell.setAttribute("data-focus", focus || "overview");
+    renderFlashAndJourney();
+    if (state.map) {
+      setTimeout(function () {
+        state.map.invalidateSize();
+        const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
+        state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      }, 80);
+    }
+    const mapPanel = document.getElementById("section-map");
+    if (focus === "map" && state.map) {
+      setTimeout(function () {
+        state.map.invalidateSize();
+        const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
+        state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: 8 });
+      }, 40);
+    }
+    if (mapPanel && focus === "map") mapPanel.scrollIntoView({ block: "start" });
+    const rings = document.getElementById("section-rings");
+    if (rings && focus) rings.scrollIntoView({ block: "start" });
   }
 
   function syncAreaChips() {
@@ -845,6 +1017,7 @@
     state.area = areaId || "all";
     syncAreaChips();
     if (state.area !== "all") window.scrollTo(0, 0);
+    state.section = "overview";
     const hash = state.area !== "all" ? "#" + state.area : "";
     history.replaceState(null, "", location.pathname + hash);
     renderAll();
@@ -854,10 +1027,14 @@
     renderHomeVisibility();
     paintCountryChips();
     syncAreaChips();
+    const shell = document.querySelector(".ops-shell");
+    if (shell) shell.setAttribute("data-country", state.area);
     renderStatus();
     renderExecStrip();
     renderCountryRings();
+    renderHeadlineBand();
     if (state.area === "all") return;
+    applyOpsSectionFocus();
     renderFlashAndJourney();
     renderGauges();
     renderSpark();
@@ -895,12 +1072,21 @@
   });
   const back = document.getElementById("back-to-countries");
   if (back) back.addEventListener("click", function () { selectOpsArea("all"); });
-  const startHash = (location.hash || "").replace(/^#/, "");
-  if (startHash && RING_COUNTRIES.indexOf(startHash) >= 0) state.area = startHash;
+  const startParts = (location.hash || "").replace(/^#/, "").split("/");
+  if (startParts[0] && RING_COUNTRIES.indexOf(startParts[0]) >= 0) state.area = startParts[0];
+  if (startParts[1]) state.section = startParts[1];
   syncAreaChips();
   window.addEventListener("hashchange", function () {
-    const hash = (location.hash || "").replace(/^#/, "");
-    state.area = RING_COUNTRIES.indexOf(hash) >= 0 ? hash : "all";
+    const parts = (location.hash || "").replace(/^#/, "").split("/");
+    state.area = RING_COUNTRIES.indexOf(parts[0]) >= 0 ? parts[0] : "all";
+    state.section = parts[1] || "overview";
+    syncAreaChips();
+    renderAll();
+  });
+  window.addEventListener("popstate", function () {
+    const parts = (location.hash || "").replace(/^#/, "").split("/");
+    state.area = RING_COUNTRIES.indexOf(parts[0]) >= 0 ? parts[0] : "all";
+    state.section = parts[1] || "overview";
     syncAreaChips();
     renderAll();
   });
