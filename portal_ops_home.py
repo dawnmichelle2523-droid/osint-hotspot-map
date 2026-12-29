@@ -721,6 +721,8 @@ def enrich_dashboard(payload: dict[str, Any], tenant: str) -> dict[str, Any]:
             "trend_days",
             "triggers",
             "updated_at",
+            "starlink",
+            "starlink_note",
         ):
             if extra.get(key) and not current.get(key):
                 current[key] = extra.get(key)

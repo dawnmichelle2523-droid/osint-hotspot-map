@@ -397,7 +397,63 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
     area["rating_history"] = _clean_rating_history(source.get("rating_history"))
     area["journey"] = _clean_journey(source.get("journey"))
     area["sites"] = _clean_sites(source.get("sites"))
+    area["starlink"] = _clean_starlink(source.get("starlink"))
+    area["starlink_note"] = sanitize_text(source.get("starlink_note"), 240)
     return area
+
+
+STARLINK_STATUSES = (
+    "Licensed and on sale",
+    "Licensed, not on sale yet",
+    "Permit only",
+    "Not licensed",
+    "Banned",
+    "Not confirmed",
+)
+
+
+def _clean_starlink(raw: object) -> list[dict[str, Any]]:
+    if raw in (None, ""):
+        return []
+    if not isinstance(raw, list):
+        raise OpsRoomError("starlink must be a list.")
+    rows = []
+    for item in raw[:12]:
+        if not isinstance(item, dict):
+            raise OpsRoomError("Each starlink entry must be an object.")
+        status = sanitize_text(item.get("status"), 40)
+        if status not in STARLINK_STATUSES:
+            raise OpsRoomError("Unknown Starlink status.")
+        sources = []
+        for source in (item.get("sources") or [])[:8]:
+            if not isinstance(source, dict):
+                continue
+            url = safe_http_url(source.get("url"))
+            title = sanitize_text(source.get("title"), 160)
+            says = sanitize_text(source.get("says"), 280)
+            last_updated = sanitize_text(source.get("last_updated"), 40)
+            if url and title:
+                sources.append({"title": title, "url": url, "says": says, "last_updated": last_updated})
+        rows.append(
+            {
+                "place": sanitize_text(item.get("place"), 80),
+                "status": status,
+                "summary": sanitize_text(item.get("summary"), 600),
+                "bring_in": sanitize_text(item.get("bring_in"), 400),
+                "use": sanitize_text(item.get("use"), 400),
+                "sea_and_vehicles": sanitize_text(item.get("sea_and_vehicles"), 400),
+                "penalties": sanitize_text(item.get("penalties"), 400),
+                "practical_risk": sanitize_text(item.get("practical_risk"), 400),
+                "what_to_do": sanitize_text(item.get("what_to_do"), 400),
+                "confidence": sanitize_text(item.get("confidence"), 40),
+                "checked_on": sanitize_text(item.get("checked_on"), 40),
+                "sources_last_updated": sanitize_text(item.get("sources_last_updated"), 40),
+                "last_checked": sanitize_text(item.get("last_checked"), 40),
+                "note": sanitize_text(item.get("note"), 240),
+                "sources": sources,
+            }
+        )
+    return rows
 
 
 def _clean_daily_counts(raw: object) -> list[dict[str, Any]]:
@@ -846,6 +902,8 @@ def _overlay_snapshot(content: dict[str, Any], snapshot: dict[str, Any] | None) 
                 "journey",
                 "sites",
                 "daily_counts",
+                "starlink",
+                "starlink_note",
             ):
                 if not cleaned.get(key) and current.get(key):
                     cleaned[key] = current.get(key)

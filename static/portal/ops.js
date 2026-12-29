@@ -1036,6 +1036,7 @@
     if (state.area === "all") return;
     applyOpsSectionFocus();
     renderFlashAndJourney();
+    if (window.EmeraldStarlink) window.EmeraldStarlink.render(state.area, areaData(state.area), areaData("syria"));
     renderGauges();
     renderSpark();
     renderCounts();

@@ -1580,5 +1580,115 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         self.assertEqual(checked.returncode, 0, checked.stderr or checked.stdout)
 
 
+    def test_starlink_entries_survive_merge_and_snapshot(self):
+        entry = {
+            "place": "Example federal",
+            "status": "Not confirmed",
+            "bring_in": "Example: bringing a terminal in is not confirmed.",
+            "use": "Example: use is not confirmed.",
+            "sea_and_vehicles": "Example: sea and vehicle use is not confirmed.",
+            "penalties": "Example: penalties are not confirmed.",
+            "practical_risk": "Example: practical risk is not confirmed.",
+            "what_to_do": "Example: check with the regulator before travel.",
+            "summary": "Example summary for the test.",
+            "confidence": "Low",
+            "checked_on": "2026-12-29",
+            "sources_last_updated": "2026-12-23",
+            "last_checked": "2026-12-29",
+            "sources": [
+                {
+                    "title": "Example regulator note",
+                    "url": "https://example.test/starlink-example",
+                    "says": "Example source text for the test.",
+                    "last_updated": "2026-12-23",
+                },
+                {
+                    "title": "Example undated note",
+                    "url": "https://example.test/starlink-undated",
+                    "says": "Example source with no date.",
+                },
+            ],
+        }
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps({"mode": "merge", "areas": {"iraq": {"starlink": [entry, dict(entry, place="Example Kurdistan Region", status="Permit only")]}}}),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        kept = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps({"mode": "merge", "areas": {"iraq": {"rating_note": "Example rating note only."}}}),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(kept.status_code, 200, kept.get_data(as_text=True))
+        snapshot = self.client.post(
+            "/api/v1/ops-snapshot",
+            data=json.dumps({"mode": "merge", "areas": {"iraq": {"rating": "HIGH", "rating_note": "Example snapshot note."}}}),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(snapshot.status_code, 200, snapshot.get_data(as_text=True))
+        self._login("dawn@example.test", "admin-test-password")
+        payload = self.client.get("/portal/api/operations").get_json()
+        iraq = payload["area_data"]["iraq"]["starlink"]
+        self.assertEqual(len(iraq), 2)
+        self.assertEqual(iraq[0]["status"], "Not confirmed")
+        self.assertEqual(iraq[1]["place"], "Example Kurdistan Region")
+        self.assertEqual(iraq[0]["summary"], "Example summary for the test.")
+        self.assertEqual(iraq[0]["sources_last_updated"], "2026-12-23")
+        self.assertEqual(iraq[0]["last_checked"], "2026-12-29")
+        self.assertEqual(iraq[0]["sources"][0]["last_updated"], "2026-12-23")
+        self.assertEqual(iraq[0]["sources"][1]["last_updated"], "")
+        admin = self.client.get("/portal/api/admin/ops?tenant=emerald").get_json()
+        self.assertEqual(admin["snapshot"]["areas"]["iraq"]["starlink"][0]["sources"][0]["says"], "Example source text for the test.")
+        bad = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps({"mode": "merge", "areas": {"kenya": {"starlink": [{"status": "HIGH"}]}}}),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(bad.status_code, 400)
+        page = self.client.get("/operations").get_data(as_text=True)
+        admin_page = self.client.get("/admin/ops").get_data(as_text=True)
+        self.assertIn('id="starlink-btn"', page)
+        self.assertIn('id="starlink-btn"', admin_page)
+        self.assertIn("/static/portal/brand/starlink-logo.png", page)
+        self.assertIn("/static/portal/brand/starlink-logo.png", admin_page)
+        self.assertIn(">Rules<", page)
+        self.assertIn(">Rules<", admin_page)
+        self.assertIn('aria-label="Starlink rules"', page)
+        self.assertIn('aria-label="Starlink rules"', admin_page)
+        self.assertNotIn("starlink-logo.svg", page)
+        self.assertNotIn("starlink-logo.svg", admin_page)
+        self.assertNotIn(">Starlink rules<", page)
+        logo = self.client.get("/static/portal/brand/starlink-logo.png")
+        self.assertEqual(logo.status_code, 200)
+        logo_bytes = logo.get_data()
+        self.assertEqual(__import__("hashlib").sha1(logo_bytes).hexdigest(), "014548ce6658f0bb8f96026c83433aa9b726b5eb")
+        self.assertEqual(logo_bytes[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(int.from_bytes(logo_bytes[16:20], "big"), 612)
+        self.assertEqual(int.from_bytes(logo_bytes[20:24], "big"), 101)
+        missing = self.client.get("/static/portal/brand/starlink-logo.svg")
+        self.assertEqual(missing.status_code, 404)
+        script = self.client.get("/static/portal/starlink.js").get_data(as_text=True)
+        self.assertIn("Starlink rules not yet checked", script)
+        self.assertIn("not legal advice", script)
+        self.assertIn("Starlink is a trademark of SpaceX. Emerald is not affiliated with or endorsed by Starlink.", script)
+        self.assertIn('aria-label", "Starlink rules"', script)
+        self.assertNotIn("Starlink rules for ", script)
+        self.assertIn("Deir ez-Zor uses the Syria Starlink entry.", script)
+        self.assertIn("Starlink rules - ", script)
+        self.assertIn("Can I bring one in?", script)
+        self.assertIn("Can I use it?", script)
+        self.assertIn("December", script)
+        self.assertIn("starlink-close", script)
+        self.assertIn("date not shown", script)
+        self.assertIn("Sources last updated - ", script)
+        self.assertIn("Last checked by Emerald - ", script)
+        self.assertNotIn("toISOString", script)
+
+
 if __name__ == "__main__":
     unittest.main()
