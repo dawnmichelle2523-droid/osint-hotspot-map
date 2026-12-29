@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -382,3 +383,71 @@ class OpsUpgradeTests(unittest.TestCase):
         self.assertEqual(freshness["desk_verified_uk"], "20:10 UK")
         built = portal_ops._live_map_stamp({"last_polled_at": None, "summaries": {"updated_at": "2026-12-28T20:56:55Z"}})
         self.assertEqual(built, "2026-12-28T20:56:55Z")
+
+    def test_operations_payload_does_not_rebuild_live_feeds(self):
+        self._login("dawn@example.test", "admin-test-password")
+        with patch("serve_map.data_response", side_effect=AssertionError("live rebuild blocked the first screen")):
+            response = self.client.get("/portal/api/operations")
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        self.assertTrue(response.get_json()["ok"])
+        denied = self.client.get("/portal/logout")
+        self.assertIn(denied.status_code, {302, 200})
+        anonymous = self.client.get("/portal/api/operations/live")
+        self.assertEqual(anonymous.status_code, 401)
+
+    def test_country_tiles_use_cloth_flags_and_inline_rating(self):
+        self._login("dawn@example.test", "admin-test-password")
+        js_response = self.client.get("/static/portal/operations.js")
+        ops_response = self.client.get("/static/portal/ops.js")
+        css_response = self.client.get("/static/portal/operations.css")
+        js = js_response.get_data(as_text=True)
+        ops_js = ops_response.get_data(as_text=True)
+        css = css_response.get_data(as_text=True)
+        js_response.close()
+        ops_response.close()
+        css_response.close()
+        for source in (js, ops_js):
+            self.assertIn("/static/portal/flags/", source)
+            self.assertIn(".webp", source)
+            self.assertIn("mlci", source)
+            self.assertIn('loading="lazy"', source)
+            self.assertIn("tile-rating", source)
+            self.assertIn("Not rated", source)
+            tile_fn = source[source.find("function renderCountryRings"):source.find("function renderExecStrip")]
+            self.assertLess(tile_fn.find("tile-media"), tile_fn.find("cname"))
+            self.assertLess(tile_fn.find("cname"), tile_fn.find("risk-level"))
+            self.assertLess(tile_fn.find("risk-level"), tile_fn.find("riskGraphHtml"))
+            self.assertLess(tile_fn.find("riskGraphHtml"), tile_fn.find("tile-open"))
+            self.assertIn('src="/static/portal/flags/', source)
+            self.assertIn(".svg", source)
+        self.assertIn("flex-wrap:nowrap", css.replace(" ", ""))
+        self.assertIn("white-space:nowrap", css.replace(" ", ""))
+        ivory = self.client.get("/static/portal/ivory.css")
+        ivory_css = ivory.get_data(as_text=True)
+        ivory.close()
+        self.assertIn("#f6f3ec", ivory_css)
+        self.assertIn("Playfair Display", ivory_css)
+        self.assertIn("aspect-ratio:4/5", ivory_css.replace(" ", ""))
+        self.assertIn("justify-content:space-between", ivory_css.replace(" ", ""))
+        for font_name in (
+            "inter-latin-400.woff2",
+            "inter-latin-500.woff2",
+            "playfair-display-latin-500.woff2",
+            "OFL-Inter.txt",
+            "OFL-Playfair-Display.txt",
+        ):
+            font = self.client.get("/static/portal/fonts/" + font_name)
+            self.assertEqual(font.status_code, 200, font_name)
+            font.close()
+        for code in ("sy", "iq", "sd", "mlci", "sa", "cu", "lb", "ug"):
+            full = self.client.get("/static/portal/flags/" + code + ".webp")
+            small = self.client.get("/static/portal/flags/" + code + "-sm.webp")
+            self.assertEqual(full.status_code, 200, code)
+            self.assertEqual(small.status_code, 200, code)
+            self.assertLessEqual(len(full.get_data()), 60 * 1024, code)
+            self.assertLessEqual(len(small.get_data()), 60 * 1024, code)
+            full.close()
+            small.close()
+        svg = self.client.get("/static/portal/flags/sy.svg")
+        self.assertEqual(svg.status_code, 200)
+        svg.close()

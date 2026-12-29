@@ -1061,7 +1061,7 @@ def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> di
     content = ensure_seeded(slug)
     snapshot = portal_store.get_ops_snapshot(slug)
     merged = _overlay_snapshot(content, snapshot)
-    live = _sanitize_live(portal_ops.live_reported_events(limit=80))
+    live = _sanitize_live(portal_ops.stored_live_reported_events(limit=80))
     areas = _ensure_room_areas(merged.get("areas") if isinstance(merged.get("areas"), dict) else {})
     merged["areas"] = areas
     for area_id, area in areas.items():
@@ -1207,7 +1207,7 @@ def hormuz_map_payload(content: dict[str, Any] | None = None, live: dict[str, An
         seeded = ensure_seeded(slug)
         snapshot = portal_store.get_ops_snapshot(slug)
         content = _overlay_snapshot(seeded, snapshot)
-        live = _sanitize_live(portal_ops.live_reported_events(limit=80))
+        live = _sanitize_live(portal_ops.stored_live_reported_events(limit=80))
     incidents = []
     seen: set[str] = set()
     area = ((content or {}).get("areas") or {}).get("hormuz") or {}

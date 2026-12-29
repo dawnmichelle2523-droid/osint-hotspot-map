@@ -1036,11 +1036,40 @@ def _live_source_payload() -> dict[str, Any]:
     return payload if isinstance(payload, dict) else {}
 
 
-def _build_live_reported_events(limit: int = 40) -> dict[str, Any]:
-    """Read the existing OSINT snapshot and keep covered-area events only."""
-    payload: dict[str, Any] = {}
+def _stored_live_source_payload() -> dict[str, Any]:
+    """Read the last stored live-map snapshot. Do not poll feeds or rebuild."""
+    import serve_map
+
+    cached = serve_map._load_snapshot()
+    if isinstance(cached, dict):
+        return cached
     try:
-        payload = _live_source_payload()
+        payload = serve_map._lightweight_data_payload()
+    except Exception:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _build_live_reported_events(limit: int = 40, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Read the existing OSINT snapshot and keep covered-area events only."""
+    if payload is None:
+        payload = {}
+        try:
+            payload = _live_source_payload()
+        except Exception as exc:
+            return {
+                "ok": False,
+                "label": "Unverified reported events",
+                "message": "The live reported-events feed could not be read.",
+                "events": [],
+                "operational": [],
+                "last_polled_at": "",
+                "summaries": {},
+                "stale": True,
+                "error": exc.__class__.__name__,
+            }
+    try:
+        payload = payload if isinstance(payload, dict) else {}
     except Exception as exc:
         return {
             "ok": False,
@@ -1176,6 +1205,24 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
         return copy.deepcopy(fresh)
 
 
+def stored_live_reported_events(limit: int = 80) -> dict[str, Any]:
+    """Return live events from the stored snapshot only. Never polls or rebuilds."""
+    try:
+        payload = _stored_live_source_payload()
+    except Exception as exc:
+        return {
+            "ok": False,
+            "label": "Unverified reported events",
+            "message": "The stored live snapshot could not be read.",
+            "events": [],
+            "operational": [],
+            "last_polled_at": "",
+            "stale": True,
+            "error": exc.__class__.__name__,
+        }
+    return _build_live_reported_events(limit=limit, payload=payload)
+
+
 def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:
     slug = (tenant or "emerald").strip().lower() or "emerald"
     stored = portal_store.get_ops_snapshot(slug)
@@ -1185,7 +1232,7 @@ def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:
     desk_stale = True
     if has_desk and as_of is not None:
         desk_stale = _now() - as_of > DESK_STALE_AFTER
-    live = live_reported_events()
+    live = stored_live_reported_events()
     now = _now()
     records = portal_records.display_payload(slug)
     desks = []

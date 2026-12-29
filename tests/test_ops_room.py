@@ -240,7 +240,8 @@ class OpsRoomTests(unittest.TestCase):
         html = room.get_data(as_text=True)
         self.assertIn("Client operations room", html)
         self.assertIn("Daily risk ring", html)
-        self.assertIn("/static/emerald-georiskglobal-dark-horizontal.png", html)
+        self.assertIn("/static/portal/brand/emerald-georiskglobal-light.webp", html)
+        self.assertIn("/static/portal/ivory.css", html)
         self.assertIn('alt="Emerald GeoRiskGlobal"', html)
         self.assertNotIn("emerald-solutions-group-logo", html)
         for banned in FORBIDDEN:

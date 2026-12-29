@@ -150,6 +150,14 @@
     syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
     saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", hormuz: "🌊",
   };
+  const FLAG_FILES = {
+    syria: ["sy"], dez: ["sy"], iraq: ["iq"], sudan: ["sd"], mali: ["ml", "ci"],
+    saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"],
+  };
+  const TILE_FLAGS = {
+    syria: "sy", dez: "sy", iraq: "iq", sudan: "sd", mali: "mlci",
+    saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug",
+  };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
 
   function areaIds() {
@@ -413,29 +421,36 @@
     }
   }
 
-  function pinIcon(kind) {
+  function pinIcon(kind, rating) {
     const pulse = reducedMotion() ? "" : " pulse";
+    const level = canonicalRating(rating);
+    const rated = level ? " rated " + level : "";
     return L.divIcon({
-      className: "ops-pin " + kind + pulse,
+      className: "ops-pin " + kind + rated + pulse,
       html: "<span></span>",
-      iconSize: [14, 14],
-      iconAnchor: [7, 7],
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
     });
   }
 
   function ensureMap() {
     if (state.map || typeof L === "undefined") return;
-    state.map = L.map("ops-map", { zoomControl: false, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
+    state.map = L.map("ops-map", { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
-      attribution: "Tiles &copy; Esri",
+      attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(state.map);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
+      attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(state.map);
     state.verifiedLayer = L.layerGroup().addTo(state.map);
     state.liveLayer = L.layerGroup().addTo(state.map);
     state.map.fitBounds(AREA_BOUNDS.all, { padding: [12, 12] });
+    const node = document.getElementById("ops-map");
+    const refresh = function () { if (state.map && node && node.offsetHeight) state.map.invalidateSize(); };
+    if (node && typeof ResizeObserver !== "undefined") new ResizeObserver(refresh).observe(node);
+    window.addEventListener("resize", refresh);
   }
 
   function renderMap() {
@@ -450,7 +465,7 @@
         const key = pin.lat + "," + pin.lng + "," + pin.label;
         if (seen[key]) return;
         seen[key] = true;
-        const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified"), title: pin.label });
+        const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified", pin.rating), title: pin.label });
         marker.bindPopup(
           "<strong>" + escapeHtml(pin.label) + "</strong><br>Verified desk finding<br>" +
           escapeHtml(pin.detail || "") + "<br>" + escapeHtml(pin.kind || "")
@@ -461,7 +476,7 @@
     const live = ((state.payload && state.payload.live) || {}).events || [];
     live.forEach((event) => {
       if (!matchArea((event && event.areas) || []) || event.lat == null || event.lng == null) return;
-      const marker = L.marker([event.lat, event.lng], { icon: pinIcon("unverified"), title: event.title });
+      const marker = L.marker([event.lat, event.lng], { icon: pinIcon("unverified", event.rating || event.severity), title: event.title });
       marker.bindPopup(
         "<strong>" + escapeHtml(event.place || event.country) + "</strong><br>Unverified reported event<br>" +
         escapeHtml(event.title)
@@ -509,13 +524,12 @@
     const payload = state.payload || {};
     const stale = !!payload.stale;
     els.live.dataset.state = stale ? "stale" : "live";
-    els.liveLabel.textContent = stale ? "Stale" : "Live";
+    els.liveLabel.textContent = stale ? "Desk" : "Live";
     const deskStampRaw = (payload.snapshot && (payload.snapshot.as_of || payload.snapshot.updated_at)) || "";
     const deskStamp = deskStampRaw ? new Date(deskStampRaw).toLocaleString("en-GB", { timeZone: "Europe/London", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " UK" : "";
     const liveStamp = (payload.live && (payload.live.last_polled_at_uk || payload.live.last_polled_at)) || "";
-    els.updated.textContent = "Last updated: " + (payload.generated_at_uk || "waiting") +
-      (deskStamp ? " · Desk snapshot " + deskStamp : "") +
-      (liveStamp ? " · Live feed " + liveStamp : "");
+    els.updated.textContent = "Updated " + (payload.generated_at_uk || "waiting");
+    els.updated.title = [deskStamp ? "Desk snapshot " + deskStamp : "", liveStamp ? "Live feed " + liveStamp : ""].filter(Boolean).join(" · ");
     if (stale) {
       const reasons = [];
       if (payload.desk_stale) reasons.push("desk snapshot");
@@ -554,6 +568,42 @@
     if (marker === "down") return "▼";
     if (marker === "steady") return "●";
     return "";
+  }
+
+  function storedLevel(value) {
+    const key = String(value || "").trim().toUpperCase();
+    return RING_COLOUR[key] ? key : "";
+  }
+
+  function flagMarkup(id) {
+    if (id === "me") return '<img class="tile-flag" src="/static/portal/maps/middle-east.svg" alt="">';
+    if (id === "hormuz") return '<img class="tile-flag" src="/static/portal/maps/hormuz.svg" alt="">';
+    const files = FLAG_FILES[id] || [];
+    return '<span class="tile-flags' + (files.length > 1 ? " stacked" : "") + '">' + files.map(function (code) {
+      return '<img class="tile-flag" src="/static/portal/flags/' + code + '.svg" alt="">';
+    }).join("") + "</span>";
+  }
+
+  function tileMediaMarkup(id, index) {
+    const lazy = index >= 4 ? ' loading="lazy"' : ' loading="eager"';
+    if (id === "me" || id === "hormuz") {
+      const src = id === "me" ? "/static/portal/maps/middle-east.svg" : "/static/portal/maps/hormuz.svg";
+      return '<img class="tile-flag tile-map-img" src="' + src + '" width="640" height="800" alt="" decoding="async"' + lazy + ">";
+    }
+    const code = TILE_FLAGS[id];
+    if (!code) return "";
+    return '<img class="tile-flag cloth" src="/static/portal/flags/' + code + '.webp" srcset="/static/portal/flags/' + code + '-sm.webp 360w, /static/portal/flags/' + code + '.webp 640w" sizes="(max-width: 860px) 46vw, (max-width: 1100px) 30vw, 280px" width="640" height="800" alt="" decoding="async"' + lazy + ">";
+  }
+
+  function riskGraphHtml(rating) {
+    const order = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
+    const index = order.indexOf(rating);
+    const colour = RING_COLOUR[rating] || "rgba(11,59,45,.16)";
+    const bars = order.map(function (_level, position) {
+      const on = index >= 0 && position <= index;
+      return '<i class="' + (on ? "on" : "") + '" style="--bar:' + (on ? colour : "rgba(11,59,45,.16)") + '"></i>';
+    }).join("");
+    return '<span class="risk-graph' + (rating === "EXTREME" ? " extreme" : "") + '" aria-hidden="true">' + bars + "</span>";
   }
 
   function silhouetteSvg(id) {
@@ -619,33 +669,22 @@
   function renderCountryRings() {
     const root = document.getElementById("country-rings");
     if (!root) return;
-    root.innerHTML = RING_COUNTRIES.map(function (id) {
+    root.innerHTML = RING_COUNTRIES.map(function (id, index) {
       const data = areaData(id);
-      const rating = canonicalRating(data.rating);
-      const fraction = RING[rating] || 0;
-      const colour = ratingColour(rating);
-      const circ = 2 * Math.PI * 68;
-      const offset = circ - circ * fraction;
-      const change = data.change || {};
-      const freshness = data.freshness || {};
-      const pdf = data.latest_pdf || {};
-      return '<article class="country-ring">' +
-        '<button type="button" class="country-ring-open" data-area="' + id + '">' +
-        '<span class="tile-hero">' + silhouetteSvg(id) +
-        '<span class="ring-visual' + (rating === "EXTREME" ? " extreme" : "") + '" style="--ring:' + colour + ';--pct:' + Math.round((RING[rating] || 0) * 100) + '%">' +
-        '<span class="ring-inside"><span class="flag">' + (FLAGS[id] || "") + "</span></span></span></span>" +
-        '<span class="cname">' + escapeHtml(data.name || id) + "</span></button>" +
-        '<span class="rating-pill ' + escapeHtml(rating) + '">' + escapeHtml(rating || "Rating pending") + "</span>" +
-        tileChangeHtml(change, pdf) +
-        tileTimesHtml(freshness) +
-        tilePdfHtml(pdf) +
-        "</article>";
+      const rating = storedLevel(data.rating);
+      const name = data.name || id;
+      return '<button type="button" class="country-tile" data-area="' + id + '" aria-label="Open ' + escapeHtml(name) + ", " + escapeHtml(rating || "Not rated") + '">' +
+        '<span class="tile-media">' + tileMediaMarkup(id, index) + "</span>" +
+        '<span class="cname">' + escapeHtml(name) + "</span>" +
+        '<span class="tile-rating">' +
+          '<span class="risk-level ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>" +
+          riskGraphHtml(rating) +
+        "</span>" +
+        '<span class="tile-open">Open →</span>' +
+        "</button>";
     }).join("");
     root.querySelectorAll("[data-area]").forEach(function (button) {
       button.addEventListener("click", function () { selectOpsArea(button.getAttribute("data-area")); });
-    });
-    root.querySelectorAll("[data-pdf]").forEach(function (button) {
-      button.addEventListener("click", function () { location.href = button.getAttribute("data-pdf"); });
     });
   }
 
@@ -656,15 +695,16 @@
     const counts = executive.counts || {};
     const changes = executive.changes || [];
     const tripwires = executive.tripwires || [];
-    root.innerHTML = '<div class="panel-head"><h2>Executive strip</h2><p>Ratings, 24-hour changes and tripwires</p></div>' +
-      '<div class="exec-pills">' + ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
-        return '<span class="exec-pill ' + rating + '"><i aria-hidden="true"></i>' + rating + " · " + String(counts[rating] || 0) + "</span>";
+    root.innerHTML = ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
+        const colour = rating === "EXTREME" ? "#000000" : rating === "HIGH" ? "#FF0000" : rating === "MEDIUM" ? "#FFC000" : "#00B050";
+        const label = rating === "EXTREME" ? "Extreme" : rating === "HIGH" ? "High" : rating === "MEDIUM" ? "Medium" : "Low";
+        return '<span><i style="background:' + colour + (rating === "EXTREME" ? ";border:1px solid #0b3b2d" : "") + '"></i>' + String(counts[rating] || 0) + " " + label + "</span>";
       }).join("") +
-      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button></div>" +
-      '<div class="exec-changes">' + (changes.length ? changes.map(function (item) {
+      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button>" +
+      (changes.length ? changes.map(function (item) {
         return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
           escapeHtml(item.name) + " · " + escapeHtml(item.previous) + " to " + escapeHtml(item.rating) + "</button>";
-      }).join("") : "<span>No rating changes in the last 24 hours</span>") + "</div>" +
+      }).join("") : "<span>No rating changes in the last 24 hours</span>") +
       '<div class="exec-tripwires hidden" id="tripwire-list">' + (tripwires.length ? tripwires.map(function (item) {
         return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
           escapeHtml(item.name) + " · " + escapeHtml(item.trigger) + "</button>";
@@ -703,6 +743,8 @@
     if (journeyRoot) {
       const journey = area.journey || {};
       const sites = area.sites || [];
+      const filed = Boolean(journey.primary_airport || journey.notam_status || (journey.hospitals || []).length || (journey.emergency_contacts || []).length || sites.length);
+      journeyRoot.classList.toggle("hidden", state.area === "all" || !filed);
       journeyRoot.innerHTML = '<div class="panel-head"><h2>Journey and site check</h2></div>' +
         (!(journey.primary_airport || journey.notam_status || (journey.hospitals || []).length || (journey.emergency_contacts || []).length || sites.length)
           ? "<p>No journey or site check has been filed for this country.</p>"
@@ -719,7 +761,15 @@
     }
     if (freshnessRoot) {
       const freshness = area.freshness || {};
-      freshnessRoot.innerHTML = '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") +
+      const rating = storedLevel(area.rating);
+      const change = area.change || {};
+      const pdf = area.latest_pdf || {};
+      const changeText = change.marker ? ((changeGlyph(change.marker) + " " + (change.label || "")).trim()) : (change.label || "");
+      const reportText = pdf.daily_issued ? "Daily brief issued" : (pdf.label || "Daily brief not yet issued");
+      freshnessRoot.innerHTML = '<span class="freshness-chip">' + escapeHtml(rating || "Not rated") + "</span>" +
+        (changeText ? '<span class="freshness-chip">' + escapeHtml(changeText) + "</span>" : "") +
+        '<span class="freshness-chip">' + escapeHtml(reportText) + "</span>" +
+        '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") +
         '</span><span class="freshness-chip">' + escapeHtml(freshness.live_feed_label || "Live feed time not available") + "</span>" +
         (freshness.desk_stale ? '<span class="freshness-chip stale">Desk data is older than 24 hours</span>' : "");
     }
@@ -734,6 +784,18 @@
       }
     }
     renderOpsSectionRings();
+    syncOpsStickyOffsets();
+    requestAnimationFrame(syncOpsStickyOffsets);
+  }
+
+  function syncOpsStickyOffsets() {
+    const toolbar = document.getElementById("country-toolbar");
+    const rings = document.getElementById("section-rings");
+    if (!toolbar || !rings) return;
+    const header = document.querySelector(".ops-top");
+    document.documentElement.style.setProperty("--site-header-h", (header ? Math.ceil(header.getBoundingClientRect().height) : 72) + "px");
+    document.documentElement.style.setProperty("--country-toolbar-h", Math.ceil(toolbar.getBoundingClientRect().height) + "px");
+    document.documentElement.style.setProperty("--section-rings-h", Math.ceil(rings.getBoundingClientRect().height) + "px");
   }
 
   function renderOpsSectionRings() {
@@ -744,8 +806,7 @@
       ["headlines", "Headlines"], ["triggers", "Tripwires"], ["air", "Air"],
     ];
     root.innerHTML = tabs.map(function (pair) {
-      return '<button type="button" class="section-ring" data-section-tab="' + pair[0] + '"><span class="nav-ring">' +
-        pair[1].slice(0, 2) + "</span><span>" + pair[1] + "</span></button>";
+      return '<button type="button" class="section-ring" data-section-tab="' + pair[0] + '"><span>' + pair[1] + "</span></button>";
     }).join("");
     root.querySelectorAll("[data-section-tab]").forEach(function (button) {
       button.addEventListener("click", function () {
@@ -759,11 +820,31 @@
     });
   }
 
+  function syncAreaChips() {
+    const row = document.getElementById("area-filters");
+    if (!row) return;
+    let active = null;
+    row.querySelectorAll(".country-chip").forEach((chip) => {
+      const on = chip.getAttribute("data-area") === state.area;
+      chip.classList.toggle("is-active", on);
+      if (on) {
+        chip.setAttribute("aria-current", "true");
+        active = chip;
+      } else {
+        chip.removeAttribute("aria-current");
+      }
+    });
+    if (!active || !window.matchMedia("(max-width: 860px)").matches) return;
+    const left = active.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < row.scrollLeft + 8) row.scrollLeft = Math.max(0, left - 12);
+    else if (right > row.scrollLeft + row.clientWidth - 8) row.scrollLeft = right - row.clientWidth + 12;
+  }
+
   function selectOpsArea(areaId) {
     state.area = areaId || "all";
-    document.querySelectorAll("#area-filters .chip").forEach((chip) => {
-      chip.classList.toggle("is-active", chip.getAttribute("data-area") === state.area);
-    });
+    syncAreaChips();
+    if (state.area !== "all") window.scrollTo(0, 0);
     const hash = state.area !== "all" ? "#" + state.area : "";
     history.replaceState(null, "", location.pathname + hash);
     renderAll();
@@ -772,6 +853,7 @@
   function renderAll() {
     renderHomeVisibility();
     paintCountryChips();
+    syncAreaChips();
     renderStatus();
     renderExecStrip();
     renderCountryRings();
@@ -815,9 +897,11 @@
   if (back) back.addEventListener("click", function () { selectOpsArea("all"); });
   const startHash = (location.hash || "").replace(/^#/, "");
   if (startHash && RING_COUNTRIES.indexOf(startHash) >= 0) state.area = startHash;
+  syncAreaChips();
   window.addEventListener("hashchange", function () {
     const hash = (location.hash || "").replace(/^#/, "");
     state.area = RING_COUNTRIES.indexOf(hash) >= 0 ? hash : "all";
+    syncAreaChips();
     renderAll();
   });
 

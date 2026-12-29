@@ -8,15 +8,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Operations centre — Emerald Solutions</title>
   <meta name="robots" content="noindex, nofollow">
+  <link rel="preload" href="/static/portal/fonts/inter-latin-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/portal/fonts/playfair-display-latin-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/portal/ops.css">
+  <link rel="stylesheet" href="/static/portal/ivory.css">
 </head>
 <body class="ops-body">
   <a class="skip" href="#ops-main">Skip to operations picture</a>
   <div class="ops-shell" id="ops-main">
     <header class="ops-top">
       <div class="ops-brand">
-        <img class="logo-mark" src="/static/emerald-georiskglobal-dark-horizontal.png" width="1064" height="330" alt="Emerald GeoRiskGlobal">
+        <img class="logo-mark" src="/static/portal/brand/emerald-georiskglobal-light.webp" width="360" height="111" alt="Emerald GeoRiskGlobal">
         <div>
           <p class="kicker">EMERALD OPERATIONS CENTRE</p>
           <h1>Daily picture</h1>
@@ -40,17 +43,22 @@
         <p id="last-updated">Last updated: waiting for data</p>
         <p id="stale-banner" class="stale-banner hidden">Data is stale</p>
         <div class="ops-actions">
-          <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
-          <a class="btn ghost" href="/operations">Operations room</a>
-          <a class="btn ghost" href="/admin/reports">Reports</a>
-          <a class="btn ghost" href="/admin/library">Document library</a>
-          <a class="btn ghost" href="/portal/logout">Sign out</a>
+          <details class="account-menu">
+            <summary>Account</summary>
+            <div class="account-panel">
+              <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
+              <a class="btn ghost" href="/operations">Operations room</a>
+              <a class="btn ghost" href="/admin/reports">Reports</a>
+              <a class="btn ghost" href="/admin/library">Document library</a>
+              <a class="btn ghost" href="/portal/logout">Sign out</a>
+            </div>
+          </details>
         </div>
       </div>
     </header>
 
     <nav class="ops-areas country-nav" id="area-filters" aria-label="Areas">
-      <button class="chip country-chip is-active" type="button" data-area="all"><span class="nav-ring" aria-hidden="true"><span class="flag">🌍</span></span><span class="chip-label">All areas</span></button>
+      <button class="chip country-chip is-active" type="button" data-area="all" aria-current="true"><span class="nav-ring" aria-hidden="true"><span class="flag">🌍</span></span><span class="chip-label">All areas</span></button>
       <button class="chip country-chip" type="button" data-area="syria"><span class="nav-ring" aria-hidden="true"><span class="flag">🇸🇾</span></span><span class="chip-label">Syria</span></button>
       <button class="chip country-chip" type="button" data-area="dez"><span class="nav-ring" aria-hidden="true"><span class="flag">🇸🇾</span></span><span class="chip-label">Deir ez-Zor</span></button>
       <button class="chip country-chip" type="button" data-area="me"><span class="nav-ring" aria-hidden="true"><span class="flag">🌍</span></span><span class="chip-label">Middle East</span></button>
@@ -67,9 +75,12 @@
     <p class="callout hidden" id="callout"></p>
 
     <section class="ops-home" id="ops-home">
-      <section class="glass exec-strip" id="exec-strip" aria-label="Executive overview"></section>
       <section class="glass country-rings-card">
-        <div class="panel-head"><h2>Country risk</h2><p>Tap a country to open its view</p></div>
+        <div class="home-intro">
+          <h1>Country risk</h1>
+          <p>Choose a country to see its live picture, maps and reports.</p>
+          <section class="exec-strip quiet-line" id="exec-strip" aria-label="Executive overview"></section>
+        </div>
         <div class="ring-grid" id="country-rings"></div>
       </section>
     </section>
@@ -104,8 +115,12 @@
             <p>Verified desk pins sit apart from unverified reported events</p>
           </div>
           <div class="legend">
-            <span><i class="dot verified"></i> Desk finding</span>
-            <span><i class="dot unverified"></i> Unverified reported event</span>
+            <span><i style="background:#00B050"></i>LOW</span>
+            <span><i style="background:#FFC000"></i>MEDIUM</span>
+            <span><i style="background:#FF0000"></i>HIGH</span>
+            <span><i class="extreme-pin" style="background:#000000"></i>EXTREME</span>
+            <span><i style="background:#f6f3ec;box-shadow:0 0 0 1px #0b3b2d"></i>Rating not filed</span>
+            <span><i style="background:#F0B429"></i>Unverified reported event</span>
           </div>
         </div>
         <div id="ops-map" role="application" aria-label="Geolocated incidents"></div>
@@ -182,6 +197,13 @@
       </div>
     </section>
   </div>
+  <nav class="bottom-nav ops-bottom-nav" id="ops-phone-nav" aria-label="Operations centre">
+    <a class="bottom-tab is-active" href="/admin/ops">Countries</a>
+    <a class="bottom-tab" href="/operations">Operations room</a>
+    <a class="bottom-tab" href="/admin/reports">Reports</a>
+    <a class="bottom-tab" href="/admin/library">Library</a>
+    <a class="bottom-tab" href="/portal/logout">Sign out</a>
+  </nav>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/portal/country-silhouettes.js"></script>
   <script src="/static/portal/admin-readonly.js" defer></script>

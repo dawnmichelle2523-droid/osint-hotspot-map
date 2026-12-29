@@ -14,11 +14,19 @@
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
-  const RING_TEXT = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#F3F7F5" };
+  const RING_TEXT = { LOW: "#04130d", MEDIUM: "#04130d", HIGH: "#FF0000", EXTREME: "#ffffff" };
 
   const FLAGS = {
     syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
     saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", hormuz: "🌊",
+  };
+  const FLAG_FILES = {
+    syria: ["sy"], dez: ["sy"], iraq: ["iq"], sudan: ["sd"], mali: ["ml", "ci"],
+    saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"],
+  };
+  const TILE_FLAGS = {
+    syria: "sy", dez: "sy", iraq: "iq", sudan: "sd", mali: "mlci",
+    saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug",
   };
   const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "hormuz"];
   const SECURITY_PIN_KINDS = /security|conflict|attack|clash|crime|protest|unrest|watch|incident|military/i;
@@ -27,7 +35,7 @@
     showSteadyFeeds: false, countryReport: "", assessType: "basic", turnaround: "standard",
     subscriber: false, siteRate: "visit", siteDays: 1, fullBand: "range",
     requestSeq: 0, clientSeq: 0, reportSeq: 0, hormuzSeq: 0, loadSeq: 0,
-    clientAbort: null, reportAbort: null, hormuzAbort: null, loadAbort: null,
+    clientAbort: null, reportAbort: null, hormuzAbort: null, loadAbort: null, loadInFlight: false,
     openOp: "", section: "vitals", openCards: {},
   };
   const SECTION_TABS = [
@@ -67,7 +75,19 @@
     }).format(new Date());
   }
   function tickClocks() {
-    $("clock-uk").textContent = zonedClock("Europe/London") + " UK";
+    const date = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric",
+    }).format(new Date());
+    $("clock-uk").textContent = date + ", " + zonedClock("Europe/London") + " UK";
+  }
+  function formatDay(value) {
+    const stamp = String(value || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(stamp)) return String(value || "");
+    const date = new Date(stamp + "T00:00:00Z");
+    return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(date);
+  }
+  function tidyDates(text) {
+    return String(text || "").replace(/\b\d{4}-\d{2}-\d{2}\b/g, function (stamp) { return formatDay(stamp); });
   }
   function selectedArea() {
     return state.area === "all" ? "syria" : state.area;
@@ -128,6 +148,8 @@
       button.classList.toggle("is-active", button.dataset.view === name);
     });
     if ($("more-sheet")) $("more-sheet").classList.add("hidden");
+    if ($("menu-more-panel")) $("menu-more-panel").classList.add("hidden");
+    if ($("menu-more")) $("menu-more").setAttribute("aria-expanded", "false");
     document.querySelectorAll(".view").forEach(function (panel) {
       panel.classList.toggle("is-active", panel.id === "view-" + name);
     });
@@ -136,6 +158,7 @@
     if (name === "reports") renderReports();
     if (name === "risk") renderRisk();
     if (name === "clients") renderClients();
+    if (name !== "picture" || state.area !== "all") renderHeadlineTicker();
     if (name === "proposals") renderProposals();
     if (name === "country-reports") renderCountryReports();
     if (name === "request") updateRequestFee();
@@ -143,6 +166,7 @@
     const focused = name === "hormuz";
     const home = name === "picture" && state.area === "all";
     if ($("area-filters")) $("area-filters").classList.toggle("hidden", focused || home);
+    syncAreaChips();
     if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", focused || home || state.area === "all");
     if ($("headline-ticker")) $("headline-ticker").classList.toggle("hidden", focused || home);
     if ($("demo-row")) $("demo-row").hidden = home || name !== "picture";
@@ -243,17 +267,19 @@
     progress.style.strokeDashoffset = String(circumference - circumference * fraction);
     const stroke = RING_COLOUR[rating] || "#93ABA1";
     progress.style.stroke = stroke;
-    progress.style.filter = rating === "EXTREME" ? "none" : "";
+    progress.style.filter = "none";
     const outline = $("ring-outline");
     if (outline) {
       outline.style.strokeDashoffset = String(circumference - circumference * fraction);
       outline.style.opacity = rating === "EXTREME" ? "1" : "0";
     }
     $("ring-level").textContent = ratingLabel(rating);
-    $("ring-level").style.color = RING_TEXT[rating] || "#F3F7F5";
-    $("ring-level").classList.toggle("extreme", rating === "EXTREME");
-    $("ring-score").textContent = data.score_note || "";
-    if ($("ring-flag")) $("ring-flag").textContent = FLAGS[selectedArea()] || "";
+    $("ring-level").style.color = "";
+    $("ring-level").className = "lvl " + (rating || "NONE") + (rating === "EXTREME" ? " extreme" : "");
+    renderCountryMasthead(rating);
+    $("ring-score").textContent = "";
+    if ($("ring-score-line")) $("ring-score-line").textContent = data.score_note || "";
+    if ($("ring-flag")) $("ring-flag").innerHTML = flagMarkup(selectedArea());
     if ($("ring-country")) $("ring-country").textContent = state.area === "all" ? "Overall risk" : areaDisplayName();
     $("hero-title").textContent = state.area === "all" ? "Overall picture" : ((state.payload.areas || []).find(function (item) { return item.id === selectedArea(); }) || {}).name || "Overall picture";
     if ($("mobile-title")) $("mobile-title").textContent = state.area === "all" ? "Dashboard" : areaDisplayName();
@@ -284,11 +310,11 @@
     root.hidden = false;
     root.innerHTML = vitals.map(function (item) {
       const tone = item.delta_tone || "steady";
-      return '<article class="card vital"><span class="icon-badge" aria-hidden="true">●</span><div><div class="vnum">' +
-        escapeHtml(item.value) + '</div><div class="vsub">' + escapeHtml(item.detail || item.label) +
-        "</div></div><div class=\"vname\">" + escapeHtml(item.label) +
-        (item.delta ? ' · <span class="delta ' + escapeHtml(tone) + '">' + escapeHtml(item.delta) + "</span>" : "") +
-        "</div></article>";
+      return '<article class="card vital"><div class="vname">' + escapeHtml(item.label) +
+        '</div><div class="vnum">' + escapeHtml(item.value) + '</div><div class="vsub">' +
+        escapeHtml(item.detail || "") + "</div>" +
+        (item.delta ? '<div class="vcompare"><span class="delta ' + escapeHtml(tone) + '">' + escapeHtml(item.delta) + "</span></div>" : "") +
+        "</article>";
     }).join("");
   }
 
@@ -502,7 +528,8 @@
     const text = item.trend || "";
     if (!text && item.count == null) return "";
     const arrow = tone === "rising" || /^up\b/i.test(text) ? "▲" : (tone === "falling" || /^down\b/i.test(text) ? "▼" : "▶");
-    const count = item.count != null ? " · " + item.count + " in 7 days" : "";
+    const countBit = item.count != null ? item.count + " in 7 days" : "";
+    const count = countBit && String(text).indexOf(countBit) < 0 ? " · " + countBit : "";
     return '<span class="trend ' + escapeHtml(tone || "steady") + '">' + arrow + " " + escapeHtml(text || "Steady") + escapeHtml(count) + "</span>";
   }
 
@@ -589,18 +616,35 @@
   function pinIcon(kind, rating) {
     const level = String(rating || "").toUpperCase();
     const rated = RING_COLOUR[level] ? " rated " + level : "";
-    return L.divIcon({ className: "ops-pin " + kind + rated, html: "<span></span>", iconSize: [14, 14], iconAnchor: [7, 7] });
+    return L.divIcon({ className: "ops-pin " + kind + rated, html: "<span></span>", iconSize: [16, 16], iconAnchor: [8, 8] });
   }
   function ensureMap(id) {
     if (state.maps[id] || typeof L === "undefined") return state.maps[id];
-    const map = L.map(id, { zoomControl: false, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 16, attribution: "&copy; OpenStreetMap contributors",
+    const map = L.map(id, { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
+    }).addTo(map);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(map);
     map.verified = L.layerGroup().addTo(map);
     map.live = L.layerGroup().addTo(map);
     state.maps[id] = map;
+    watchMapSize(map, id);
     return map;
+  }
+  function watchMapSize(map, id) {
+    const node = document.getElementById(id);
+    if (!node || node.dataset.sizeWatch) return;
+    node.dataset.sizeWatch = "1";
+    const refresh = function () {
+      if (!map || !node.offsetWidth || !node.offsetHeight) return;
+      map.invalidateSize();
+    };
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(refresh).observe(node);
+    }
+    window.addEventListener("resize", refresh);
   }
   function hormuzPopup(item) {
     const href = safeUrl(item.source_url);
@@ -656,6 +700,7 @@
     if ($("hormuz-count")) $("hormuz-count").textContent = (payload.count || 0) + ((payload.count === 1) ? " incident" : " incidents");
     if ($("hormuz-range")) $("hormuz-range").textContent = "Last 3 months · " + (payload.from || "") + " to " + (payload.to || "");
     if ($("hormuz-meta")) $("hormuz-meta").textContent = "Live security incidents · last 3 months";
+    if ($("hormuz-detail")) $("hormuz-detail").textContent = "Select a pin to read the incident detail.";
     const fit = function () {
       map.invalidateSize();
       map.setView(payload.center || [26.55, 56.25], payload.zoom || 8);
@@ -808,12 +853,77 @@
     renderSectionRings();
   }
 
+  function renderCountryMasthead(rating) {
+    const name = $("country-masthead-name");
+    const flag = $("country-masthead-flag");
+    const line = $("country-masthead-rating");
+    if (!name || !flag || !line) return;
+    name.textContent = areaDisplayName();
+    const code = TILE_FLAGS[selectedArea()];
+    if (code) {
+      flag.hidden = false;
+      flag.src = "/static/portal/flags/" + code + ".webp";
+      flag.alt = "";
+    } else if (selectedArea() === "me" || selectedArea() === "hormuz") {
+      flag.hidden = false;
+      flag.src = selectedArea() === "me" ? "/static/portal/maps/middle-east.svg" : "/static/portal/maps/hormuz.svg";
+    } else {
+      flag.hidden = true;
+    }
+    line.innerHTML = '<span class="risk-level ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>" + riskGraphHtml(rating);
+  }
+
+  function markSectionInView() {
+    const screen = $("country-screen");
+    if (!screen || screen.hidden) return;
+    const rings = $("section-rings");
+    const stickyBottom = rings ? rings.getBoundingClientRect().bottom : 120;
+    const sections = Array.from(screen.querySelectorAll("[data-section]")).filter(function (node) {
+      return !node.hidden && node.getClientRects().length;
+    });
+    let current = state.section;
+    let best = 0;
+    sections.forEach(function (node) {
+      const rect = node.getBoundingClientRect();
+      const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, stickyBottom);
+      if (visible > best) {
+        best = visible;
+        current = node.dataset.section;
+      }
+    });
+    if (current) state.section = current;
+    document.querySelectorAll("#section-rings [data-section-tab]").forEach(function (button) {
+      button.classList.toggle("is-active", button.dataset.sectionTab === state.section);
+    });
+    revealActiveSectionTab();
+  }
+
+  function revealActiveSectionTab() {
+    const rings = $("section-rings");
+    const active = rings && rings.querySelector(".section-ring.is-active");
+    if (!rings || !active) return;
+    const left = active.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < rings.scrollLeft + 8) rings.scrollLeft = Math.max(0, left - 12);
+    else if (right > rings.scrollLeft + rings.clientWidth - 8) rings.scrollLeft = right - rings.clientWidth + 12;
+  }
+
+  function hideEmptyPanels() {
+    document.querySelectorAll("#country-screen .card, #country-screen .forecast-strip, #country-screen .day-forecast, #country-screen .journey-site").forEach(function (panel) {
+      const text = (panel.textContent || "").replace(/\s+/g, " ").trim();
+      const empty = !text
+        || (/No forecast data filed yet/i.test(text) && !panel.querySelector(".week-day, .day-card"))
+        || (/^No (journey|sourced|matching|filed|current)/i.test(text) && text.length < 90);
+      panel.classList.toggle("is-empty-panel", empty && !panel.querySelector(".room-map, .vital, img, svg, canvas"));
+    });
+  }
+
   function renderSectionRings() {
     const root = $("section-rings");
     if (!root) return;
     root.innerHTML = SECTION_TABS.map(function (pair) {
       return '<button type="button" class="section-ring' + (state.section === pair[0] ? " is-active" : "") + '" data-section-tab="' + pair[0] + '">' +
-        '<span class="nav-ring" aria-hidden="true">' + pair[1].slice(0, 2) + "</span><span>" + pair[1] + "</span></button>";
+        "<span>" + pair[1] + "</span></button>";
     }).join("");
     root.querySelectorAll("[data-section-tab]").forEach(function (button) {
       button.addEventListener("click", function () { jumpToSection(button.dataset.sectionTab); });
@@ -842,6 +952,43 @@
     if (marker === "down") return "▼";
     if (marker === "steady") return "●";
     return "";
+  }
+
+  function storedLevel(value) {
+    const key = String(value || "").trim().toUpperCase();
+    return RING[key] ? key : "";
+  }
+
+  function flagMarkup(id) {
+    if (id === "me") return '<img class="tile-flag" src="/static/portal/maps/middle-east.svg" alt="">';
+    if (id === "hormuz") return '<img class="tile-flag" src="/static/portal/maps/hormuz.svg" alt="">';
+    const files = FLAG_FILES[id] || [];
+    if (!files.length) return "";
+    return '<span class="tile-flags' + (files.length > 1 ? " stacked" : "") + '">' + files.map(function (code) {
+      return '<img class="tile-flag" src="/static/portal/flags/' + code + '.svg" alt="">';
+    }).join("") + "</span>";
+  }
+
+  function tileMediaMarkup(id, index) {
+    const lazy = index >= 4 ? ' loading="lazy"' : ' loading="eager"';
+    if (id === "me" || id === "hormuz") {
+      const src = id === "me" ? "/static/portal/maps/middle-east.svg" : "/static/portal/maps/hormuz.svg";
+      return '<img class="tile-flag tile-map-img" src="' + src + '" width="640" height="800" alt="" decoding="async"' + lazy + ">";
+    }
+    const code = TILE_FLAGS[id];
+    if (!code) return "";
+    return '<img class="tile-flag cloth" src="/static/portal/flags/' + code + '.webp" srcset="/static/portal/flags/' + code + '-sm.webp 360w, /static/portal/flags/' + code + '.webp 640w" sizes="(max-width: 860px) 46vw, (max-width: 1100px) 30vw, 280px" width="640" height="800" alt="" decoding="async"' + lazy + ">";
+  }
+
+  function riskGraphHtml(rating) {
+    const order = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
+    const index = order.indexOf(rating);
+    const colour = RING_COLOUR[rating] || "rgba(11,59,45,.16)";
+    const bars = order.map(function (_level, position) {
+      const on = index >= 0 && position <= index;
+      return '<i class="' + (on ? "on" : "") + '" style="--bar:' + (on ? colour : "rgba(11,59,45,.16)") + '"></i>';
+    }).join("");
+    return '<span class="risk-graph' + (rating === "EXTREME" ? " extreme" : "") + '" aria-hidden="true">' + bars + "</span>";
   }
 
   function silhouetteSvg(id) {
@@ -893,38 +1040,23 @@
       root.innerHTML = '<p class="meta">No countries are linked to this client home yet.</p>';
       return;
     }
-    root.innerHTML = tiles.map(function (id) {
+    root.innerHTML = tiles.map(function (id, index) {
       const data = areaData(id);
-      const rating = normalizeRating(data.rating);
-      const fraction = RING[rating] || 0;
-      const colour = RING_COLOUR[rating] || "#93ABA1";
-      const circ = 2 * Math.PI * 68;
-      const offset = circ - circ * fraction;
+      const rating = storedLevel(data.rating);
       const name = areaNameById(id);
-      const change = data.change || {};
-      const freshness = data.freshness || {};
-      const pdf = data.latest_pdf || {};
-      return '<article class="country-ring' + (rating === "EXTREME" ? " extreme" : "") + '">' +
-        '<button type="button" class="country-ring-open" data-area="' + id + '" aria-label="Open ' + escapeHtml(name) + '">' +
-        '<span class="tile-hero">' + silhouetteSvg(id) +
-        '<span class="ring-visual' + (rating === "EXTREME" ? " extreme" : "") + '" style="--ring:' + colour + ';--pct:' + Math.round((RING[rating] || 0) * 100) + '%">' +
-        '<span class="ring-inside"><span class="flag">' + (FLAGS[id] || "") + "</span></span></span></span>" +
-        '<span class="cname">' + escapeHtml(name) + "</span></button>" +
-        '<span class="rating-pill ' + escapeHtml(rating) + '">' + escapeHtml(ratingLabel(rating)) + "</span>" +
-        tileChangeHtml(change, pdf) +
-        tileTimesHtml(freshness) +
-        tilePdfHtml(pdf) +
-        "</article>";
+      return '<button type="button" class="country-tile" data-area="' + id + '" aria-label="Open ' + escapeHtml(name) + ", " + escapeHtml(rating || "Not rated") + '">' +
+        '<span class="tile-media">' + tileMediaMarkup(id, index) + "</span>" +
+        '<span class="cname">' + escapeHtml(name) + "</span>" +
+        '<span class="tile-rating">' +
+          '<span class="risk-level ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>" +
+          riskGraphHtml(rating) +
+        "</span>" +
+        '<span class="tile-open">Open →</span>' +
+        "</button>";
     }).join("");
     root.querySelectorAll("[data-area]").forEach(function (button) {
       button.addEventListener("click", function () {
         selectArea(button.dataset.area);
-      });
-    });
-    root.querySelectorAll("[data-pdf]").forEach(function (button) {
-      button.addEventListener("click", function (event) {
-        event.stopPropagation();
-        location.href = button.dataset.pdf;
       });
     });
   }
@@ -936,16 +1068,17 @@
     const counts = executive.counts || {};
     const changes = executive.changes || [];
     const tripwires = executive.tripwires || [];
-    root.innerHTML = '<div class="phead"><h3>Executive strip</h3><span class="meta">Ratings, 24-hour changes and tripwires</span></div>' +
-      '<div class="exec-pills">' + ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
-        return '<span class="exec-pill ' + rating + '"><i aria-hidden="true"></i>' + rating + " · " + String(counts[rating] || 0) + "</span>";
+    root.innerHTML = ["EXTREME", "HIGH", "MEDIUM", "LOW"].map(function (rating) {
+        const colour = rating === "EXTREME" ? "#000000" : rating === "HIGH" ? "#FF0000" : rating === "MEDIUM" ? "#FFC000" : "#00B050";
+        const label = rating === "EXTREME" ? "Extreme" : rating === "HIGH" ? "High" : rating === "MEDIUM" ? "Medium" : "Low";
+        return '<span><i style="background:' + colour + (rating === "EXTREME" ? ";border:1px solid #0b3b2d" : "") + '"></i>' + String(counts[rating] || 0) + " " + label + "</span>";
       }).join("") +
-      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button></div>" +
-      '<div class="exec-changes">' + (changes.length ? changes.map(function (item) {
+      '<button type="button" class="exec-link" id="tripwire-jump">Active tripwires · ' + String(executive.tripwire_count || tripwires.length || 0) + "</button>" +
+      (changes.length ? changes.map(function (item) {
         return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
           escapeHtml(item.name) + " · " + escapeHtml(item.previous) + " to " + escapeHtml(item.rating) +
           (item.at_uk ? " · " + escapeHtml(item.at_uk) : "") + "</button>";
-      }).join("") : '<span class="meta">No rating changes in the last 24 hours</span>') + "</div>" +
+      }).join("") : "<span>No rating changes in the last 24 hours</span>") +
       '<div class="exec-tripwires hidden" id="tripwire-list">' + (tripwires.length ? tripwires.map(function (item) {
         return '<button type="button" class="exec-link" data-area="' + escapeHtml(item.area) + '">' +
           escapeHtml(item.name) + " · " + escapeHtml(item.trigger) + "</button>";
@@ -1028,10 +1161,38 @@
   function renderCountryFreshness() {
     const root = $("country-freshness");
     if (!root) return;
-    const freshness = areaData(selectedArea()).freshness || {};
-    root.innerHTML = '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") + "</span>" +
+    const area = areaData(selectedArea());
+    const freshness = area.freshness || {};
+    const rating = storedLevel(area.rating);
+    const change = area.change || {};
+    const pdf = area.latest_pdf || {};
+    const changeText = change.marker ? ((changeGlyph(change.marker) + " " + (change.label || "")).trim()) : (change.label || "");
+    const reportText = pdf.daily_issued ? "Daily brief issued" : (pdf.open_path ? "Daily brief not yet issued" : (pdf.label || "Daily brief not yet issued"));
+    root.innerHTML = '<span class="freshness-chip rating-chip ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>" +
+      (changeText ? '<span class="freshness-chip">' + escapeHtml(changeText) + "</span>" : "") +
+      '<span class="freshness-chip">' + escapeHtml(reportText) + "</span>" +
+      '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") + "</span>" +
       '<span class="freshness-chip">' + escapeHtml(freshness.live_feed_label || "Live feed time not available") + "</span>" +
       (freshness.desk_stale ? '<span class="freshness-chip stale">Desk data is older than 24 hours</span>' : "");
+    syncStickyOffsets();
+  }
+
+  function syncStickyOffsets() {
+    const toolbar = document.querySelector("#country-screen .country-toolbar");
+    const rings = $("section-rings");
+    if (!toolbar || !rings) return;
+    const header = document.querySelector(".site-header");
+    const headerHeight = header ? Math.ceil(header.getBoundingClientRect().height) : 72;
+    const toolbarHeight = Math.ceil(toolbar.getBoundingClientRect().height) || 56;
+    const ringsHeight = Math.ceil(rings.getBoundingClientRect().height) || 84;
+    document.documentElement.style.setProperty("--site-header-h", headerHeight + "px");
+    document.documentElement.style.setProperty("--country-toolbar-h", toolbarHeight + "px");
+    document.documentElement.style.setProperty("--section-rings-h", ringsHeight + "px");
+  }
+
+  function scheduleStickyOffsets() {
+    syncStickyOffsets();
+    requestAnimationFrame(syncStickyOffsets);
   }
 
   function renderCountryPdfRow() {
@@ -1041,22 +1202,38 @@
     const button = $("country-pdf-btn");
     if (!pdf || !pdf.open_path) {
       root.innerHTML = '<p class="meta">No matching PDF has been filed for this country.</p>';
-      if (button) button.classList.add("hidden");
+      if (button) {
+        button.classList.remove("hidden");
+        button.removeAttribute("href");
+        button.textContent = pdf && pdf.label ? pdf.label : "No report on file";
+        button.setAttribute("aria-disabled", "true");
+      }
+      scheduleStickyOffsets();
       return;
     }
-    root.innerHTML = '<a class="btn primary" href="' + escapeHtml(pdf.open_path) + '">Open latest PDF</a>' +
+    root.innerHTML = '<a class="btn primary" href="' + escapeHtml(pdf.open_path) + '">' + escapeHtml(pdf.label || "Open latest PDF") + "</a>" +
       '<p class="meta">' + escapeHtml(pdf.title || "Latest report") + (pdf.document_date ? " · " + escapeHtml(pdf.document_date) : "") + "</p>";
     if (button) {
       button.classList.remove("hidden");
       button.href = pdf.open_path;
+      button.textContent = pdf.label || "Open latest PDF";
+      button.removeAttribute("aria-disabled");
     }
+    scheduleStickyOffsets();
   }
 
   function renderClientHomeChrome() {
     const viewer = (state.payload || {}).viewer || {};
     const client = viewer.client || {};
     if ($("home-title")) $("home-title").textContent = viewer.home === "client" ? ((client.name || "Client") + " home") : "Country risk";
-    if ($("home-meta")) $("home-meta").textContent = viewer.home === "client" ? "Countries, sites, forecasts and reports for this client" : "Tap a country to open its view";
+    if ($("home-meta")) $("home-meta").textContent = viewer.home === "client" ? "Countries, sites, forecasts and reports for this client" : "Choose a country to see its live picture, maps and reports.";
+    const legend = $("home-legend");
+    if (legend) {
+      const counts = ((state.payload || {}).executive || {}).counts || {};
+      legend.innerHTML = [["EXTREME", "Extreme", "#000000"], ["HIGH", "High", "#FF0000"], ["MEDIUM", "Medium", "#FFC000"], ["LOW", "Low", "#00B050"]].map(function (row) {
+        return '<span><i style="background:' + row[2] + (row[0] === "EXTREME" ? ";border:1px solid #fff" : "") + '"></i>' + String(counts[row[0]] || 0) + " " + row[1] + "</span>";
+      }).join("");
+    }
     const extra = $("client-home-extra");
     if (extra) {
       if (viewer.home !== "client") {
@@ -1065,8 +1242,11 @@
         const featured = (state.payload || {}).featured_reports || [];
         const alerts = ((state.payload || {}).flash_alerts || []).filter(function (item) { return item.status !== "resolved"; });
         const featuredHtml = featured.length ? '<div class="featured-pdfs">' + featured.map(function (item) {
-          return '<article class="featured-pdf"><strong>' + escapeHtml(item.heading || item.title) + "</strong>" +
-            '<span class="meta">' + escapeHtml(item.title || "") + (item.document_date ? " · " + escapeHtml(item.document_date) : "") + "</span>" +
+          const briefTitle = tidyDates(item.title || "");
+          const briefDay = item.document_date ? formatDay(item.document_date) : "";
+          const briefMeta = briefTitle + (briefDay && briefTitle.indexOf(briefDay) < 0 ? " · " + briefDay : "");
+          return '<article class="featured-pdf"><strong>' + escapeHtml(item.heading || briefTitle) + "</strong>" +
+            '<span class="meta">' + escapeHtml(briefMeta) + "</span>" +
             (item.open_path ? '<a class="btn primary" href="' + escapeHtml(item.open_path) + '">Open latest PDF</a>' : '<span class="tile-meta">Daily brief not yet issued</span>') +
             (item.area ? '<button type="button" class="btn" data-area="' + escapeHtml(item.area) + '">Open ' + escapeHtml(areaNameById(item.area)) + "</button>" : "") +
             "</article>";
@@ -1273,6 +1453,31 @@
     });
   }
 
+  function syncAreaChips() {
+    const row = $("area-filters");
+    if (!row) return;
+    const wanted = state.area === "hormuz" ? "all" : state.area;
+    let active = null;
+    row.querySelectorAll(".country-chip").forEach(function (chip) {
+      const on = chip.dataset.area === wanted;
+      chip.classList.toggle("is-active", on);
+      if (on) {
+        chip.setAttribute("aria-current", "true");
+        active = chip;
+      } else {
+        chip.removeAttribute("aria-current");
+      }
+    });
+    if (active && window.matchMedia("(max-width: 860px)").matches) revealAreaChip(row, active);
+  }
+
+  function revealAreaChip(row, chip) {
+    const left = chip.offsetLeft;
+    const right = left + chip.offsetWidth;
+    if (left < row.scrollLeft + 8) row.scrollLeft = Math.max(0, left - 12);
+    else if (right > row.scrollLeft + row.clientWidth - 8) row.scrollLeft = right - row.clientWidth + 12;
+  }
+
   function renderFeedStatus() {
     const live = ((state.payload || {}).live) || {};
     const byArea = live.by_area || {};
@@ -1306,9 +1511,8 @@
       return;
     }
     state.area = areaId || "all";
-    document.querySelectorAll("#area-filters .chip").forEach(function (chip) {
-      chip.classList.toggle("is-active", chip.dataset.area === state.area);
-    });
+    syncAreaChips();
+    if (state.area !== "all") window.scrollTo(0, 0);
     if (state.view !== "picture" && state.view !== "country-reports") showView("picture");
     writeDeepLink();
     renderPicture();
@@ -1319,12 +1523,16 @@
     if (state.view === "country-reports") renderCountryReports();
   }
 
+  function revealCountryRating() {
+    window.scrollTo(0, 0);
+  }
+
   function renderPicture() {
     const payload = state.payload || {};
     if ($("room-skeleton")) $("room-skeleton").hidden = !!payload.ok;
     if ($("room-ready")) $("room-ready").hidden = !payload.ok;
     $("status-pill").textContent = payload.callout ? "Live operations picture" : (payload.ok ? "Live operations picture" : "Loading");
-    $("date-label").textContent = payload.generated_at_uk || "";
+    if ($("date-label")) $("date-label").textContent = "";
     const home = isHomeScreen();
     if ($("home-screen")) $("home-screen").hidden = !home;
     if ($("country-screen")) $("country-screen").hidden = home;
@@ -1333,10 +1541,12 @@
     if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", home || state.area === "all" || state.view === "hormuz");
     if ($("demo-row")) $("demo-row").hidden = home;
     paintCountryChips();
+    syncAreaChips();
     renderCountryRings();
     renderExecStrip();
     renderClientHomeChrome();
     if (home) return;
+    revealCountryRating();
     renderSectionRings();
     renderFlashPin();
     renderJourneySite();
@@ -1355,6 +1565,8 @@
     renderPulse();
     renderLists();
     renderOperational();
+    hideEmptyPanels();
+    markSectionInView();
     if (payload.demonstration) {
       $("staff-demo").textContent = payload.demonstration.staff_tracking.detail;
       $("journey-demo").textContent = payload.demonstration.journey_monitoring.detail;
@@ -1657,7 +1869,24 @@
     return nextPayload;
   }
 
+  async function loadLive() {
+    const client = new URLSearchParams(location.search).get("client");
+    try {
+      const response = await fetch("/portal/api/operations/live" + (client ? ("?client=" + encodeURIComponent(client)) : ""), { credentials: "same-origin" });
+      if (!response.ok || !state.payload) return;
+      const body = await response.json();
+      if (!body || !body.live) return;
+      state.payload.live = body.live;
+      renderHeadlineTicker();
+      if (!isHomeScreen()) renderMap("room-map");
+    } catch (err) {
+      return;
+    }
+  }
+
   async function load() {
+    if (state.loadInFlight) return;
+    state.loadInFlight = true;
     const seq = ++state.loadSeq;
     if (state.loadAbort) state.loadAbort.abort();
     state.loadAbort = new AbortController();
@@ -1666,17 +1895,28 @@
       const client = new URLSearchParams(location.search).get("client");
       response = await fetch("/portal/api/operations" + (client ? ("?client=" + encodeURIComponent(client)) : ""), { credentials: "same-origin", signal: state.loadAbort.signal });
     } catch (err) {
+      state.loadInFlight = false;
       if (err && err.name === "AbortError") return;
       return;
     }
-    if (seq !== state.loadSeq) return;
+    if (seq !== state.loadSeq) {
+      state.loadInFlight = false;
+      return;
+    }
     if (response.status === 401) {
+      state.loadInFlight = false;
       location.href = "/portal/login?next=/operations";
       return;
     }
     const payload = keepLivePayload(await response.json());
-    if (seq !== state.loadSeq) return;
-    if (!response.ok || !payload.ok) return;
+    if (seq !== state.loadSeq) {
+      state.loadInFlight = false;
+      return;
+    }
+    if (!response.ok || !payload.ok) {
+      state.loadInFlight = false;
+      return;
+    }
     state.payload = payload;
     if (!state.deepLinkApplied) {
       state.area = readDeepLink();
@@ -1690,8 +1930,19 @@
     if (state.view === "map") renderMap("room-map-full");
     if (state.view === "hormuz") renderHormuzMap();
     syncCountryReportTabs();
+    renderHeadlineTicker();
+    state.loadInFlight = false;
+    loadLive();
   }
 
+  const menuMore = $("menu-more");
+  const menuPanel = $("menu-more-panel");
+  if (menuMore && menuPanel) {
+    menuMore.addEventListener("click", function () {
+      const open = menuPanel.classList.toggle("hidden") === false;
+      menuMore.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
   document.querySelectorAll(".tabs .tab, .bottom-nav .bottom-tab, #more-sheet .tab").forEach(function (button) {
     button.addEventListener("click", function () {
       if (button.dataset.more) {
@@ -1818,8 +2069,7 @@
     if (payload.user && (payload.user.role === "admin" || payload.user.role === "viewer")) $("admin-ops-link").hidden = false;
   }).catch(function () {});
 
-  document.querySelector('#area-filters [data-area="all"]').classList.add("is-active");
-  document.querySelector('#area-filters [data-area="syria"]').classList.remove("is-active");
+  syncAreaChips();
   if ($("back-to-countries")) $("back-to-countries").addEventListener("click", function () { selectArea("all"); showView("picture"); });
   if ($("client-switcher")) $("client-switcher").addEventListener("change", function () {
     const slug = $("client-switcher").value;
@@ -1828,8 +2078,10 @@
     else url.searchParams.delete("client");
     location.href = url.pathname + url.search + url.hash;
   });
+  window.addEventListener("resize", function () { scheduleStickyOffsets(); });
   window.addEventListener("hashchange", function () {
     state.area = readDeepLink();
+    syncAreaChips();
     renderPicture();
   });
   if (location.pathname.indexOf("/operations/commercial") >= 0 || location.hash === "#view-commercial" || location.hash === "#commercial") {
@@ -1837,6 +2089,7 @@
   }
   syncCountryReportTabs();
   updateRequestFee();
+  window.addEventListener("scroll", markSectionInView, { passive: true });
   tickClocks();
   setInterval(tickClocks, 1000);
   load();
