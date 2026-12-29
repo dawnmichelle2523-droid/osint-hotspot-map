@@ -71,6 +71,14 @@
       <button class="chip country-chip" type="button" data-area="uganda"><span class="nav-ring" aria-hidden="true"><span class="flag">🇺🇬</span></span><span class="chip-label">Uganda</span></button>
     </nav>
 
+    <section class="headline-bar" id="headline-ticker" aria-label="Headlines" hidden>
+      <div class="headline-bar-label">Headlines</div>
+      <div class="headline-ticker" tabindex="0">
+        <div class="ticker-track" id="headline-ticker-track" data-band-track></div>
+      </div>
+      <button class="band-toggle" type="button" data-band-toggle aria-pressed="false">Pause</button>
+    </section>
+
     <p class="desk-empty hidden" id="desk-empty">No desk snapshot has been ingested yet. Verified desk findings will appear here after an authenticated ingest.</p>
     <p class="callout hidden" id="callout"></p>
 
@@ -95,9 +103,9 @@
     <section class="glass journey-site hidden" id="journey-site-card" data-section="journey"></section>
 
     <section class="ops-grid" id="ops-country-grid">
-      <aside class="glass panel-risk" id="section-vitals" data-section="vitals" aria-label="Risk ratings">
+      <aside class="glass panel-risk tint-numbers" id="section-vitals" data-section="vitals" aria-label="Risk ratings">
         <div class="panel-head">
-          <h2>Risk ratings</h2>
+          <h2><span class="sec-icon" aria-hidden="true"></span>Risk ratings</h2>
           <p>Verified desk findings</p>
         </div>
         <div class="gauge-grid" id="gauge-grid"></div>
@@ -108,42 +116,35 @@
         <div class="count-row" id="count-row"></div>
       </aside>
 
-      <section class="glass panel-map" id="section-map" data-section="map" aria-label="Incident map">
+      <section class="glass panel-map tint-map" id="section-map" data-section="map" aria-label="Incident map">
         <div class="panel-head map-head">
           <div>
             <h2>Incident map</h2>
             <p>Verified desk pins sit apart from unverified reported events</p>
           </div>
-          <div class="legend">
-            <span><i style="background:#00B050"></i>LOW</span>
-            <span><i style="background:#FFC000"></i>MEDIUM</span>
-            <span><i style="background:#FF0000"></i>HIGH</span>
-            <span><i class="extreme-pin" style="background:#000000"></i>EXTREME</span>
-            <span><i style="background:#f6f3ec;box-shadow:0 0 0 1px #0b3b2d"></i>Rating not filed</span>
-            <span><i style="background:#F0B429"></i>Unverified reported event</span>
-          </div>
+          <div class="legend" id="ops-map-legend"></div>
         </div>
         <div id="ops-map" role="application" aria-label="Geolocated incidents"></div>
         <p class="map-caption" id="map-caption">Positions are approximate.</p>
       </section>
 
       <aside class="glass panel-side">
-        <div class="side-block headlines-block">
+        <div class="side-block headlines-block tint-headlines" data-section="headlines">
           <div class="panel-head">
-            <h2>Headlines</h2>
+            <h2><span class="sec-icon" aria-hidden="true"></span>Headlines</h2>
             <p>Verified desk findings</p>
           </div>
           <ol class="headline-list" id="headline-list"></ol>
         </div>
-        <div class="side-block">
+        <div class="side-block tint-triggers" data-section="triggers">
           <div class="panel-head tight">
-            <h2>Triggers and tripwires</h2>
+            <h2><span class="sec-icon" aria-hidden="true"></span>Triggers and tripwires</h2>
           </div>
           <ul class="trigger-list" id="trigger-list"></ul>
         </div>
-        <div class="side-block">
+        <div class="side-block tint-air" data-section="air">
           <div class="panel-head tight">
-            <h2>Airports and airspace</h2>
+            <h2><span class="sec-icon" aria-hidden="true"></span>Airports and airspace</h2>
           </div>
           <ul class="air-list" id="air-list"></ul>
         </div>
@@ -151,16 +152,16 @@
     </section>
 
     <section class="ops-bottom" id="ops-bottom">
-      <section class="glass panel-desks" aria-label="Desk status today">
+      <section class="glass panel-desks tint-desks" aria-label="Desk status today">
         <div class="panel-head">
-          <h2>Desks today</h2>
+          <h2><span class="sec-icon" aria-hidden="true"></span>Desks today</h2>
           <p>Production, sends and holds</p>
         </div>
         <div class="desk-grid" id="desk-grid"></div>
       </section>
-      <section class="glass panel-schedule" aria-label="Schedule and platform">
+      <section class="glass panel-schedule tint-schedule" aria-label="Schedule and platform">
         <div class="panel-head">
-          <h2>Schedule and platform</h2>
+          <h2><span class="sec-icon" aria-hidden="true"></span>Schedule and platform</h2>
           <p>Desk runs and GeoRiskGlobal status</p>
         </div>
         <div class="schedule-split">
@@ -207,6 +208,8 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/portal/country-silhouettes.js"></script>
   <script src="/static/portal/admin-readonly.js" defer></script>
+  <script src="/static/portal/map-pins.js" defer></script>
+  <script src="/static/portal/headlines-band.js" defer></script>
   <script src="/static/portal/ops.js" defer></script>
 </body>
 </html>

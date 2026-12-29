@@ -1,0 +1,201 @@
+(function (global) {
+  const RATINGS = { LOW: 1, MEDIUM: 1, HIGH: 1, EXTREME: 1 };
+  const PALETTE = [
+    { id: "blue", colour: "#2F6BFF" },
+    { id: "cyan", colour: "#00B7D4" },
+    { id: "violet", colour: "#7C4DFF" },
+    { id: "magenta", colour: "#D63AD6" },
+    { id: "pink", colour: "#FF4FA3" },
+    { id: "turquoise", colour: "#1ECAD3" },
+  ];
+  const KNOWN = {
+    "israeli military activity": "blue",
+    "armed attack": "magenta",
+    "attack or clash": "violet",
+    "strike": "cyan",
+    "killing, crime or arrest": "pink",
+    "ied or war remnant": "turquoise",
+  };
+
+  function ratingOf(value) {
+    const key = String(value || "").trim().toUpperCase();
+    return RATINGS[key] ? key : "";
+  }
+
+  function categoryOf(item) {
+    const raw = String((item && (item.kind || item.category)) || "").trim();
+    if (!raw || /^incident$/i.test(raw)) return "";
+    return raw;
+  }
+
+  function toneFor(category) {
+    if (!category) return "neutral";
+    const known = KNOWN[category.toLowerCase()];
+    if (known) return known;
+    let hash = 0;
+    for (let i = 0; i < category.length; i += 1) hash = (hash + category.charCodeAt(i) * (i + 1)) % PALETTE.length;
+    return PALETTE[hash].id;
+  }
+
+  function colourFor(tone) {
+    const found = PALETTE.find(function (item) { return item.id === tone; });
+    return found ? found.colour : "#F4F7F5";
+  }
+
+  function isNew(item) {
+    const stamp = item && (item.timestamp || item.date);
+    if (!stamp) return false;
+    const time = new Date(stamp).getTime();
+    if (Number.isNaN(time)) return false;
+    const age = Date.now() - time;
+    return age >= 0 && age <= 12 * 60 * 60 * 1000;
+  }
+
+  function reducedMotion() {
+    return global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function icon(item, layer) {
+    const rating = ratingOf(item && (item.rating || item.severity));
+    const category = categoryOf(item);
+    const unverified = layer === "unverified";
+    const shape = unverified ? "shape-diamond" : (rating ? "shape-circle" : "shape-square");
+    const tone = rating ? "rated " + rating : ("tone-" + toneFor(category));
+    const fresh = isNew(item) && !reducedMotion() ? " is-new" : "";
+    const label = category || "Type not filed";
+    return L.divIcon({
+      className: "ops-pin " + (unverified ? "unverified" : "verified") + " " + shape + " " + tone + fresh,
+      html: '<span class="pin-mark" title="' + label.replace(/"/g, "") + '"></span>',
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+    });
+  }
+
+  function popupBits(item, verifiedLabel) {
+    const category = categoryOf(item) || "Type not filed";
+    const rating = ratingOf(item && (item.rating || item.severity));
+    return {
+      category: category,
+      rating: rating,
+      html: "<br>" + verifiedLabel + "<br>Incident type: " + category + (rating ? "<br>Risk rating: " + rating : ""),
+    };
+  }
+
+  function legendHtml(items) {
+    const types = [];
+    const seen = {};
+    let untyped = false;
+    const ratings = [];
+    const ratingSeen = {};
+    (items || []).forEach(function (item) {
+      const category = categoryOf(item);
+      if (!category) untyped = true;
+      else if (!seen[category]) {
+        seen[category] = true;
+        types.push(category);
+      }
+      const rating = ratingOf(item && (item.rating || item.severity));
+      if (rating && !ratingSeen[rating]) {
+        ratingSeen[rating] = true;
+        ratings.push(rating);
+      }
+    });
+    const typeRows = types.map(function (category) {
+      const tone = toneFor(category);
+      return '<span><i class="key-pin shape-square tone-' + tone + '"></i>' + category + "</span>";
+    });
+    if (untyped || !types.length) typeRows.push('<span><i class="key-pin shape-square tone-neutral"></i>Type not filed</span>');
+    const ratingOrder = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
+    const ratingRows = ratingOrder.filter(function (rating) { return ratingSeen[rating]; }).map(function (rating) {
+      return '<span><i class="key-pin shape-circle rated ' + rating + '"></i>' + rating + "</span>";
+    });
+    if (!ratingRows.length) ratingRows.push("<span>No rating filed</span>");
+    return '<div class="map-key"><div><strong>Incident type</strong><div class="legend">' + typeRows.join("") +
+      '</div></div><div><strong>Risk rating</strong><div class="legend">' + ratingRows.join("") + "</div></div></div>";
+  }
+
+  function clusterIcon(count) {
+    return L.divIcon({
+      className: "ops-cluster",
+      html: "<span>" + count + "</span>",
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+  }
+
+  function spread(map, group, members) {
+    const centre = members[0].getLatLng();
+    const point = map.latLngToLayerPoint(centre);
+    members.forEach(function (marker, index) {
+      const angle = (Math.PI * 2 * index) / members.length;
+      const next = map.layerPointToLatLng([point.x + Math.cos(angle) * 26, point.y + Math.sin(angle) * 26]);
+      marker.setLatLng(next);
+      group.addLayer(marker);
+    });
+  }
+
+  function bindCluster(map, group, markers) {
+    if (map._pinClusterRedraw) map.off("zoomend", map._pinClusterRedraw);
+    function redraw() {
+      group.clearLayers();
+      const used = {};
+      markers.forEach(function (marker, index) {
+        if (used[index]) return;
+        const members = [marker];
+        used[index] = true;
+        const origin = map.latLngToLayerPoint(marker.getLatLng());
+        markers.forEach(function (other, otherIndex) {
+          if (used[otherIndex]) return;
+          const point = map.latLngToLayerPoint(other.getLatLng());
+          if (origin.distanceTo(point) < 26) {
+            members.push(other);
+            used[otherIndex] = true;
+          }
+        });
+        if (members.length === 1) {
+          group.addLayer(marker);
+          return;
+        }
+        const cluster = L.marker(marker.getLatLng(), { icon: clusterIcon(members.length), keyboard: true, title: members.length + " incidents" });
+        cluster.on("click", function () {
+          if (map.getZoom() < 12) map.setView(marker.getLatLng(), Math.min(12, map.getZoom() + 2));
+          else {
+            group.removeLayer(cluster);
+            spread(map, group, members);
+          }
+        });
+        group.addLayer(cluster);
+      });
+    }
+    map._pinClusterRedraw = redraw;
+    map.on("zoomend", redraw);
+    redraw();
+  }
+
+  function watchMarker(marker) {
+    marker.on("click", function () {
+      const node = marker.getElement();
+      document.querySelectorAll(".ops-pin.is-selected").forEach(function (pin) { pin.classList.remove("is-selected"); });
+      if (node) node.classList.add("is-selected");
+    });
+    marker.on("add", function () {
+      const node = marker.getElement();
+      if (!node) return;
+      node.setAttribute("tabindex", "0");
+      node.addEventListener("focus", function () { node.classList.add("is-focus"); });
+      node.addEventListener("blur", function () { node.classList.remove("is-focus"); });
+    });
+  }
+
+  global.EmeraldMapPins = {
+    ratingOf: ratingOf,
+    categoryOf: categoryOf,
+    colourFor: colourFor,
+    toneFor: toneFor,
+    icon: icon,
+    popupBits: popupBits,
+    legendHtml: legendHtml,
+    bindCluster: bindCluster,
+    watchMarker: watchMarker,
+  };
+})(window);
