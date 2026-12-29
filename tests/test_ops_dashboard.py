@@ -198,7 +198,7 @@ class OpsDashboardTests(unittest.TestCase):
 
     def test_empty_dashboard_says_no_desk_data(self):
         self._login("dawn@example.test", "admin-test-password")
-        with patch("portal_ops.live_reported_events", return_value={
+        with patch("portal_ops.stored_live_reported_events", return_value={
             "ok": True,
             "label": "Unverified reported events",
             "message": "Unverified reported events from the live OSINT feed. These are not desk findings.",
@@ -237,7 +237,7 @@ class OpsDashboardTests(unittest.TestCase):
             "last_polled_at_uk": "27 Dec 2026, 11:00 UK",
             "stale": False,
         }
-        with patch("portal_ops.live_reported_events", return_value=fake_live):
+        with patch("portal_ops.stored_live_reported_events", return_value=fake_live):
             response = self.client.get("/portal/api/admin/ops?tenant=emerald")
         self.assertEqual(response.status_code, 200)
         payload = response.get_json()

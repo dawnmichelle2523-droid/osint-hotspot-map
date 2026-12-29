@@ -400,6 +400,32 @@ def operations_room_payload() -> Response:
     return response
 
 
+@portal_bp.get("/portal/api/operations/live")
+@portal_bp.get("/operations/api/live")
+def operations_live_payload() -> Response:
+    """Refresh unverified live events after the stored operations picture has loaded."""
+    user, error = _operations_actor()
+    if error:
+        return error
+    tenant = (user or {}).get("tenant") or "emerald"
+    if (user or {}).get("role") == "admin":
+        tenant = (request.args.get("tenant") or tenant or "emerald").strip().lower()
+    live = portal_ops_room._sanitize_live(portal_ops.live_reported_events(limit=80))
+    try:
+        scope = portal_ops_home.viewer_scope(user, tenant, request.args.get("client") or "")
+    except portal_ops_home.HomeError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    area_ids = list(scope.get("area_ids") or [])
+    if scope.get("client") and area_ids:
+        live = dict(live)
+        live["events"] = [item for item in (live.get("events") or []) if set(item.get("areas") or []) & set(area_ids)]
+        live["operational"] = [item for item in (live.get("operational") or []) if set(item.get("areas") or []) & set(area_ids)]
+        live["count"] = len(live["events"])
+    response = jsonify({"ok": True, "live": live})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @portal_bp.get("/portal/api/operations/hormuz")
 @portal_bp.get("/operations/api/hormuz")
 def operations_hormuz_map() -> Response:
