@@ -663,3 +663,53 @@ html,body.ops-body,body.ops-room{height:auto;min-height:100%}
   .site-header,.ops-top,.country-toolbar{position:static}
   .section-rings{position:sticky;top:0}
 }
+.country-toolbar .starlink-btn,.starlink-btn{display:inline-flex;align-items:center;gap:6px;height:46px;min-height:46px;padding:6px 8px;background:#fff;border-color:#0b5a41;color:#0b3b2d}
+.starlink-logo{display:block;width:59px;height:30px;object-fit:contain}
+.starlink-panel{margin:10px 0 14px;padding:16px;background:#f6f3ec;border:1px solid rgba(11,59,45,.16);border-radius:6px;color:#0b3b2d}
+.starlink-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.starlink-identity{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.starlink-flag{width:36px;height:24px;object-fit:cover;border:1px solid rgba(11,59,45,.16);border-radius:2px;background:#fff}
+.starlink-panel h2,.starlink-answer h3,.starlink-todo h3,.starlink-mini h3,.starlink-entry h3{margin:0;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-weight:500}
+.starlink-panel h2{font-size:28px;line-height:1.15}
+.starlink-close{flex:none}
+.starlink-entry{margin:0 0 14px}
+.starlink-entry-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.starlink-status{display:inline-block;margin:0;padding:4px 8px;border-radius:3px;font-weight:600}
+.starlink-sale{background:#d7ece8;color:#0f4c4a}
+.starlink-pending{background:#e4eaf2;color:#24364d}
+.starlink-permit{background:#ece4f0;color:#4d3458}
+.starlink-unlicensed{background:#f3e6d8;color:#5c3a22}
+.starlink-banned{background:#e4e7ee;color:#1f2a44}
+.starlink-unconfirmed{background:#eceae4;color:#3f4650;border:1px dashed #5c6570}
+.starlink-unconfirmed-note,.starlink-disclaimer,.starlink-empty,.starlink-note{margin:8px 0}
+.starlink-answers,.starlink-minis{display:grid;gap:10px;margin:10px 0}
+.starlink-answers{grid-template-columns:1fr 1fr}
+.starlink-minis{grid-template-columns:repeat(3,1fr)}
+.starlink-answer,.starlink-mini,.starlink-todo{background:#fff;border:1px solid rgba(11,59,45,.12);border-radius:6px;padding:12px}
+.starlink-answer{border-top:3px solid #7d9a86}
+.starlink-answer h3,.starlink-todo h3{font-size:22px}
+.starlink-answer p,.starlink-todo p,.starlink-mini p{margin:8px 0 0}
+.starlink-todo{margin:10px 0;border-left:4px solid #c4a15a;background:#fffdf8}
+.starlink-mini h3{font-size:16px;color:#0b5a41}
+.starlink-meta{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 0}
+.starlink-meta div{margin:0}
+.starlink-meta dt{font-size:12px;color:#54665e}
+.starlink-meta dd{margin:2px 0 0;font-weight:600}
+.starlink-summary{margin:8px 0;font-size:16px}
+.starlink-sources{margin:10px 0 0;padding-left:18px}
+.starlink-source-line{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.starlink-source-date{color:#54665e;font-size:13px;font-weight:600}
+.starlink-sources li > span:not(.starlink-source-line){display:block;color:#0b3b2d}
+.starlink-checked{margin:10px 0 0;font-size:13px;color:#0b3b2d}
+.starlink-trademark{margin:8px 0 0;font-size:12px;color:#54665e}
+@media (max-width:860px){
+  .country-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .country-toolbar #back-to-countries{order:1}
+  .country-toolbar .starlink-btn{order:2;margin-left:auto}
+  .country-toolbar .freshness-row{order:3;flex:1 1 100%}
+  .country-toolbar #country-pdf-btn{order:4}
+  .starlink-btn{height:46px;min-height:44px}
+  .starlink-panel{margin-bottom:84px}
+  .starlink-panel h2{font-size:24px}
+  .starlink-answers,.starlink-minis{grid-template-columns:1fr}
+}

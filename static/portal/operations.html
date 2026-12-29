@@ -120,7 +120,9 @@
         <button class="btn" type="button" id="back-to-countries">Back to all countries</button>
         <div class="freshness-row" id="country-freshness"></div>
         <a class="btn primary hidden" id="country-pdf-btn" href="#">Open latest PDF</a>
+        <button class="btn starlink-btn" type="button" id="starlink-btn" aria-label="Starlink rules"><img class="starlink-logo" src="/static/portal/brand/starlink-logo.svg" width="59" height="30" alt=""><span>Starlink rules</span></button>
       </div>
+      <section class="starlink-panel hidden" id="starlink-panel" aria-label="Starlink rules"></section>
       <nav class="section-rings" id="section-rings" aria-label="Country subsections"></nav>
       <section class="card flash-pin hidden" id="flash-pin" data-section="flash" aria-label="Flash alerts"></section>
       <div class="hero-row" id="section-vitals" data-section="vitals">
@@ -577,6 +579,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/portal/map-pins.js" defer></script>
   <script src="/static/portal/headlines-band.js" defer></script>
+  <script src="/static/portal/starlink.js" defer></script>
   <script src="/static/portal/operations.js" defer></script>
 </body>
 </html>

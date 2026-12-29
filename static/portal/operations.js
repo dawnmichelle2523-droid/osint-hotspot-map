@@ -1713,6 +1713,7 @@
     renderJourneySite();
     renderCountryFreshness();
     renderCountryPdfRow();
+    if (window.EmeraldStarlink) window.EmeraldStarlink.render(state.area, areaData(state.area), areaData("syria"));
     renderRing();
     renderVitals();
     renderTodayPulse();
