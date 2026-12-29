@@ -677,7 +677,7 @@ def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> di
         for key, value in areas.items():
             area_id = portal_ops._area_id(key)
             if area_id is None:
-                raise OpsRoomError("Unknown area. Use syria, dez, me, iraq, sudan, mali, saudi, cuba, lebanon, uganda or hormuz.")
+                raise OpsRoomError(portal_ops.unknown_area_message())
             previous = (content.get("areas") or {}).get(area_id) or {}
             posted = value if isinstance(value, dict) else {}
             combined = dict(previous)

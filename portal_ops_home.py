@@ -44,6 +44,7 @@ AREA_REPORT_ALIASES = {
     "cuba": ("cuba", "cub"),
     "lebanon": ("lebanon", "lbn"),
     "uganda": ("uganda", "uga", "ug"),
+    "kenya": ("kenya", "kenyan", "ke"),
     "hormuz": ("strait of hormuz", "hormuz", "persian gulf", "gulf of oman"),
 }
 

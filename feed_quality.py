@@ -182,6 +182,25 @@ _PLACES = [
     (("algiers",), 36.7538, 3.0588, "Algeria", "Algiers"),
     (("lagos",), 6.5244, 3.3792, "Nigeria", "Lagos"),
     (("nairobi",), -1.2921, 36.8219, "Kenya", "Nairobi"),
+    (("mombasa",), -4.0435, 39.6682, "Kenya", "Mombasa"),
+    (("kisumu",), -0.0917, 34.7680, "Kenya", "Kisumu"),
+    (("nakuru",), -0.3031, 36.0800, "Kenya", "Nakuru"),
+    (("eldoret",), 0.5143, 35.2698, "Kenya", "Eldoret"),
+    (("mandera",), 3.9366, 41.8670, "Kenya", "Mandera"),
+    (("wajir",), 1.7471, 40.0573, "Kenya", "Wajir"),
+    (("garissa",), -0.4536, 39.6401, "Kenya", "Garissa"),
+    (("dadaab",), 0.0531, 40.3086, "Kenya", "Dadaab"),
+    (("lamu",), -2.2717, 40.9020, "Kenya", "Lamu"),
+    (("moyale",), 3.5266, 39.0561, "Kenya", "Moyale"),
+    (("marsabit",), 2.3284, 37.9899, "Kenya", "Marsabit"),
+    (("isiolo",), 0.3546, 37.5822, "Kenya", "Isiolo"),
+    (("lodwar",), 3.1191, 35.5973, "Kenya", "Lodwar"),
+    (("kakuma",), 3.7167, 34.8667, "Kenya", "Kakuma"),
+    (("bungoma",), 0.5635, 34.5606, "Kenya", "Bungoma"),
+    (("machakos",), -1.5177, 37.2634, "Kenya", "Machakos"),
+    (("elwak",), 2.8094, 40.9281, "Kenya", "Elwak"),
+    (("liboi",), 0.3522, 40.8814, "Kenya", "Liboi"),
+    (("hulugho",), 0.1830, 40.9050, "Kenya", "Hulugho"),
     (("addis ababa",), 9.032, 38.7469, "Ethiopia", "Addis Ababa"),
     (("mogadishu",), 2.0469, 45.3182, "Somalia", "Mogadishu"),
     (("johannesburg",), -26.2041, 28.0473, "South Africa", "Johannesburg"),
@@ -495,6 +514,11 @@ def geolocate(title: object = "", summary: object = "", country: object = "", la
     declared = _clean_country(country)
     place = _match_place(text, declared)
     named_country = declared or _match_country(text)
+    lowered = f" {text.lower()} "
+    kenya_named = " kenya " in lowered or " kenyan " in lowered
+    neighbour_named = any(token in lowered for token in (" somalia ", " somali ", " ethiopia ", " ethiopian ", " uganda ", " ugandan "))
+    if place and place[3] == "Kenya" and neighbour_named and not kenya_named and place[4] in {"Moyale", "Mandera", "Elwak", "Liboi", "Hulugho"}:
+        place = None
     if feed_point:
         same_country = place and (not declared or place[3] == declared)
         return {

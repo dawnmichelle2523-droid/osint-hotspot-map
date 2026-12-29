@@ -11,6 +11,7 @@
     cuba: [[19.5, -85.2], [23.5, -73.8]],
     lebanon: [[33.05, 35.05], [34.70, 36.65]],
     uganda: [[-1.50, 29.50], [4.30, 35.10]],
+    kenya: [[-4.8, 33.8], [5.6, 41.95]],
   };
   const RATING_SCORE = {
     low: 18,
@@ -146,23 +147,23 @@
     return (state.payload && state.payload.snapshot) || { areas: {}, desks: [], schedule: [], platform: {} };
   }
 
-  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "hormuz"];
+  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "hormuz"];
   const FLAGS = {
     syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
-    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", hormuz: "🌊",
+    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", kenya: "🇰🇪", hormuz: "🌊",
   };
   const FLAG_FILES = {
     syria: ["sy"], dez: ["sy"], iraq: ["iq"], sudan: ["sd"], mali: ["ml", "ci"],
-    saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"],
+    saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"], kenya: ["ke"],
   };
   const TILE_FLAGS = {
     syria: "sy", dez: "sy", iraq: "iq", sudan: "sd", mali: "mlci",
-    saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug",
+    saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug", kenya: "ke",
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
 
   function areaIds() {
-    if (state.area === "all") return ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda"];
+    if (state.area === "all") return ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya"];
     return [state.area];
   }
 
@@ -583,7 +584,8 @@
       marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(event) : "#F6F3EC";
       const bits = window.EmeraldMapPins ? window.EmeraldMapPins.popupBits(event, "Unverified reported event") : { html: "<br>Unverified reported event" };
       marker.bindPopup(
-        "<strong>" + escapeHtml(event.place || event.country) + "</strong>" + bits.html + "<br>" +
+        "<strong>" + escapeHtml(event.place || event.country) + "</strong>" + bits.html +
+        (event.location_precision ? "<br>Location precision: " + escapeHtml(event.location_precision) : "") + "<br>" +
         escapeHtml(event.title)
       );
       if (window.EmeraldMapPins) window.EmeraldMapPins.watchMarker(marker);
@@ -1025,6 +1027,8 @@
     renderHomeVisibility();
     paintCountryChips();
     syncAreaChips();
+    const shell = document.querySelector(".ops-shell");
+    if (shell) shell.setAttribute("data-country", state.area);
     renderStatus();
     renderExecStrip();
     renderCountryRings();
