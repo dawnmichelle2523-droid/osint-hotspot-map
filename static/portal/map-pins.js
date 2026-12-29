@@ -29,8 +29,11 @@
     return raw;
   }
 
+  let assignedTones = {};
+
   function toneFor(category) {
     if (!category) return "neutral";
+    if (assignedTones[category]) return assignedTones[category];
     const known = KNOWN[category.toLowerCase()];
     if (known) return known;
     let hash = 0;
@@ -38,9 +41,29 @@
     return PALETTE[hash].id;
   }
 
+  function prepare(items) {
+    assignedTones = {};
+    const used = {};
+    (items || []).forEach(function (item) {
+      if (ratingOf(item && (item.rating || item.severity))) return;
+      const category = categoryOf(item);
+      if (!category || assignedTones[category]) return;
+      let tone = toneFor(category);
+      if (used[tone]) {
+        const spare = PALETTE.find(function (entry) { return !used[entry.id]; });
+        tone = spare ? spare.id : tone;
+      }
+      assignedTones[category] = tone;
+      used[tone] = true;
+    });
+  }
+
+  const NEUTRAL = "#94A3B8";
+
   function colourFor(tone) {
+    if (!tone || tone === "neutral") return NEUTRAL;
     const found = PALETTE.find(function (item) { return item.id === tone; });
-    return found ? found.colour : "#F4F7F5";
+    return found ? found.colour : NEUTRAL;
   }
 
   function itemColour(item) {
@@ -89,38 +112,41 @@
   }
 
   function legendHtml(items) {
+    const rows = items || [];
+    const allRated = rows.length > 0 && rows.every(function (item) {
+      return Boolean(ratingOf(item && (item.rating || item.severity)));
+    });
     const types = [];
     const seen = {};
     let untyped = false;
-    const ratings = [];
     const ratingSeen = {};
-    (items || []).forEach(function (item) {
+    rows.forEach(function (item) {
+      const rating = ratingOf(item && (item.rating || item.severity));
+      if (rating && !ratingSeen[rating]) ratingSeen[rating] = true;
+      if (allRated || rating) return;
       const category = categoryOf(item);
       if (!category) untyped = true;
       else if (!seen[category]) {
         seen[category] = true;
         types.push(category);
       }
-      const rating = ratingOf(item && (item.rating || item.severity));
-      if (rating && !ratingSeen[rating]) {
-        ratingSeen[rating] = true;
-        ratings.push(rating);
-      }
     });
+    prepare(rows);
     const typeRows = types.map(function (category) {
-      const tone = toneFor(category);
-      return '<span><i class="key-pin shape-square tone-' + tone + '"></i>' + category + "</span>";
+      return '<span><i class="key-pin shape-square tone-' + toneFor(category) + '"></i>' + category + "</span>";
     });
     if (untyped) typeRows.push('<span><i class="key-pin shape-square tone-neutral"></i>Type not filed</span>');
     const ratingOrder = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
     const ratingRows = ratingOrder.filter(function (rating) { return ratingSeen[rating]; }).map(function (rating) {
       return '<span><i class="key-pin shape-circle rated ' + rating + '"></i>' + rating + "</span>";
     });
+    const typeBlock = typeRows.length
+      ? '<div><strong>Incident type</strong><div class="legend">' + typeRows.join("") + "</div></div>"
+      : "";
     const ratingBlock = ratingRows.length
       ? '<div><strong>Risk rating</strong><div class="legend">' + ratingRows.join("") + "</div></div>"
       : "";
-    return '<div class="map-key"><div><strong>Incident type</strong><div class="legend">' + typeRows.join("") +
-      "</div></div>" + ratingBlock + "</div>";
+    return '<div class="map-key">' + typeBlock + ratingBlock + "</div>";
   }
 
   function clusterIcon(members) {
@@ -209,6 +235,7 @@
     toneFor: toneFor,
     icon: icon,
     popupBits: popupBits,
+    prepare: prepare,
     legendHtml: legendHtml,
     bindCluster: bindCluster,
     watchMarker: watchMarker,

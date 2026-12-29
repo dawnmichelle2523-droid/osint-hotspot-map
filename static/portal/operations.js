@@ -747,6 +747,7 @@
     state.hormuz = payload;
     const hormuzMarkers = [];
     const hormuzItems = [];
+    if (window.EmeraldMapPins) window.EmeraldMapPins.prepare((payload.incidents || []).filter(function (item) { return !item.layer || item.layer === "verified"; }));
     (payload.incidents || []).forEach(function (item) {
       if (item.layer && item.layer !== "verified") return;
       hormuzItems.push(item);
@@ -787,6 +788,15 @@
     const seen = {};
     const markers = [];
     const shown = [];
+    const pending = [];
+    areaIds().forEach(function (areaId) {
+      (areaData(areaId).pins || []).forEach(function (pin) {
+        if (!isSecurityPin(pin)) return;
+        if (category && String(pin.kind || "") !== category) return;
+        pending.push(pin);
+      });
+    });
+    if (window.EmeraldMapPins) window.EmeraldMapPins.prepare(pending);
     areaIds().forEach(function (areaId) {
       (areaData(areaId).pins || []).forEach(function (pin) {
         if (!isSecurityPin(pin)) return;
@@ -1309,9 +1319,10 @@
     const change = area.change || {};
     const pdf = area.latest_pdf || {};
     const changeText = change.marker ? ((changeGlyph(change.marker) + " " + (change.label || "")).trim()) : (change.label || "");
-    const reportText = pdf.daily_issued ? "Daily brief issued" : (pdf.open_path ? "Daily brief not yet issued" : (pdf.label || "Daily brief not yet issued"));
+    const reportText = pdf.daily_issued ? "Daily brief issued" : "Daily brief not yet issued";
+    const showChange = changeText && changeText !== reportText && changeText !== "Daily brief not yet issued";
     root.innerHTML = '<span class="freshness-chip rating-chip ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>" +
-      (changeText ? '<span class="freshness-chip">' + escapeHtml(changeText) + "</span>" : "") +
+      (showChange ? '<span class="freshness-chip">' + escapeHtml(changeText) + "</span>" : "") +
       '<span class="freshness-chip">' + escapeHtml(reportText) + "</span>" +
       '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") + "</span>" +
       '<span class="freshness-chip">' + escapeHtml(freshness.live_feed_label || "Live feed time not available") + "</span>" +
@@ -1345,9 +1356,8 @@
     if (!pdf || !pdf.open_path) {
       root.innerHTML = '<p class="meta">No matching PDF has been filed for this country.</p>';
       if (button) {
-        button.classList.remove("hidden");
+        button.classList.add("hidden");
         button.removeAttribute("href");
-        button.textContent = pdf && pdf.label ? pdf.label : "No report on file";
         button.setAttribute("aria-disabled", "true");
       }
       scheduleStickyOffsets();

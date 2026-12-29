@@ -308,18 +308,18 @@
     const headlineBlock = els.headlines && els.headlines.closest(".side-block");
     const triggerBlock = els.triggers && els.triggers.closest(".side-block");
     const airBlock = els.air && els.air.closest(".side-block");
-    if (headlineBlock) headlineBlock.hidden = !headlines.length;
-    if (triggerBlock) triggerBlock.hidden = !triggers.length;
-    if (airBlock) airBlock.hidden = !uniqueAir.length;
-    if (headlines.length) fillList(els.headlines, headlines, "", (item) => (
+    if (headlineBlock) headlineBlock.hidden = false;
+    if (triggerBlock) triggerBlock.hidden = false;
+    if (airBlock) airBlock.hidden = false;
+    fillList(els.headlines, headlines, "No headlines filed for this country", (item) => (
       "<li><strong>" + escapeHtml(item.title) + "</strong><span>" +
       escapeHtml(item.area) + " · " + escapeHtml(item.detail) + "</span></li>"
     ));
-    if (triggers.length) fillList(els.triggers, triggers, "", (item) => (
+    fillList(els.triggers, triggers, "No tripwires filed for this country", (item) => (
       "<li><strong>" + escapeHtml(item.place) + " · " + escapeHtml(item.status) + "</strong><span>" +
       escapeHtml(item.trigger) + "</span></li>"
     ));
-    if (uniqueAir.length) fillList(els.air, uniqueAir, "", (item) => (
+    fillList(els.air, uniqueAir, "No airport entries filed for this country", (item) => (
       "<li><strong>" + escapeHtml(item.place) + " · " + escapeHtml(item.status) +
       "</strong><span>" + escapeHtml(item.detail) + "</span></li>"
     ));
@@ -545,6 +545,18 @@
     const seen = {};
     const markers = [];
     const shown = [];
+    const pending = [];
+    areaIds().forEach((id) => {
+      (areaData(id).pins || []).forEach((pin) => {
+        if (state.area === "all" && id === "syria" && /deir ez-zor|al-omar/i.test(pin.label || "")) return;
+        pending.push(pin);
+      });
+    });
+    (((state.payload && state.payload.live) || {}).events || []).forEach((event) => {
+      if (!matchArea((event && event.areas) || []) || event.lat == null || event.lng == null) return;
+      pending.push(event);
+    });
+    if (window.EmeraldMapPins) window.EmeraldMapPins.prepare(pending);
     areaIds().forEach((id) => {
       (areaData(id).pins || []).forEach((pin) => {
         if (state.area === "all" && id === "syria" && /deir ez-zor|al-omar/i.test(pin.label || "")) return;
@@ -882,9 +894,10 @@
       const change = area.change || {};
       const pdf = area.latest_pdf || {};
       const changeText = change.marker ? ((changeGlyph(change.marker) + " " + (change.label || "")).trim()) : (change.label || "");
-      const reportText = pdf.daily_issued ? "Daily brief issued" : (pdf.label || "Daily brief not yet issued");
+      const reportText = pdf.daily_issued ? "Daily brief issued" : "Daily brief not yet issued";
+      const showChange = changeText && changeText !== reportText && changeText !== "Daily brief not yet issued";
       freshnessRoot.innerHTML = '<span class="freshness-chip">' + escapeHtml(rating || "Not rated") + "</span>" +
-        (changeText ? '<span class="freshness-chip">' + escapeHtml(changeText) + "</span>" : "") +
+        (showChange ? '<span class="freshness-chip">' + escapeHtml(changeText) + "</span>" : "") +
         '<span class="freshness-chip">' + escapeHtml(reportText) + "</span>" +
         '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") +
         '</span><span class="freshness-chip">' + escapeHtml(freshness.live_feed_label || "Live feed time not available") + "</span>" +

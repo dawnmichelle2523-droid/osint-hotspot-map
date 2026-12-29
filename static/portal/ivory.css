@@ -515,7 +515,7 @@ body.ops-body,body.ops-room{
 .ops-pin.tone-orange .pin-mark,.key-pin.tone-orange{background:#EA580C;box-shadow:0 0 6px #EA580C}
 .ops-pin.tone-pink .pin-mark,.key-pin.tone-pink{background:#DB2777;box-shadow:0 0 6px #DB2777}
 .ops-pin.tone-indigo .pin-mark,.key-pin.tone-indigo{background:#4338CA;box-shadow:0 0 6px #4338CA}
-.ops-pin.tone-neutral .pin-mark,.key-pin.tone-neutral{background:#f4f7f5;border-color:#fff}
+.ops-pin.tone-neutral .pin-mark,.key-pin.tone-neutral{background:#94A3B8;border-color:#E2E8F0;box-shadow:0 0 6px #94A3B8}
 .ops-pin.rated.LOW .pin-mark,.key-pin.rated.LOW{background:#00B050;box-shadow:0 0 6px #00B050}
 .ops-pin.rated.MEDIUM .pin-mark,.key-pin.rated.MEDIUM{background:#FFC000;box-shadow:0 0 6px #FFC000}
 .ops-pin.rated.HIGH .pin-mark,.key-pin.rated.HIGH{background:#FF0000;box-shadow:0 0 6px #FF0000}
