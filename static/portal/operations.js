@@ -13,9 +13,6 @@
     uganda: [[-1.50, 29.50], [4.30, 35.10]],
     kenya: [[-4.8, 33.8], [5.6, 41.95]],
   };
-  const AREA_CENTRES = {
-    kenya: [0.6, 37.9],
-  };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
   const RING_TEXT = { LOW: "#04130d", MEDIUM: "#04130d", HIGH: "#FF0000", EXTREME: "#ffffff" };
@@ -705,7 +702,6 @@
       if (id === "room-map-hormuz") return;
       const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
       map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
-      if (state.area === "kenya") map.setView(AREA_CENTRES.kenya, map.getZoom(), { animate: false });
     };
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(refresh).observe(node);
@@ -834,7 +830,6 @@
     const fit = function () {
       map.invalidateSize();
       map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
-      if (state.area === "kenya") map.setView(AREA_CENTRES.kenya, map.getZoom(), { animate: false });
     };
     fit();
     setTimeout(fit, 80);
@@ -987,7 +982,6 @@
           map.invalidateSize();
           const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
           map.fitBounds(bounds, { padding: [18, 18], maxZoom: 8 });
-          if (state.area === "kenya") map.setView(AREA_CENTRES.kenya, map.getZoom(), { animate: false });
         }, delay);
       });
     }

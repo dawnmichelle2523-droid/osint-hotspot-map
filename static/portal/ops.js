@@ -13,9 +13,6 @@
     uganda: [[-1.50, 29.50], [4.30, 35.10]],
     kenya: [[-4.8, 33.8], [5.6, 41.95]],
   };
-  const AREA_CENTRES = {
-    kenya: [0.6, 37.9],
-  };
   const RATING_SCORE = {
     low: 18,
     moderate: 36,
@@ -535,7 +532,6 @@
       state.map.invalidateSize();
       const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
       state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
-      if (state.area === "kenya") state.map.setView(AREA_CENTRES.kenya, state.map.getZoom(), { animate: false });
     };
     if (node && typeof ResizeObserver !== "undefined") new ResizeObserver(refresh).observe(node);
     window.addEventListener("resize", refresh);
@@ -608,7 +604,6 @@
       if (!state.map) return;
       state.map.invalidateSize();
       state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
-      if (state.area === "kenya") state.map.setView(AREA_CENTRES.kenya, state.map.getZoom(), { animate: false });
     };
     fit();
     setTimeout(fit, 80);
@@ -982,7 +977,6 @@
         state.map.invalidateSize();
         const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
         state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
-        if (state.area === "kenya") state.map.setView(AREA_CENTRES.kenya, state.map.getZoom(), { animate: false });
       }, 80);
     }
     const mapPanel = document.getElementById("section-map");
@@ -991,7 +985,6 @@
         state.map.invalidateSize();
         const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
         state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: 8 });
-        if (state.area === "kenya") state.map.setView(AREA_CENTRES.kenya, state.map.getZoom(), { animate: false });
       }, 40);
     }
     if (mapPanel && focus === "map") mapPanel.scrollIntoView({ block: "start" });
@@ -1034,6 +1027,8 @@
     renderHomeVisibility();
     paintCountryChips();
     syncAreaChips();
+    const shell = document.querySelector(".ops-shell");
+    if (shell) shell.setAttribute("data-country", state.area);
     renderStatus();
     renderExecStrip();
     renderCountryRings();

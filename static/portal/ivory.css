@@ -455,6 +455,7 @@ body.ops-body,body.ops-room{
 .ops-grid{align-items:start;min-height:0}
 .panel-risk,.panel-side,.panel-map{min-height:0}
 #ops-map{height:480px!important;min-height:420px!important;flex:none!important}
+.ops-shell[data-country="kenya"] #ops-map{height:68vh!important;min-height:560px!important}
 #country-screen .mapframe{height:520px;min-height:420px;flex:none}
 #country-screen.is-section-focus[data-focus="map"] .mapframe{height:62vh;min-height:420px}
 .tint-numbers,.panel-risk.tint-numbers,.vitals.tint-numbers{
