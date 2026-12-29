@@ -910,11 +910,14 @@ class OpsRoomTests(unittest.TestCase):
         self.assertGreater(ticker_start, 0)
         self.assertGreater(ticker_end, ticker_start)
         ticker_fn = js[ticker_start:ticker_end]
-        self.assertIn("collectLiveFeedTickerItems", ticker_fn)
-        self.assertNotIn("headlines", ticker_fn)
+        band_fn = js[js.find("function collectHeadlineBandItems"):ticker_start]
+        self.assertIn("collectHeadlineBandItems", ticker_fn)
+        self.assertIn("collectLiveFeedTickerItems", band_fn)
+        self.assertIn("headlines", band_fn)
+        self.assertIn("Desk", band_fn)
         self.assertNotIn("collectVerifiedBriefHeadlines", ticker_fn)
         self.assertNotIn("interleaveTickerRows", ticker_fn)
-        self.assertIn("No new live items", ticker_fn)
+        self.assertNotIn("No new live items", ticker_fn)
         cards_fn = js[ticker_end:js.find("function renderWatch")]
         self.assertIn('collect("headlines")', cards_fn)
         html = self.client.get("/operations").get_data(as_text=True)
@@ -1129,12 +1132,15 @@ class OpsRoomTests(unittest.TestCase):
         self.assertIn("ticker-pill", js)
         self.assertIn("is-paused", js)
         self.assertIn("touchstart", js)
-        self.assertIn("LIVE FEED", js)
+        self.assertIn("Live", js)
+        self.assertIn("Desk", js)
         self.assertIn("collectLiveFeedTickerItems", js)
+        self.assertIn("collectHeadlineBandItems", js)
         self.assertNotIn("collectVerifiedBriefHeadlines", js)
         self.assertNotIn("interleaveTickerRows", js)
         self.assertNotIn("is-brief", js)
-        self.assertIn("No new live items", js)
+        ticker_fn = js[js.find("function renderHeadlineTicker"):js.find("function renderHeadlines")]
+        self.assertNotIn("No new live items", ticker_fn)
         self.assertIn("AbortController", js)
         self.assertIn("requestSeq", js)
         self.assertIn("noopener noreferrer", js)
@@ -1467,6 +1473,46 @@ class OpsRoomTests(unittest.TestCase):
             content_type="application/json",
         )
         self.assertEqual(denied.status_code, 403)
+
+
+    def test_empty_admin_panels_and_status_chips(self):
+        ops = self.client.get("/static/portal/ops.js").get_data(as_text=True)
+        room = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        pins = self.client.get("/static/portal/map-pins.js").get_data(as_text=True)
+        self.assertIn("No headlines filed for this country", ops)
+        self.assertIn("No tripwires filed for this country", ops)
+        self.assertIn("No airport entries filed for this country", ops)
+        self.assertNotIn("headlineBlock.hidden = !headlines.length", ops)
+        self.assertIn('button.classList.add("hidden")', room)
+        self.assertIn("Daily brief not yet issued", room)
+        self.assertIn("Type not filed", pins)
+        self.assertIn("#94A3B8", pins)
+        script = """
+const fs = require('fs');
+const vm = require('vm');
+const ctx = { window: {}, console };
+ctx.window = ctx;
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync('static/portal/map-pins.js', 'utf8'), ctx);
+const pins = ctx.window.EmeraldMapPins;
+const rated = pins.legendHtml([{ kind: 'Armed attack', rating: 'HIGH' }, { kind: 'Strike', rating: 'LOW' }]);
+if (rated.includes('Incident type')) throw new Error('rated map kept the type row');
+if (!rated.includes('HIGH') || !rated.includes('LOW')) throw new Error('rated map missed ratings');
+const mixed = pins.legendHtml([
+  { kind: 'Armed attack', rating: 'HIGH' },
+  { kind: 'Checkpoint search', rating: '' },
+  { kind: '', rating: '' },
+]);
+if (!mixed.includes('Incident type') || !mixed.includes('Checkpoint search') || !mixed.includes('Type not filed')) throw new Error('mixed key missed unrated types');
+if (mixed.includes('Armed attack')) throw new Error('mixed key listed a rated type');
+if (!mixed.includes('HIGH')) throw new Error('mixed key missed the drawn rating');
+pins.prepare([{ kind: 'Checkpoint search' }, { kind: 'Road closure' }]);
+if (pins.toneFor('Checkpoint search') === pins.toneFor('Road closure')) throw new Error('two types share a colour');
+const blank = pins.legendHtml([]);
+if (blank.includes('Incident type')) throw new Error('empty key showed a type heading');
+"""
+        checked = __import__("subprocess").run(["node", "-e", script], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
+        self.assertEqual(checked.returncode, 0, checked.stderr or checked.stdout)
 
 
 if __name__ == "__main__":

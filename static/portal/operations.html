@@ -81,13 +81,12 @@
       <button class="chip" type="button" data-country-report="risk assessment"><span class="nav-ring" aria-hidden="true"></span><span>Country Threat and Risk Assessment</span></button>
     </nav>
 
-    <section class="headline-bar card" id="headline-ticker" aria-label="Live headline ticker">
+    <section class="headline-bar" id="headline-ticker" aria-label="Headlines" hidden>
       <div class="headline-bar-label">Headlines</div>
-      <div class="ticker headline-ticker" tabindex="0">
-        <div class="ticker-track" id="headline-ticker-track">
-          <span class="ticker-item skeleton-line">Loading live headlines</span>
-        </div>
+      <div class="headline-ticker" tabindex="0">
+        <div class="ticker-track" id="headline-ticker-track" data-band-track></div>
       </div>
+      <button class="band-toggle" type="button" data-band-toggle aria-pressed="false">Pause</button>
     </section>
 
     <section class="view is-active" id="view-picture">
@@ -148,7 +147,7 @@
           <p class="hero-note" id="hero-note"></p>
           <p class="feed-status" id="area-feed-status"></p>
         </section>
-        <section class="vitals" id="vital-grid"></section>
+        <section class="vitals tint-numbers" id="vital-grid"></section>
       </div>
       <section class="card journey-site" id="journey-site-card" data-section="journey"></section>
       <section class="card pulse-card" id="today-pulse" data-section="pulse">
@@ -169,7 +168,7 @@
       <section class="card day-forecast" id="day-forecast"></section>
 
       <div class="mid-row">
-        <section class="card panel">
+        <section class="card panel tint-headlines" data-section="headlines">
           <div class="phead"><h3>Top headlines</h3><span class="meta">Verified desk findings</span></div>
           <div class="insights" id="headline-list"></div>
         </section>
@@ -179,15 +178,10 @@
             <span class="meta" id="map-caption">Verified security incidents</span>
           </div>
           <div class="mapframe"><div id="room-map" class="room-map"></div></div>
-          <div class="legend">
-            <span><i style="background:#00B050"></i>LOW</span>
-            <span><i style="background:#FFC000"></i>MEDIUM</span>
-            <span><i style="background:#FF0000"></i>HIGH</span>
-            <span><i class="extreme-pin" style="background:#000000"></i>EXTREME</span>
-            <span><i style="background:#f6f3ec;box-shadow:0 0 0 1px #0b3b2d"></i>Rating not filed</span>
-          </div>
+          <div class="legend" id="room-map-legend"></div>
+          <p class="map-shown" id="room-map-shown"></p>
         </section>
-        <section class="card watch">
+        <section class="card watch tint-triggers" data-section="triggers">
           <div class="phead"><h3>Watch today</h3><span class="meta">Escalation triggers</span></div>
           <div class="pills" id="watch-list"></div>
           <div class="posture">
@@ -230,7 +224,7 @@
       </div>
 
       <div class="foot-row">
-        <section class="card panel">
+        <section class="card panel tint-air" data-section="air">
           <div class="phead"><h3>Airports, airspace and crossings</h3></div>
           <div id="air-list" class="stack"></div>
         </section>
@@ -267,25 +261,20 @@
     </section>
 
     <section class="view" id="view-map">
-      <section class="card mapcard tall">
+      <section class="card mapcard tall tint-map">
         <div class="phead">
           <h3>Live incident map</h3>
           <label class="filter-inline">Category <select id="map-category"><option value="">All categories</option></select></label>
         </div>
         <div class="mapframe tall"><div id="room-map-full" class="room-map tall"></div></div>
-        <div class="legend">
-          <span><i style="background:#00B050"></i>LOW</span>
-          <span><i style="background:#FFC000"></i>MEDIUM</span>
-          <span><i style="background:#FF0000"></i>HIGH</span>
-          <span><i class="extreme-pin" style="background:#000000"></i>EXTREME</span>
-          <span><i style="background:#f6f3ec;box-shadow:0 0 0 1px #0b3b2d"></i>Rating not filed</span>
-        </div>
+        <div class="legend" id="room-map-full-legend"></div>
+        <p class="map-shown" id="room-map-full-shown"></p>
         <p class="incident-detail" id="incident-detail">Select a pin to read the incident detail.</p>
       </section>
     </section>
 
     <section class="view" id="view-hormuz">
-      <section class="card mapcard tall hormuz-mapcard">
+      <section class="card mapcard tall hormuz-mapcard tint-map">
         <div class="phead">
           <h3>Strait of Hormuz</h3>
           <span class="meta" id="hormuz-meta">Live security incidents · last 3 months</span>
@@ -295,13 +284,8 @@
           <span class="meta" id="hormuz-range">Last 3 months</span>
         </div>
         <div class="mapframe tall"><div id="room-map-hormuz" class="room-map tall"></div></div>
-        <div class="legend" id="hormuz-legend">
-          <span><i style="background:#00B050"></i>LOW</span>
-          <span><i style="background:#FFC000"></i>MEDIUM</span>
-          <span><i style="background:#FF0000"></i>HIGH</span>
-          <span><i class="extreme-pin" style="background:#000000"></i>EXTREME</span>
-          <span><i style="background:#f6f3ec;box-shadow:0 0 0 1px #0b3b2d"></i>Rating not filed</span>
-        </div>
+        <div class="legend" id="hormuz-legend"></div>
+        <p class="map-shown" id="hormuz-shown"></p>
         <p class="incident-detail" id="hormuz-detail">Loading…</p>
       </section>
     </section>
@@ -589,6 +573,8 @@
     </div>
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/portal/map-pins.js" defer></script>
+  <script src="/static/portal/headlines-band.js" defer></script>
   <script src="/static/portal/operations.js" defer></script>
 </body>
 </html>
