@@ -11,6 +11,10 @@
     cuba: [[19.5, -85.2], [23.5, -73.8]],
     lebanon: [[33.05, 35.05], [34.70, 36.65]],
     uganda: [[-1.50, 29.50], [4.30, 35.10]],
+    kenya: [[-4.8, 33.8], [5.6, 41.95]],
+  };
+  const AREA_CENTRES = {
+    kenya: [0.6, 37.9],
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
@@ -18,17 +22,17 @@
 
   const FLAGS = {
     syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
-    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", hormuz: "🌊",
+    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", kenya: "🇰🇪", hormuz: "🌊",
   };
   const FLAG_FILES = {
     syria: ["sy"], dez: ["sy"], iraq: ["iq"], sudan: ["sd"], mali: ["ml", "ci"],
-    saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"],
+    saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"], kenya: ["ke"],
   };
   const TILE_FLAGS = {
     syria: "sy", dez: "sy", iraq: "iq", sudan: "sd", mali: "mlci",
-    saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug",
+    saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug", kenya: "ke",
   };
-  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "hormuz"];
+  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "hormuz"];
   const SECURITY_PIN_KINDS = /security|conflict|attack|clash|crime|protest|unrest|watch|incident|military/i;
   const state = {
     area: "all", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "",
@@ -363,7 +367,7 @@
 
   function primaryLiveArea(event) {
     const ids = (event && event.areas) || [];
-    const order = ["dez", "syria", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "hormuz", "me"];
+    const order = ["dez", "syria", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "hormuz", "me"];
     for (let index = 0; index < order.length; index += 1) {
       if (ids.indexOf(order[index]) >= 0) return order[index];
     }
@@ -406,6 +410,7 @@
         timestamp: event.timestamp || "",
         area: areaId,
         areaName: liveFeedAreaLabel(event),
+        location_precision: event.location_precision || "",
       });
     });
     return picked;
@@ -426,12 +431,13 @@
   function headlineTickerItemHtml(item) {
     const href = safeUrl(item.source_url);
     const areaHtml = item.areaName ? '<span class="ticker-area">' + escapeHtml(item.areaName) + "</span>" : "";
+    const precisionHtml = item.location_precision ? '<span class="ticker-area">' + escapeHtml(item.location_precision) + "</span>" : "";
     const titleText = item.title || item.summary || "";
     const titleHtml = href
       ? '<a class="ticker-title" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(titleText) + "</a>"
       : '<span class="ticker-title">' + escapeHtml(titleText) + "</span>";
     return '<span class="ticker-item is-live"><span class="ticker-badge live-feed">LIVE FEED</span>' +
-      areaHtml + titleHtml + severityPillHtml(item.rating) + "</span>";
+      areaHtml + precisionHtml + titleHtml + severityPillHtml(item.rating) + "</span>";
   }
 
   function bindTickerPause(root) {
@@ -699,6 +705,7 @@
       if (id === "room-map-hormuz") return;
       const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
       map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      if (state.area === "kenya") map.setView(AREA_CENTRES.kenya, map.getZoom(), { animate: false });
     };
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(refresh).observe(node);
@@ -827,6 +834,7 @@
     const fit = function () {
       map.invalidateSize();
       map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      if (state.area === "kenya") map.setView(AREA_CENTRES.kenya, map.getZoom(), { animate: false });
     };
     fit();
     setTimeout(fit, 80);
@@ -979,6 +987,7 @@
           map.invalidateSize();
           const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
           map.fitBounds(bounds, { padding: [18, 18], maxZoom: 8 });
+          if (state.area === "kenya") map.setView(AREA_CENTRES.kenya, map.getZoom(), { animate: false });
         }, delay);
       });
     }
