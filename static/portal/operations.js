@@ -14,7 +14,7 @@
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
-  const RING_TEXT = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#F3F7F5" };
+  const RING_TEXT = { LOW: "#04130d", MEDIUM: "#04130d", HIGH: "#FF0000", EXTREME: "#ffffff" };
 
   const FLAGS = {
     syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
@@ -266,15 +266,16 @@
     progress.style.strokeDashoffset = String(circumference - circumference * fraction);
     const stroke = RING_COLOUR[rating] || "#93ABA1";
     progress.style.stroke = stroke;
-    progress.style.filter = rating === "EXTREME" ? "none" : "";
+    progress.style.filter = "none";
     const outline = $("ring-outline");
     if (outline) {
       outline.style.strokeDashoffset = String(circumference - circumference * fraction);
       outline.style.opacity = rating === "EXTREME" ? "1" : "0";
     }
     $("ring-level").textContent = ratingLabel(rating);
-    $("ring-level").style.color = RING_TEXT[rating] || "#F3F7F5";
-    $("ring-level").classList.toggle("extreme", rating === "EXTREME");
+    $("ring-level").style.color = "";
+    $("ring-level").className = "lvl " + (rating || "NONE") + (rating === "EXTREME" ? " extreme" : "");
+    renderCountryMasthead(rating);
     $("ring-score").textContent = "";
     if ($("ring-score-line")) $("ring-score-line").textContent = data.score_note || "";
     if ($("ring-flag")) $("ring-flag").innerHTML = flagMarkup(selectedArea());
@@ -614,15 +615,15 @@
   function pinIcon(kind, rating) {
     const level = String(rating || "").toUpperCase();
     const rated = RING_COLOUR[level] ? " rated " + level : "";
-    return L.divIcon({ className: "ops-pin " + kind + rated, html: "<span></span>", iconSize: [14, 14], iconAnchor: [7, 7] });
+    return L.divIcon({ className: "ops-pin " + kind + rated, html: "<span></span>", iconSize: [16, 16], iconAnchor: [8, 8] });
   }
   function ensureMap(id) {
     if (state.maps[id] || typeof L === "undefined") return state.maps[id];
-    const map = L.map(id, { zoomControl: false, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    const map = L.map(id, { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(map);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(map);
     map.verified = L.layerGroup().addTo(map);
@@ -698,6 +699,7 @@
     if ($("hormuz-count")) $("hormuz-count").textContent = (payload.count || 0) + ((payload.count === 1) ? " incident" : " incidents");
     if ($("hormuz-range")) $("hormuz-range").textContent = "Last 3 months · " + (payload.from || "") + " to " + (payload.to || "");
     if ($("hormuz-meta")) $("hormuz-meta").textContent = "Live security incidents · last 3 months";
+    if ($("hormuz-detail")) $("hormuz-detail").textContent = "Select a pin to read the incident detail.";
     const fit = function () {
       map.invalidateSize();
       map.setView(payload.center || [26.55, 56.25], payload.zoom || 8);
@@ -850,6 +852,71 @@
     renderSectionRings();
   }
 
+  function renderCountryMasthead(rating) {
+    const name = $("country-masthead-name");
+    const flag = $("country-masthead-flag");
+    const line = $("country-masthead-rating");
+    if (!name || !flag || !line) return;
+    name.textContent = areaDisplayName();
+    const code = TILE_FLAGS[selectedArea()];
+    if (code) {
+      flag.hidden = false;
+      flag.src = "/static/portal/flags/" + code + ".webp";
+      flag.alt = "";
+    } else if (selectedArea() === "me" || selectedArea() === "hormuz") {
+      flag.hidden = false;
+      flag.src = selectedArea() === "me" ? "/static/portal/maps/middle-east.svg" : "/static/portal/maps/hormuz.svg";
+    } else {
+      flag.hidden = true;
+    }
+    line.innerHTML = '<span class="risk-level ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>" + riskGraphHtml(rating);
+  }
+
+  function markSectionInView() {
+    const screen = $("country-screen");
+    if (!screen || screen.hidden) return;
+    const rings = $("section-rings");
+    const stickyBottom = rings ? rings.getBoundingClientRect().bottom : 120;
+    const sections = Array.from(screen.querySelectorAll("[data-section]")).filter(function (node) {
+      return !node.hidden && node.getClientRects().length;
+    });
+    let current = state.section;
+    let best = 0;
+    sections.forEach(function (node) {
+      const rect = node.getBoundingClientRect();
+      const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, stickyBottom);
+      if (visible > best) {
+        best = visible;
+        current = node.dataset.section;
+      }
+    });
+    if (current) state.section = current;
+    document.querySelectorAll("#section-rings [data-section-tab]").forEach(function (button) {
+      button.classList.toggle("is-active", button.dataset.sectionTab === state.section);
+    });
+    revealActiveSectionTab();
+  }
+
+  function revealActiveSectionTab() {
+    const rings = $("section-rings");
+    const active = rings && rings.querySelector(".section-ring.is-active");
+    if (!rings || !active) return;
+    const left = active.offsetLeft;
+    const right = left + active.offsetWidth;
+    if (left < rings.scrollLeft + 8) rings.scrollLeft = Math.max(0, left - 12);
+    else if (right > rings.scrollLeft + rings.clientWidth - 8) rings.scrollLeft = right - rings.clientWidth + 12;
+  }
+
+  function hideEmptyPanels() {
+    document.querySelectorAll("#country-screen .card, #country-screen .forecast-strip, #country-screen .day-forecast, #country-screen .journey-site").forEach(function (panel) {
+      const text = (panel.textContent || "").replace(/\s+/g, " ").trim();
+      const empty = !text
+        || (/No forecast data filed yet/i.test(text) && !panel.querySelector(".week-day, .day-card"))
+        || (/^No (journey|sourced|matching|filed|current)/i.test(text) && text.length < 90);
+      panel.classList.toggle("is-empty-panel", empty && !panel.querySelector(".room-map, .vital, img, svg, canvas"));
+    });
+  }
+
   function renderSectionRings() {
     const root = $("section-rings");
     if (!root) return;
@@ -905,11 +972,11 @@
     const lazy = index >= 4 ? ' loading="lazy"' : ' loading="eager"';
     if (id === "me" || id === "hormuz") {
       const src = id === "me" ? "/static/portal/maps/middle-east.svg" : "/static/portal/maps/hormuz.svg";
-      return '<img class="tile-flag tile-map-img" src="' + src + '" width="640" height="640" alt="" decoding="async"' + lazy + ">";
+      return '<img class="tile-flag tile-map-img" src="' + src + '" width="640" height="800" alt="" decoding="async"' + lazy + ">";
     }
     const code = TILE_FLAGS[id];
     if (!code) return "";
-    return '<img class="tile-flag cloth" src="/static/portal/flags/' + code + '.webp" srcset="/static/portal/flags/' + code + '-sm.webp 360w, /static/portal/flags/' + code + '.webp 640w" sizes="(max-width: 860px) 46vw, (max-width: 1100px) 30vw, 280px" width="640" height="640" alt="" decoding="async"' + lazy + ">";
+    return '<img class="tile-flag cloth" src="/static/portal/flags/' + code + '.webp" srcset="/static/portal/flags/' + code + '-sm.webp 360w, /static/portal/flags/' + code + '.webp 640w" sizes="(max-width: 860px) 46vw, (max-width: 1100px) 30vw, 280px" width="640" height="800" alt="" decoding="async"' + lazy + ">";
   }
 
   function riskGraphHtml(rating) {
@@ -1434,14 +1501,6 @@
 
   function revealCountryRating() {
     window.scrollTo(0, 0);
-    const level = $("ring-level");
-    const hero = $("section-vitals");
-    if (!level || !hero) return;
-    const box = level.getBoundingClientRect();
-    const viewH = (window.visualViewport && window.visualViewport.height) || document.documentElement.clientHeight || window.innerHeight;
-    if (box.top < 72 || box.bottom > viewH - 72) {
-      hero.scrollIntoView({ block: "start" });
-    }
   }
 
   function renderPicture() {
@@ -1481,6 +1540,8 @@
     renderPulse();
     renderLists();
     renderOperational();
+    hideEmptyPanels();
+    markSectionInView();
     if (payload.demonstration) {
       $("staff-demo").textContent = payload.demonstration.staff_tracking.detail;
       $("journey-demo").textContent = payload.demonstration.journey_monitoring.detail;
@@ -2003,6 +2064,7 @@
   }
   syncCountryReportTabs();
   updateRequestFee();
+  window.addEventListener("scroll", markSectionInView, { passive: true });
   tickClocks();
   setInterval(tickClocks, 1000);
   load();

@@ -421,24 +421,26 @@
     }
   }
 
-  function pinIcon(kind) {
+  function pinIcon(kind, rating) {
     const pulse = reducedMotion() ? "" : " pulse";
+    const level = canonicalRating(rating);
+    const rated = level ? " rated " + level : "";
     return L.divIcon({
-      className: "ops-pin " + kind + pulse,
+      className: "ops-pin " + kind + rated + pulse,
       html: "<span></span>",
-      iconSize: [14, 14],
-      iconAnchor: [7, 7],
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
     });
   }
 
   function ensureMap() {
     if (state.map || typeof L === "undefined") return;
-    state.map = L.map("ops-map", { zoomControl: false, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    state.map = L.map("ops-map", { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
       attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(state.map);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
       attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(state.map);
@@ -463,7 +465,7 @@
         const key = pin.lat + "," + pin.lng + "," + pin.label;
         if (seen[key]) return;
         seen[key] = true;
-        const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified"), title: pin.label });
+        const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified", pin.rating), title: pin.label });
         marker.bindPopup(
           "<strong>" + escapeHtml(pin.label) + "</strong><br>Verified desk finding<br>" +
           escapeHtml(pin.detail || "") + "<br>" + escapeHtml(pin.kind || "")
@@ -474,7 +476,7 @@
     const live = ((state.payload && state.payload.live) || {}).events || [];
     live.forEach((event) => {
       if (!matchArea((event && event.areas) || []) || event.lat == null || event.lng == null) return;
-      const marker = L.marker([event.lat, event.lng], { icon: pinIcon("unverified"), title: event.title });
+      const marker = L.marker([event.lat, event.lng], { icon: pinIcon("unverified", event.rating || event.severity), title: event.title });
       marker.bindPopup(
         "<strong>" + escapeHtml(event.place || event.country) + "</strong><br>Unverified reported event<br>" +
         escapeHtml(event.title)
@@ -522,13 +524,12 @@
     const payload = state.payload || {};
     const stale = !!payload.stale;
     els.live.dataset.state = stale ? "stale" : "live";
-    els.liveLabel.textContent = stale ? "Stale" : "Live";
+    els.liveLabel.textContent = stale ? "Desk" : "Live";
     const deskStampRaw = (payload.snapshot && (payload.snapshot.as_of || payload.snapshot.updated_at)) || "";
     const deskStamp = deskStampRaw ? new Date(deskStampRaw).toLocaleString("en-GB", { timeZone: "Europe/London", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " UK" : "";
     const liveStamp = (payload.live && (payload.live.last_polled_at_uk || payload.live.last_polled_at)) || "";
-    els.updated.textContent = "Last updated: " + (payload.generated_at_uk || "waiting") +
-      (deskStamp ? " · Desk snapshot " + deskStamp : "") +
-      (liveStamp ? " · Live feed " + liveStamp : "");
+    els.updated.textContent = "Updated " + (payload.generated_at_uk || "waiting");
+    els.updated.title = [deskStamp ? "Desk snapshot " + deskStamp : "", liveStamp ? "Live feed " + liveStamp : ""].filter(Boolean).join(" · ");
     if (stale) {
       const reasons = [];
       if (payload.desk_stale) reasons.push("desk snapshot");
@@ -587,11 +588,11 @@
     const lazy = index >= 4 ? ' loading="lazy"' : ' loading="eager"';
     if (id === "me" || id === "hormuz") {
       const src = id === "me" ? "/static/portal/maps/middle-east.svg" : "/static/portal/maps/hormuz.svg";
-      return '<img class="tile-flag tile-map-img" src="' + src + '" width="640" height="640" alt="" decoding="async"' + lazy + ">";
+      return '<img class="tile-flag tile-map-img" src="' + src + '" width="640" height="800" alt="" decoding="async"' + lazy + ">";
     }
     const code = TILE_FLAGS[id];
     if (!code) return "";
-    return '<img class="tile-flag cloth" src="/static/portal/flags/' + code + '.webp" srcset="/static/portal/flags/' + code + '-sm.webp 360w, /static/portal/flags/' + code + '.webp 640w" sizes="(max-width: 860px) 46vw, (max-width: 1100px) 30vw, 280px" width="640" height="640" alt="" decoding="async"' + lazy + ">";
+    return '<img class="tile-flag cloth" src="/static/portal/flags/' + code + '.webp" srcset="/static/portal/flags/' + code + '-sm.webp 360w, /static/portal/flags/' + code + '.webp 640w" sizes="(max-width: 860px) 46vw, (max-width: 1100px) 30vw, 280px" width="640" height="800" alt="" decoding="async"' + lazy + ">";
   }
 
   function riskGraphHtml(rating) {
@@ -742,6 +743,8 @@
     if (journeyRoot) {
       const journey = area.journey || {};
       const sites = area.sites || [];
+      const filed = Boolean(journey.primary_airport || journey.notam_status || (journey.hospitals || []).length || (journey.emergency_contacts || []).length || sites.length);
+      journeyRoot.classList.toggle("hidden", state.area === "all" || !filed);
       journeyRoot.innerHTML = '<div class="panel-head"><h2>Journey and site check</h2></div>' +
         (!(journey.primary_airport || journey.notam_status || (journey.hospitals || []).length || (journey.emergency_contacts || []).length || sites.length)
           ? "<p>No journey or site check has been filed for this country.</p>"

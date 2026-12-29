@@ -583,8 +583,7 @@ def format_uk_time(value: str | None) -> str:
     if parsed is None:
         return ""
     local = parsed.astimezone(UK_TZ)
-    zone = local.tzname() or "GMT"
-    return local.strftime(f"%d %b %Y, %H:%M {zone}")
+    return local.strftime("%d %b %Y, %H:%M UK")
 
 
 def format_damascus_time(value: str | None) -> str:

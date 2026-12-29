@@ -109,6 +109,13 @@
       </section>
       </div>
       <div id="country-screen" hidden>
+      <header class="country-masthead" id="country-masthead">
+        <img id="country-masthead-flag" alt="">
+        <div>
+          <h1 id="country-masthead-name">Country</h1>
+          <div class="tile-rating" id="country-masthead-rating"></div>
+        </div>
+      </header>
       <div class="country-toolbar">
         <button class="btn" type="button" id="back-to-countries">Back to all countries</button>
         <div class="freshness-row" id="country-freshness"></div>
@@ -127,7 +134,7 @@
               </defs>
               <circle cx="125" cy="125" r="92" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="14"/>
               <circle id="ring-outline" cx="125" cy="125" r="92" fill="none" stroke="#F3F7F5" stroke-width="18" stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="578" transform="rotate(-90 125 125)" opacity="0"/>
-              <circle id="ring-progress" cx="125" cy="125" r="92" fill="none" stroke="#FF0000" filter="url(#glow)" stroke-width="14" stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="578" transform="rotate(-90 125 125)"/>
+              <circle id="ring-progress" cx="125" cy="125" r="92" fill="none" stroke="#FF0000" stroke-width="14" stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="578" transform="rotate(-90 125 125)"/>
             </svg>
             <div class="ringcenter">
               <div class="flag" id="ring-flag" aria-hidden="true"></div>
@@ -173,7 +180,11 @@
           </div>
           <div class="mapframe"><div id="room-map" class="room-map"></div></div>
           <div class="legend">
-            <span><i style="background:#34D399"></i>Verified security incident</span>
+            <span><i style="background:#00B050"></i>LOW</span>
+            <span><i style="background:#FFC000"></i>MEDIUM</span>
+            <span><i style="background:#FF0000"></i>HIGH</span>
+            <span><i class="extreme-pin" style="background:#000000"></i>EXTREME</span>
+            <span><i style="background:#f6f3ec;box-shadow:0 0 0 1px #0b3b2d"></i>Rating not filed</span>
           </div>
         </section>
         <section class="card watch">
@@ -262,6 +273,13 @@
           <label class="filter-inline">Category <select id="map-category"><option value="">All categories</option></select></label>
         </div>
         <div class="mapframe tall"><div id="room-map-full" class="room-map tall"></div></div>
+        <div class="legend">
+          <span><i style="background:#00B050"></i>LOW</span>
+          <span><i style="background:#FFC000"></i>MEDIUM</span>
+          <span><i style="background:#FF0000"></i>HIGH</span>
+          <span><i class="extreme-pin" style="background:#000000"></i>EXTREME</span>
+          <span><i style="background:#f6f3ec;box-shadow:0 0 0 1px #0b3b2d"></i>Rating not filed</span>
+        </div>
         <p class="incident-detail" id="incident-detail">Select a pin to read the incident detail.</p>
       </section>
     </section>
@@ -281,8 +299,8 @@
           <span><i style="background:#00B050"></i>LOW</span>
           <span><i style="background:#FFC000"></i>MEDIUM</span>
           <span><i style="background:#FF0000"></i>HIGH</span>
-          <span><i style="background:#000000;box-shadow:0 0 0 1px #F3F7F5"></i>EXTREME</span>
-          <span><i style="background:#34D399"></i>Verified security incident</span>
+          <span><i class="extreme-pin" style="background:#000000"></i>EXTREME</span>
+          <span><i style="background:#f6f3ec;box-shadow:0 0 0 1px #0b3b2d"></i>Rating not filed</span>
         </div>
         <p class="incident-detail" id="hormuz-detail">Loading…</p>
       </section>
