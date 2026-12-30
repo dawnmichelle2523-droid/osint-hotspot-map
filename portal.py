@@ -10,6 +10,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -50,7 +51,12 @@ def _html(name: str) -> Response:
     path = PAGES / name
     if not path.is_file():
         abort(404)
-    response = Response(path.read_bytes(), mimetype="text/html; charset=utf-8")
+    markup = path.read_text(encoding="utf-8")
+    user = portal_auth.current_user() or {}
+    user_id = html.escape(str(user.get("id") or ""), quote=True)
+    if user_id and "<body " in markup:
+        markup = markup.replace("<body ", '<body data-portal-user="' + user_id + '" ', 1)
+    response = Response(markup, mimetype="text/html; charset=utf-8")
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -382,12 +388,16 @@ def operations_room_payload() -> Response:
     tenant = (user or {}).get("tenant") or "emerald"
     if (user or {}).get("role") == "admin":
         tenant = (request.args.get("tenant") or tenant or "emerald").strip().lower()
+    started = time.perf_counter()
     payload = portal_ops_room.room_payload(tenant)
+    room_ms = (time.perf_counter() - started) * 1000
+    mark = time.perf_counter()
     payload["client_directory"] = portal_clients.directory_payload(tenant)
     payload["country_slots"] = portal_clients.country_report_slots(
         tenant, documents=((payload.get("library") or {}).get("documents") or None)
     )
     payload["proposals"] = portal_proposals.list_proposals(tenant)
+    library_ms = (time.perf_counter() - mark) * 1000
     try:
         scope = portal_ops_home.viewer_scope(user, tenant, request.args.get("client") or "")
         payload = portal_ops_home.apply_scope(payload, scope, tenant)
@@ -397,6 +407,10 @@ def operations_room_payload() -> Response:
         payload["client_switcher"] = portal_clients.directory_payload(tenant)
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
+    total_ms = (time.perf_counter() - started) * 1000
+    response.headers["Server-Timing"] = (
+        f"room;dur={room_ms:.1f}, library;dur={library_ms:.1f}, total;dur={total_ms:.1f}"
+    )
     return response
 
 
@@ -1075,9 +1089,18 @@ def _ops_dashboard_payload() -> Response:
     tenant = (request.args.get("tenant") or user.get("tenant") or "emerald").strip().lower()
     if portal_config.get_tenant(tenant) is None:
         return jsonify({"ok": False, "message": "Unknown tenant."}), 400
-    payload = portal_ops_home.enrich_dashboard(portal_ops.dashboard_payload(tenant), tenant)
+    started = time.perf_counter()
+    dashboard = portal_ops.dashboard_payload(tenant)
+    dash_ms = (time.perf_counter() - started) * 1000
+    mark = time.perf_counter()
+    payload = portal_ops_home.enrich_dashboard(dashboard, tenant)
+    enrich_ms = (time.perf_counter() - mark) * 1000
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
+    total_ms = (time.perf_counter() - started) * 1000
+    response.headers["Server-Timing"] = (
+        f"dashboard;dur={dash_ms:.1f}, enrich;dur={enrich_ms:.1f}, total;dur={total_ms:.1f}"
+    )
     return response
 
 

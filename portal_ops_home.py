@@ -592,6 +592,7 @@ def viewer_scope(user: dict[str, Any] | None, tenant: str, requested_client: str
                 area_ids.append(area_id)
     return {
         "role": role,
+        "user_id": str(actor.get("id") or ""),
         "operator": operator,
         "linked_client": linked,
         "client_slug": client["slug"] if client else "",
@@ -648,6 +649,7 @@ def apply_scope(payload: dict[str, Any], scope: dict[str, Any], tenant: str) -> 
         "client_slug": scope.get("client_slug") or "",
         "client": scope.get("client"),
         "area_ids": list(scope.get("area_ids") or []),
+        "user_id": str((scope.get("user_id") or "")),
     }
     client = scope.get("client")
     area_ids = list(scope.get("area_ids") or [])

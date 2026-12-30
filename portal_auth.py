@@ -68,7 +68,7 @@ def seed_accounts() -> dict[str, Any]:
     Existing accounts keep the password already stored. Environment passwords
     are used only when the account does not yet exist.
     """
-    portal_store.refresh_from_blob()
+    portal_store.refresh_from_blob(force=True)
     created = {"admin": None, "demo": None}
     admin_email = (os.environ.get("PORTAL_ADMIN_EMAIL") or "").strip().lower()
     admin_password = os.environ.get("PORTAL_ADMIN_PASSWORD") or ""
@@ -123,7 +123,7 @@ def current_user() -> dict[str, Any] | None:
 
 
 def authenticate(email: str, password: str, tenant: str | None = None) -> dict[str, Any] | None:
-    portal_store.refresh_from_blob()
+    portal_store.refresh_from_blob(force=True)
     email_key = (email or "").strip().lower()
     if not email_key or not password:
         return None

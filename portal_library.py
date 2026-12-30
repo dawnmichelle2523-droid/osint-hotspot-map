@@ -286,7 +286,7 @@ def list_documents(
     month: str | None = None,
     governorate: str | None = None,
     include_governorates: bool = False,
-    limit: int = 1000,
+    limit: int = 5000,
     offset: int = 0,
 ) -> list[dict[str, Any]]:
     portal_store.refresh_from_blob()
@@ -390,7 +390,7 @@ def store_direct_upload(metadata: dict[str, Any], payload: bytes, created_by: st
             "Direct uploads must be 4 MB or smaller. Use the chunked upload API for larger files.",
             413,
         )
-    portal_store.refresh_from_blob()
+    portal_store.refresh_from_blob(force=True)
     return _store_document(metadata, payload, created_by)
 
 
@@ -404,7 +404,7 @@ def start_chunked_upload(metadata: dict[str, Any], *, size_bytes: int, chunk_cou
         chunk_count = expected
     if chunk_count != expected:
         raise LibraryError(f"chunk_count must be {expected} for a {size_bytes} byte file.")
-    portal_store.refresh_from_blob()
+    portal_store.refresh_from_blob(force=True)
     upload_id = uuid.uuid4().hex
     stored_meta = dict(metadata)
     stored_meta["size_bytes"] = size_bytes
@@ -420,7 +420,7 @@ def start_chunked_upload(metadata: dict[str, Any], *, size_bytes: int, chunk_cou
 
 
 def store_chunk(upload_id: str, index: int, payload: bytes) -> dict[str, Any]:
-    portal_store.refresh_from_blob()
+    portal_store.refresh_from_blob(force=True)
     upload = portal_store.get_library_upload(upload_id)
     if upload is None:
         raise LibraryError("That upload session was not found.", 404)
@@ -451,7 +451,7 @@ def store_chunk(upload_id: str, index: int, payload: bytes) -> dict[str, Any]:
 
 
 def complete_chunked_upload(upload_id: str, created_by: str) -> dict[str, Any]:
-    portal_store.refresh_from_blob()
+    portal_store.refresh_from_blob(force=True)
     upload = portal_store.get_library_upload(upload_id)
     if upload is None:
         raise LibraryError("That upload session was not found.", 404)

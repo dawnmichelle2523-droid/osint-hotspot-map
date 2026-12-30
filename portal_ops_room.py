@@ -1023,9 +1023,10 @@ def list_showcase_documents(
         import portal_proposals
 
         linked = portal_proposals.linked_document_ids(tenant)
+    hidden = portal_store.hidden_library_ids(tenant)
     visible = []
     for item in documents:
-        if not document_visible(item, tenant):
+        if not item or item.get("id") in hidden:
             continue
         doc_type_key = _text(item.get("doc_type"), 40).lower()
         if reports_only and (doc_type_key in {"proposal", "rfq"} or item.get("id") in linked):

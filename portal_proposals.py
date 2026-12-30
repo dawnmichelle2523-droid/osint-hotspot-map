@@ -183,18 +183,29 @@ def ensure_seeded(tenant: str = "emerald") -> list[dict[str, Any]]:
     return portal_store.list_ops_room_proposals(tenant)
 
 
-def _public_document(tenant: str, raw: dict[str, Any]) -> dict[str, Any]:
+def _documents_by_id(tenant: str) -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = {}
+    for item in document_library.list_documents(tenant, include_governorates=True, limit=5000):
+        document_id = str(item.get("id") or "")
+        if document_id:
+            found[document_id] = item
+    return found
+
+
+def _public_document(tenant: str, raw: dict[str, Any], documents: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     document_id = raw.get("document_id") or ""
     view_id = raw.get("view_document_id") or ""
     linked = None
     view = None
+    lookup = documents if documents is not None else _documents_by_id(tenant)
+    hidden = portal_store.hidden_library_ids(tenant)
     if document_id:
-        document = document_library.get_document(document_id)
-        if document and document.get("tenant") == tenant and portal_ops_room.document_visible(document, tenant):
+        document = lookup.get(document_id)
+        if document and document.get("tenant") == tenant and document.get("id") not in hidden:
             linked = portal_ops_room.showcase_document(document)
     if view_id:
-        document = document_library.get_document(view_id)
-        if document and document.get("tenant") == tenant and portal_ops_room.document_visible(document, tenant):
+        document = lookup.get(view_id)
+        if document and document.get("tenant") == tenant and document.get("id") not in hidden:
             view = portal_ops_room.showcase_document(document)
     open_target = view or linked
     return {
@@ -209,9 +220,10 @@ def _public_document(tenant: str, raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _public_item(tenant: str, raw: dict[str, Any]) -> dict[str, Any]:
+def _public_item(tenant: str, raw: dict[str, Any], documents: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     item = dict(raw)
-    documents = [_public_document(tenant, doc) for doc in raw.get("documents") or [] if isinstance(doc, dict)]
+    documents_out = [_public_document(tenant, doc, documents) for doc in raw.get("documents") or [] if isinstance(doc, dict)]
+    documents = documents_out
     item["documents"] = documents
     item["document_ids"] = [doc["document_id"] for doc in documents if doc.get("document_id")]
     categories: dict[str, list[dict[str, Any]]] = {}
@@ -237,9 +249,10 @@ def _public_item(tenant: str, raw: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
-def public_proposal(tenant: str, raw: dict[str, Any]) -> dict[str, Any]:
-    item = _public_item(tenant, raw)
-    item["items"] = [_public_item(tenant, child) for child in raw.get("items") or [] if isinstance(child, dict)]
+def public_proposal(tenant: str, raw: dict[str, Any], documents: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    lookup = documents if documents is not None else _documents_by_id(tenant)
+    item = _public_item(tenant, raw, lookup)
+    item["items"] = [_public_item(tenant, child, lookup) for child in raw.get("items") or [] if isinstance(child, dict)]
     if item["items"]:
         item["documents_to_follow"] = False
         item["follow_message"] = ""
@@ -247,7 +260,8 @@ def public_proposal(tenant: str, raw: dict[str, Any]) -> dict[str, Any]:
 
 
 def list_proposals(tenant: str = "emerald") -> list[dict[str, Any]]:
-    return [public_proposal(tenant, item) for item in ensure_seeded(tenant)]
+    documents = _documents_by_id(tenant)
+    return [public_proposal(tenant, item, documents) for item in ensure_seeded(tenant)]
 
 
 def get_proposal(tenant: str, slug: str) -> dict[str, Any] | None:
@@ -272,6 +286,7 @@ def _validate_documents(tenant: str, item: dict[str, Any]) -> None:
 
 
 def save_proposal(tenant: str, raw: dict[str, Any]) -> dict[str, Any]:
+    portal_store.refresh_from_blob(force=True)
     if portal_config.get_tenant(tenant) is None:
         raise ProposalError("Unknown tenant.")
     slug = _slug(raw.get("slug") or raw.get("id") or raw.get("title"))

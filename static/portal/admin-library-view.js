@@ -53,6 +53,14 @@ async function renderPdf(bytes) {
   await renderPdfPages(pdfjsLib, bytes);
 }
 
+function clearPortalCaches() {
+  try {
+    Object.keys(sessionStorage).forEach(function (key) {
+      if (key.indexOf("emerald-ops-cache:") === 0 || key.indexOf("emerald-gov-docs:") === 0) sessionStorage.removeItem(key);
+    });
+  } catch (err) {}
+}
+
 function applyViewerBackLink() {
   const from = new URLSearchParams(location.search).get("from") || "";
   const back = document.getElementById("viewer-back");
@@ -62,6 +70,8 @@ function applyViewerBackLink() {
 }
 
 async function openViewer() {
+  const signOut = document.getElementById("viewer-sign-out");
+  if (signOut) signOut.addEventListener("click", clearPortalCaches);
   applyViewerBackLink();
   const documentId = documentIdFromPath();
   const status = document.getElementById("viewer-status");
