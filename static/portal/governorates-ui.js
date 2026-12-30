@@ -129,9 +129,36 @@
     return Math.abs(lat).toFixed(2) + (lat >= 0 ? " N" : " S") + ", " + Math.abs(lng).toFixed(2) + (lng >= 0 ? " E" : " W");
   }
 
+  function damascusTime(value) {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      const day = new Date(text + "T00:00:00Z");
+      if (Number.isNaN(day.getTime())) return "";
+      return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(day);
+    }
+    const date = new Date(text);
+    if (Number.isNaN(date.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Damascus",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+    const pick = function (type) {
+      const found = parts.find(function (part) { return part.type === type; });
+      return found ? found.value : "";
+    };
+    const hour = pick("hour") === "24" ? "00" : pick("hour");
+    return pick("day") + " " + pick("month") + " " + pick("year") + ", " + hour + "." + pick("minute");
+  }
+
   function incidentMeta(item) {
     const bits = [];
-    const when = item.timestamp || item.date || item.when || "";
+    const when = damascusTime(item.timestamp || item.date || item.when || "");
     const place = item.place || item.location_name || item.location || "";
     if (when) bits.push(when);
     if (place) bits.push(place);

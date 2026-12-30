@@ -1002,7 +1002,7 @@
     screen.setAttribute("data-focus", focus || "overview");
     renderFlashPin();
     const target = sectionTarget(state.section);
-    if (target && !state.governorate) {
+    if (target && target.id !== "country-screen" && !state.governorate) {
       target.classList.remove("is-empty-panel", "hidden");
       target.hidden = false;
       target.classList.add("is-section-lit");
