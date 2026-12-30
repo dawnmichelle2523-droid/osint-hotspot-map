@@ -785,3 +785,6 @@ html,body.ops-body,body.ops-room{height:auto;min-height:100%}
   .starlink-panel h2{font-size:24px}
   .starlink-answers,.starlink-minis{grid-template-columns:1fr}
 }
+.pdf-zoom{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.pdf-page-slot{margin:0 auto 12px;background:#fff;border-radius:12px}
+.pdf-viewer-pages{touch-action:pan-x pan-y}

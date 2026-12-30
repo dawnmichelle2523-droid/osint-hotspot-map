@@ -38,9 +38,10 @@
 .library-empty { padding: 28px; text-align: center; color: var(--muted); }
 .library-viewer { padding: 18px; margin: 0 0 24px; }
 .library-viewer-pages { display: grid; gap: 16px; margin-top: 12px; }
-.library-viewer-page {
-  display: block; width: 100%; height: auto; background: #fff;
-  border: 1px solid var(--line); border-radius: 12px;
+.library-viewer-pages{overflow:auto}
+.library-viewer-page,.pdf-page-canvas{
+  display:block;width:auto;max-width:none;height:auto;background:#fff;
+  border:1px solid var(--line);border-radius:12px;
 }
 @media (max-width: 900px) {
   .library-filters { grid-template-columns: 1fr 1fr; }
