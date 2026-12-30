@@ -341,7 +341,7 @@ body.compliance-open #ops-briefs{display:none!important}
 .briefs-section{margin:4px 0 14px;padding:14px;background:#fff;border:1px solid var(--hair);border-radius:6px}
 .briefs-section h2{margin:0 0 10px;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-size:28px;font-weight:500;color:#0b3b2d}
 .country-report-tabs{display:flex;gap:8px;flex-wrap:wrap;overflow:visible;padding:0}
-.country-report-tabs .chip{flex:0 0 auto;white-space:nowrap;min-height:40px;padding:8px 12px;border:1px solid #0b5a41;border-radius:4px;background:#fff;color:#0b3b2d;font-weight:600}
+.country-report-tabs .chip{flex:0 1 auto;white-space:normal;text-align:center;line-height:1.25;max-width:100%;min-height:40px;padding:8px 12px;border:1px solid #0b5a41;border-radius:4px;background:#fff;color:#0b3b2d;font-weight:600}
 .country-report-tabs .chip.is-active{background:#0b5a41;color:#fff;border-color:#0b5a41}
 #briefs-back,#ops-briefs-back{margin:10px 0 0}
 #briefs-panel,#ops-briefs-list{margin-top:12px}

@@ -1088,6 +1088,20 @@
     return String(Number(match[3])) + " " + month + " " + match[1];
   }
 
+  function opsCountryReportTabLabel(kind) {
+    if (state.area === "dez") {
+      if (kind === "risk assessment") return "Deir ez-Zor Threat and Risk Assessment";
+      if (kind === "weekly") return "Deir ez-Zor Weekly";
+      if (kind === "monthly") return "Deir ez-Zor Monthly";
+      return "Deir ez-Zor Daily";
+    }
+    const name = (areaData(state.area) && areaData(state.area).name) || state.area;
+    if (kind === "risk assessment") return name + " Country Threat and Risk Assessment";
+    if (kind === "weekly") return name + " Weekly Brief";
+    if (kind === "monthly") return name + " Monthly Brief";
+    return name + " Daily Brief";
+  }
+
   function renderOpsBriefs() {
     const mastName = document.getElementById("ops-country-name");
     const mastRating = document.getElementById("ops-country-rating");
@@ -1103,12 +1117,7 @@
     }
     document.querySelectorAll("#ops-brief-tabs .chip").forEach(function (chip) {
       chip.classList.toggle("is-active", open && chip.dataset.countryReport === state.countryReport);
-      if (state.area === "dez" && chip.dataset.countryReport !== "risk assessment") {
-        const word = chip.dataset.countryReport === "weekly" ? "Weekly" : chip.dataset.countryReport === "monthly" ? "Monthly" : "Daily";
-        chip.textContent = "Deir ez-Zor " + word;
-      } else if (chip.dataset.countryReport === "daily") chip.textContent = "Daily briefs";
-      else if (chip.dataset.countryReport === "weekly") chip.textContent = "Weekly briefs";
-      else if (chip.dataset.countryReport === "monthly") chip.textContent = "Monthly briefs";
+      chip.textContent = opsCountryReportTabLabel(chip.dataset.countryReport);
     });
     const back = document.getElementById("ops-briefs-back");
     const list = document.getElementById("ops-briefs-list");
@@ -1145,18 +1154,6 @@
     }).sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
-    if (state.area === "dez" && kind !== "risk assessment") {
-      document.querySelectorAll("#ops-brief-tabs .chip").forEach(function (chip) {
-        if (chip.dataset.countryReport === "risk assessment") return;
-        const word = chip.dataset.countryReport === "weekly" ? "Weekly" : chip.dataset.countryReport === "monthly" ? "Monthly" : "Daily";
-        const count = state.briefDocs.filter(function (item) {
-          if (briefType(item.doc_type) !== chip.dataset.countryReport) return false;
-          const gov = String(item.governorate || "").toLowerCase();
-          return briefRegion(item.region) === "deir ez-zor" || gov === "deir-ez-zor";
-        }).length;
-        chip.textContent = "Deir ez-Zor " + word + " - " + count;
-      });
-    }
     list.innerHTML = docs.length
       ? (state.area === "dez" && kind !== "risk assessment" ? opsGroupedBriefs(docs) : docs.map(opsBriefRow).join(""))
       : "<p>" + escapeHtml(BRIEF_EMPTY[kind] || "None has been issued yet.") + "</p>";

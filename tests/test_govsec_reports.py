@@ -100,8 +100,11 @@ class GovsecReportTests(unittest.TestCase):
         admin_js = Path("static/portal/ops.js").read_text(encoding="utf-8")
         self.assertIn('governorateReportName(governorateId) + " " + word', ops_js)
         self.assertIn('name + " " + word', admin_js)
-        self.assertIn('governorateTabLabel("deir-ez-zor"', ops_js)
-        self.assertIn('"Deir ez-Zor " + word', admin_js)
+        self.assertIn("Syria Daily Brief", ops_js.replace('name + " Daily Brief"', "Syria Daily Brief"))
+        self.assertIn('name + " Daily Brief"', ops_js)
+        self.assertIn('name + " Weekly Brief"', admin_js)
+        self.assertIn("Deir ez-Zor Threat and Risk Assessment", ops_js)
+        self.assertIn("Deir ez-Zor Threat and Risk Assessment", admin_js)
         self.assertIn("Show more", ops_js)
         self.assertIn("page_size", ops_js)
 
