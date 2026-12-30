@@ -85,6 +85,22 @@
     return global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
+  function governorateIcon(item, fallbackRating) {
+    const itemRating = ratingOf(item && (item.rating || item.severity));
+    const category = categoryOf(item);
+    const fallback = ratingOf(fallbackRating);
+    const tone = itemRating
+      ? "rated " + itemRating
+      : (category ? "tone-" + toneFor(category) : (fallback ? "rated " + fallback : "tone-neutral"));
+    const label = category || itemRating || fallback || "Security incident";
+    return L.divIcon({
+      className: "ops-pin verified shape-circle governorate-pin " + tone,
+      html: '<span class="pin-mark" title="' + label.replace(/"/g, "") + '"></span>',
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
+    });
+  }
+
   function icon(item, layer) {
     const rating = ratingOf(item && (item.rating || item.severity));
     const category = categoryOf(item);
@@ -111,7 +127,8 @@
     };
   }
 
-  function legendHtml(items) {
+  function legendHtml(items, options) {
+    const round = Boolean(options && options.round);
     const rows = items || [];
     const allRated = rows.length > 0 && rows.every(function (item) {
       return Boolean(ratingOf(item && (item.rating || item.severity)));
@@ -132,10 +149,11 @@
       }
     });
     prepare(rows);
+    const typeShape = round ? "shape-circle" : "shape-square";
     const typeRows = types.map(function (category) {
-      return '<span><i class="key-pin shape-square tone-' + toneFor(category) + '"></i>' + category + "</span>";
+      return '<span><i class="key-pin ' + typeShape + " tone-" + toneFor(category) + '"></i>' + category + "</span>";
     });
-    if (untyped) typeRows.push('<span><i class="key-pin shape-square tone-neutral"></i>Type not filed</span>');
+    if (untyped) typeRows.push('<span><i class="key-pin ' + typeShape + ' tone-neutral"></i>Type not filed</span>');
     const ratingOrder = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
     const ratingRows = ratingOrder.filter(function (rating) { return ratingSeen[rating]; }).map(function (rating) {
       return '<span><i class="key-pin shape-circle rated ' + rating + '"></i>' + rating + "</span>";
@@ -234,6 +252,7 @@
     itemColour: itemColour,
     toneFor: toneFor,
     icon: icon,
+    governorateIcon: governorateIcon,
     popupBits: popupBits,
     prepare: prepare,
     legendHtml: legendHtml,

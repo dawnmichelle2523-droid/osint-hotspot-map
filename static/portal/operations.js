@@ -2135,28 +2135,42 @@
       }).addTo(state.governorateMap);
       state.governorateMap.verified = L.layerGroup().addTo(state.governorateMap);
       state.governorateMap.outline = L.layerGroup().addTo(state.governorateMap);
+      state.governorateMap.clusterLayer = L.layerGroup().addTo(state.governorateMap);
     }
     const map = state.governorateMap;
     map.verified.clearLayers();
     map.outline.clearLayers();
+    if (map.clusterLayer) map.clusterLayer.clearLayers();
+    const rating = window.EmeraldGovernorates.ratingFor(areaData("syria"), governorateId);
+    const tone = window.EmeraldGovernorates.outlineStyle(rating);
     (shape.rings || []).forEach(function (ring) {
       L.polygon(ring.map(function (point) { return [point[1], point[0]]; }), {
-        color: "#34D399", weight: 2, fillColor: "#34D399", fillOpacity: 0.08,
+        color: tone.stroke, weight: 2, fillColor: tone.stroke, fillOpacity: 0.08,
       }).addTo(map.outline);
     });
     if (window.EmeraldMapPins) window.EmeraldMapPins.prepare(incidents);
+    const markers = [];
     incidents.forEach(function (pin) {
       if (pin.lat == null || pin.lng == null) return;
-      const kind = pin.layer === "unverified" || pin.label === "Unverified reported event" ? "unverified" : "verified";
-      const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon(kind, pin.rating || pin.severity, pin), title: pin.label || pin.title || "Security incident", keyboard: true });
+      const icon = window.EmeraldMapPins
+        ? window.EmeraldMapPins.governorateIcon(pin, rating)
+        : pinIcon("verified", pin.rating || pin.severity || rating, pin);
+      const marker = L.marker([pin.lat, pin.lng], { icon: icon, title: pin.label || pin.title || "Security incident", keyboard: true });
       marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(pin) : "#F6F3EC";
       marker.bindPopup("<strong>" + escapeHtml(pin.label || pin.title || "Security incident") + "</strong>");
       if (window.EmeraldMapPins) window.EmeraldMapPins.watchMarker(marker);
-      marker.addTo(map.verified);
+      markers.push(marker);
     });
+    if ($("governorate-map-key") && window.EmeraldMapPins) {
+      $("governorate-map-key").innerHTML = window.EmeraldMapPins.legendHtml(incidents.filter(function (pin) {
+        return pin && pin.lat != null && pin.lng != null;
+      }), { round: true });
+    }
     const fit = function () {
       map.invalidateSize();
       map.fitBounds(shape.bounds, { padding: [8, 8], maxZoom: 11 });
+      if (window.EmeraldMapPins) window.EmeraldMapPins.bindCluster(map, map.clusterLayer, markers);
+      else markers.forEach(function (marker) { marker.addTo(map.verified); });
     };
     fit();
     setTimeout(fit, 80);
