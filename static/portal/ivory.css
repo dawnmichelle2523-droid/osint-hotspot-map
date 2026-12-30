@@ -359,8 +359,8 @@ body.compliance-open #ops-briefs{display:none!important}
 .governorate-tile{display:flex;flex-direction:column;align-items:stretch;text-align:left;background:var(--card);border:1px solid var(--hair);border-radius:4px;padding:0;overflow:hidden;color:var(--ink)}
 .governorate-media{display:block;width:100%;aspect-ratio:4/3;background:#071A14}
 .governorate-media svg{display:block;width:100%;height:100%}
-.governorate-tile .cname{display:block;padding:10px 10px 0;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-size:18px;font-weight:500;color:var(--ink)}
-.governorate-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px 10px}
+.governorate-tile .cname{display:block;padding:10px 10px 0;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-size:18px;font-weight:500;color:var(--ink);text-align:center}
+.governorate-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:8px 10px 10px}
 .governorate-meta .risk-level{font-size:13px;font-weight:700;letter-spacing:.12em;line-height:1}
 .governorate-meta .risk-level.HIGH{color:#fff!important;background:#FF0000;padding:3px 7px;border-radius:2px}
 .governorate-meta .risk-level.MEDIUM,.governorate-meta .risk-level.LOW{color:#04130d;padding:3px 7px;border-radius:2px}

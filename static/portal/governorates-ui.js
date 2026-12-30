@@ -94,8 +94,18 @@
   }
 
   function ratingOf(value) {
-    const rating = String(value || "").toUpperCase();
+    const rating = String(value || "").trim().toUpperCase();
+    if (rating === "SEVERE" || rating === "CRITICAL") return "EXTREME";
+    if (rating === "MODERATE") return "MEDIUM";
     return rating === "LOW" || rating === "MEDIUM" || rating === "HIGH" || rating === "EXTREME" ? rating : "";
+  }
+
+  function outlineStyle(rating) {
+    if (rating === "EXTREME") return { stroke: "#F4F1EA", fill: "#04130d" };
+    if (rating === "HIGH") return { stroke: "#FF0000", fill: "rgba(255,0,0,.18)" };
+    if (rating === "MEDIUM") return { stroke: "#FFC000", fill: "rgba(255,192,0,.18)" };
+    if (rating === "LOW") return { stroke: "#00B050", fill: "rgba(0,176,80,.18)" };
+    return { stroke: "#34D399", fill: "rgba(16,185,129,.16)" };
   }
 
   function placeRow(area, governorateId) {
@@ -188,10 +198,11 @@
 
   function tileHtml(item, rating, count) {
     const bits = [];
+    const tone = outlineStyle(rating);
     if (rating) bits.push('<span class="risk-level ' + rating + '">' + rating + "</span>");
     if (count != null) bits.push('<span class="tile-meta">' + count + (count === 1 ? " recent incident" : " recent incidents") + "</span>");
-    return '<button type="button" class="governorate-tile" data-governorate="' + item.id + '" aria-label="Open ' + item.name + '">' +
-      '<span class="governorate-media"><svg viewBox="0 0 160 120" aria-hidden="true"><rect width="160" height="120" fill="#071A14"/><path d="' + item.path + '" fill="rgba(16,185,129,.16)" stroke="#34D399" stroke-width="2.2"/></svg></span>' +
+    return '<button type="button" class="governorate-tile" data-governorate="' + item.id + '" aria-label="Open ' + item.name + (rating ? ", " + rating : "") + '">' +
+      '<span class="governorate-media"><svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="160" height="120" fill="#071A14"/><path d="' + item.path + '" fill="' + tone.fill + '" stroke="' + tone.stroke + '" stroke-width="2.2"/></svg></span>' +
       '<span class="cname">' + item.name + "</span>" +
       (bits.length ? '<span class="governorate-meta">' + bits.join("") + "</span>" : "") +
       "</button>";

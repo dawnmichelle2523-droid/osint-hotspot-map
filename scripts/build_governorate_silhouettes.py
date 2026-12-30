@@ -42,23 +42,32 @@ def centre_for(geometry: dict) -> list[float]:
 
 
 def path_for(geometry: dict) -> str:
-    box = bounds_for(geometry)
-    min_lat, min_lng = box[0]
-    max_lat, max_lng = box[1]
-    width = max(max_lng - min_lng, 0.01)
-    height = max(max_lat - min_lat, 0.01)
-    pad = 8
-    scale = min((160 - pad * 2) / width, (120 - pad * 2) / height)
-    parts = []
+    sampled_rings = []
+    xs: list[float] = []
+    ys: list[float] = []
     for ring in rings(geometry):
         step = max(1, len(ring) // 48)
         sampled = ring[::step]
         if sampled[-1] != ring[-1]:
             sampled.append(ring[-1])
+        sampled_rings.append(sampled)
+        for point in sampled:
+            xs.append(float(point[0]))
+            ys.append(float(point[1]))
+    min_lng, max_lng = min(xs), max(xs)
+    min_lat, max_lat = min(ys), max(ys)
+    width = max(max_lng - min_lng, 0.01)
+    height = max(max_lat - min_lat, 0.01)
+    pad = 10
+    scale = min((160 - pad * 2) / width, (120 - pad * 2) / height)
+    offset_x = (160 - width * scale) / 2
+    offset_y = (120 - height * scale) / 2
+    parts = []
+    for sampled in sampled_rings:
         commands = []
         for index, point in enumerate(sampled):
-            x = pad + (float(point[0]) - min_lng) * scale
-            y = pad + (max_lat - float(point[1])) * scale
+            x = offset_x + (float(point[0]) - min_lng) * scale
+            y = offset_y + (max_lat - float(point[1])) * scale
             commands.append(("M" if index == 0 else "L") + f"{x:.1f},{y:.1f}")
         commands.append("Z")
         parts.append(" ".join(commands))
