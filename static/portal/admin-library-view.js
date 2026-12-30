@@ -1,4 +1,5 @@
 import * as pdfjsLib from "/static/portal/pdfjs/pdf.min.mjs";
+import { renderPdfPages } from "/static/portal/pdf-viewer.js";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = "/static/portal/pdfjs/pdf.worker.min.mjs";
 
@@ -49,23 +50,7 @@ async function fetchDocumentBytes(documentId, sizeBytes) {
 }
 
 async function renderPdf(bytes) {
-  const pages = document.getElementById("viewer-pages");
-  const status = document.getElementById("viewer-status");
-  const loadingTask = pdfjsLib.getDocument({ data: bytes });
-  const pdf = await loadingTask.promise;
-  pages.innerHTML = "";
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-    const page = await pdf.getPage(pageNumber);
-    const viewport = page.getViewport({ scale: 1.25 });
-    const canvas = document.createElement("canvas");
-    canvas.className = "library-viewer-page";
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    canvas.setAttribute("aria-label", "Page " + pageNumber);
-    pages.appendChild(canvas);
-    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-  }
-  status.textContent = pdf.numPages + (pdf.numPages === 1 ? " page" : " pages");
+  await renderPdfPages(pdfjsLib, bytes);
 }
 
 function applyViewerBackLink() {
