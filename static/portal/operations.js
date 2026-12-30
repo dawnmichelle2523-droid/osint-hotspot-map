@@ -58,10 +58,16 @@
     ["reports", "Reports"],
   ];
   const COUNTRY_REPORT_LABELS = {
-    daily: "Daily",
-    weekly: "Weekly",
-    monthly: "Monthly",
+    daily: "Daily briefs",
+    weekly: "Weekly briefs",
+    monthly: "Monthly briefs",
     "risk assessment": "Country Threat and Risk Assessment",
+  };
+  const COUNTRY_REPORT_EMPTY = {
+    daily: "No daily briefs have been issued yet.",
+    weekly: "No weekly briefs have been issued yet.",
+    monthly: "No monthly briefs have been issued yet.",
+    "risk assessment": "No country threat and risk assessment has been issued yet.",
   };
 
   function $(id) { return document.getElementById(id); }
@@ -163,7 +169,11 @@
     if (name === "clients") renderClients();
     renderHeadlineTicker();
     if (name === "proposals") renderProposals();
-    if (name === "country-reports") renderCountryReports();
+    if (name === "country-reports") {
+      showView("picture");
+      renderCountryReports();
+      return;
+    }
     if (name === "request") updateRequestFee();
     if (name === "hormuz") renderHormuzMap();
     if (name === "compliance" && window.EmeraldCompliance) window.EmeraldCompliance.render($("compliance-root"));
@@ -171,12 +181,12 @@
     const home = name === "picture" && state.area === "all";
     if ($("area-filters")) $("area-filters").classList.toggle("hidden", focused || home);
     syncAreaChips();
-    if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", focused || home || state.area === "all");
+    if ($("briefs-section")) $("briefs-section").classList.toggle("hidden", focused || home || state.area === "all" || state.area === "hormuz");
     if ($("headline-ticker") && (focused || !collectHeadlineBandItems().length)) $("headline-ticker").classList.add("hidden");
     if ($("headline-ticker")) $("headline-ticker").classList.toggle("is-slim", home);
     if ($("demo-row")) $("demo-row").hidden = home || name !== "picture";
     document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
-      chip.classList.toggle("is-active", name === "country-reports" && chip.dataset.countryReport === state.countryReport);
+      chip.classList.toggle("is-active", !!state.countryReport && chip.dataset.countryReport === state.countryReport);
     });
   }
 
@@ -186,11 +196,18 @@
   }
 
   function syncCountryReportTabs() {
-    const nav = $("country-report-tabs");
-    if (!nav) return;
-    const show = state.area !== "all" && state.view !== "hormuz";
-    nav.classList.toggle("hidden", !show);
-    if (!show && state.view === "country-reports") showView("picture");
+    const section = $("briefs-section");
+    if (!section) return;
+    const show = state.area !== "all" && state.area !== "hormuz" && state.view !== "hormuz";
+    section.classList.toggle("hidden", !show);
+    const open = show && !!state.countryReport;
+    if ($("country-screen")) $("country-screen").classList.toggle("is-briefs", open);
+    if ($("briefs-panel")) $("briefs-panel").classList.toggle("hidden", !open);
+    if ($("briefs-back")) $("briefs-back").classList.toggle("hidden", !open);
+    document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
+      chip.classList.toggle("is-active", open && chip.dataset.countryReport === state.countryReport);
+    });
+    if (open) renderCountryReports();
   }
 
   function assessmentMarkup(assessment) {
@@ -1674,13 +1691,14 @@
     syncAreaChips();
     if (state.area !== "all") window.scrollTo(0, 0);
     if (state.view !== "picture" && state.view !== "country-reports") showView("picture");
+    state.countryReport = "";
     writeDeepLink();
     renderPicture();
     syncCountryReportTabs();
     if (state.view === "map") renderMap("room-map-full");
     if (state.view === "reports") renderReports();
     if (state.view === "risk") renderRisk();
-    if (state.view === "country-reports") renderCountryReports();
+    syncCountryReportTabs();
   }
 
   function revealCountryRating() {
@@ -1701,7 +1719,7 @@
       $("headline-ticker").classList.toggle("is-slim", home);
       if (state.view === "hormuz" || !collectHeadlineBandItems().length) $("headline-ticker").classList.add("hidden");
     }
-    if ($("country-report-tabs")) $("country-report-tabs").classList.toggle("hidden", home || state.area === "all" || state.view === "hormuz");
+    if ($("briefs-section")) $("briefs-section").classList.toggle("hidden", home || state.area === "all" || state.area === "hormuz" || state.view === "hormuz");
     if ($("demo-row")) $("demo-row").hidden = home;
     paintCountryChips();
     syncAreaChips();
@@ -1973,55 +1991,71 @@
     $("risk-body").innerHTML = assessmentMarkup(assessment);
   }
 
+  function briefDate(value) {
+    const text = String(value || "").slice(0, 10);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (!match) return text;
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const month = months[Number(match[2]) - 1];
+    if (!month) return text;
+    return String(Number(match[3])) + " " + month + " " + match[1];
+  }
+
+  function briefRow(item) {
+    const openPath = item.open_path || "";
+    const downloadPath = item.download_path || openPath;
+    return '<article class="briefs-doc">' +
+      '<a class="briefs-doc-open" href="' + escapeHtml(openPath) + '">' +
+        '<span class="briefs-icon" aria-hidden="true">PDF</span>' +
+        "<strong>" + escapeHtml(item.title) + "</strong>" +
+        "<span>" + escapeHtml(briefDate(item.document_date)) + "</span>" +
+      "</a>" +
+      '<a class="btn" href="' + escapeHtml(downloadPath) + '">Download</a>' +
+      "</article>";
+  }
+
   async function renderCountryReports() {
     const country = areaDisplayName();
     const kind = state.countryReport || "daily";
-    const label = COUNTRY_REPORT_LABELS[kind] || kind;
-    $("country-report-title").textContent = country + " · " + label;
-    $("country-report-meta").textContent = "Reports for the selected country";
-    const assessmentRoot = $("country-report-assessment");
-    if (kind === "risk assessment") {
-      const assessment = ((state.payload || {}).assessments || {})[selectedArea()];
-      if (assessment) {
-        assessmentRoot.classList.remove("hidden");
-        assessmentRoot.innerHTML = "<h3>Structured weekly risk assessment</h3>" + assessmentMarkup(assessment);
-      } else {
-        assessmentRoot.classList.remove("hidden");
-        assessmentRoot.innerHTML = '<p class="empty">No structured weekly risk assessment has been filed for this country.</p>';
-      }
-    } else {
-      assessmentRoot.classList.add("hidden");
-      assessmentRoot.innerHTML = "";
-    }
-    const params = new URLSearchParams();
-    params.set("region", country);
-    params.set("type", kind);
-    params.set("page_size", "40");
     const seq = ++state.reportSeq;
     if (state.reportAbort) state.reportAbort.abort();
     state.reportAbort = new AbortController();
-    $("country-report-list").innerHTML = '<p class="meta">Loading…</p>';
-    let response;
+    $("country-report-list").innerHTML = "<p>Loading briefs.</p>";
+    const documents = [];
+    let page = 1;
+    let pages = 1;
     try {
-      response = await fetch("/portal/api/operations/library?" + params.toString(), {
-        credentials: "same-origin", signal: state.reportAbort.signal,
-      });
+      do {
+        const params = new URLSearchParams();
+        params.set("region", country);
+        params.set("type", kind);
+        params.set("page", String(page));
+        params.set("page_size", "100");
+        const response = await fetch("/portal/api/operations/library?" + params.toString(), {
+          credentials: "same-origin", signal: state.reportAbort.signal,
+        });
+        if (seq !== state.reportSeq) return;
+        const listing = await response.json();
+        if (seq !== state.reportSeq) return;
+        if (!response.ok || !listing.ok) {
+          $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
+          return;
+        }
+        (listing.documents || []).forEach(function (item) { documents.push(item); });
+        pages = Number(listing.pages) || 1;
+        page += 1;
+      } while (page <= pages);
     } catch (err) {
       if (err && err.name === "AbortError") return;
       $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
       return;
     }
-    if (seq !== state.reportSeq) return;
-    const listing = await response.json();
-    if (seq !== state.reportSeq) return;
-    if (!response.ok || !listing.ok) {
-      $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
-      return;
-    }
-    const documents = listing.documents || [];
+    documents.sort(function (a, b) {
+      return String(b.document_date || "").localeCompare(String(a.document_date || ""));
+    });
     $("country-report-list").innerHTML = documents.length
-      ? documents.map(function (item) { return coverCard(item, item.client || ""); }).join("")
-      : '<p class="empty">No ' + escapeHtml(label.toLowerCase()) + " reports have been issued for " + escapeHtml(country) + ".</p>";
+      ? documents.map(briefRow).join("")
+      : '<p class="empty">' + escapeHtml(COUNTRY_REPORT_EMPTY[kind] || "None has been issued yet.") + "</p>";
   }
 
   function keepLivePayload(nextPayload) {
@@ -2135,7 +2169,8 @@
     button.addEventListener("click", function () {
       if (state.area === "all") return;
       state.countryReport = button.dataset.countryReport;
-      showView("country-reports");
+      if (state.view !== "picture") showView("picture");
+      syncCountryReportTabs();
     });
   });
   document.querySelectorAll("#report-tabs .chip").forEach(function (button) {
@@ -2238,6 +2273,10 @@
   }).catch(function () {});
 
   syncAreaChips();
+  if ($("briefs-back")) $("briefs-back").addEventListener("click", function () {
+    state.countryReport = "";
+    syncCountryReportTabs();
+  });
   if ($("back-to-countries")) $("back-to-countries").addEventListener("click", function () { selectArea("all"); showView("picture"); });
   if ($("client-switcher")) $("client-switcher").addEventListener("change", function () {
     const slug = $("client-switcher").value;

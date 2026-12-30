@@ -319,7 +319,9 @@ body.compliance-open #ops-ticker,
 body.compliance-open #flash-pin,
 body.compliance-open #journey-site-card,
 body.compliance-open #section-rings,
-body.compliance-open .headline-bar{display:none!important}
+body.compliance-open .headline-bar,
+body.compliance-open #ops-country-masthead,
+body.compliance-open #ops-briefs{display:none!important}
 
 /* Ivory corrections: contrast, compact country top, phone header, reports. */
 .alert-bell{display:none}
@@ -336,8 +338,20 @@ body.compliance-open .headline-bar{display:none!important}
 .country-chip[data-rating="HIGH"]::before{background:#FF0000}
 .country-chip[data-rating="EXTREME"]::before{background:#000000}
 .country-chip.is-active{background:#e7f2ec;border-color:#0b5a41}
-.country-report-tabs{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;padding:4px 0 8px}
-.country-report-tabs .chip{flex:0 0 auto;white-space:nowrap}
+.briefs-section{margin:4px 0 14px;padding:14px;background:#fff;border:1px solid var(--hair);border-radius:6px}
+.briefs-section h2{margin:0 0 10px;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-size:28px;font-weight:500;color:#0b3b2d}
+.country-report-tabs{display:flex;gap:8px;flex-wrap:wrap;overflow:visible;padding:0}
+.country-report-tabs .chip{flex:0 0 auto;white-space:nowrap;min-height:40px;padding:8px 12px;border:1px solid #0b5a41;border-radius:4px;background:#fff;color:#0b3b2d;font-weight:600}
+.country-report-tabs .chip.is-active{background:#0b5a41;color:#fff;border-color:#0b5a41}
+#briefs-back,#ops-briefs-back{margin:10px 0 0}
+#briefs-panel,#ops-briefs-list{margin-top:12px}
+.briefs-list{display:grid;gap:0}
+.briefs-doc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--hair)}
+.briefs-doc-open{display:flex;flex:1 1 220px;align-items:center;gap:10px;min-width:0;color:#0b3b2d;text-decoration:none}
+.briefs-doc-open strong{flex:1 1 auto;color:#0b3b2d}
+.briefs-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid #0b5a41;border-radius:4px;background:#e7f2ec;color:#0b3b2d;font-size:11px;font-weight:700}
+#country-screen.is-briefs > *:not(.country-masthead):not(.briefs-section):not(.country-toolbar){display:none}
+.ops-shell.is-briefs > *:not(.ops-top):not(#ops-country-masthead):not(#ops-briefs):not(#country-toolbar){display:none}
 .country-masthead{
   display:flex;align-items:center;gap:16px;margin:8px 0 12px;
 }

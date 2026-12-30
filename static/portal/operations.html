@@ -76,13 +76,6 @@
       <button class="chip country-chip" type="button" data-area="kenya"><span class="nav-ring" aria-hidden="true"><span class="flag">🇰🇪</span></span><span class="chip-label">Kenya</span></button>
     </nav>
 
-    <nav class="country-report-tabs ring-nav" id="country-report-tabs" aria-label="Country reports">
-      <button class="chip" type="button" data-country-report="daily"><span class="nav-ring" aria-hidden="true"></span><span>Daily</span></button>
-      <button class="chip" type="button" data-country-report="weekly"><span class="nav-ring" aria-hidden="true"></span><span>Weekly</span></button>
-      <button class="chip" type="button" data-country-report="monthly"><span class="nav-ring" aria-hidden="true"></span><span>Monthly</span></button>
-      <button class="chip" type="button" data-country-report="risk assessment"><span class="nav-ring" aria-hidden="true"></span><span>Country Threat and Risk Assessment</span></button>
-    </nav>
-
     <section class="headline-bar" id="headline-ticker" aria-label="Headlines" hidden>
       <div class="headline-bar-label">Headlines</div>
       <div class="headline-ticker" tabindex="0">
@@ -117,6 +110,19 @@
           <div class="tile-rating" id="country-masthead-rating"></div>
         </div>
       </header>
+      <section class="briefs-section" id="briefs-section" aria-label="Briefs and assessments">
+        <h2>Briefs and assessments</h2>
+        <nav class="country-report-tabs" id="country-report-tabs" aria-label="Briefs and assessments">
+          <button class="chip" type="button" data-country-report="daily">Daily briefs</button>
+          <button class="chip" type="button" data-country-report="weekly">Weekly briefs</button>
+          <button class="chip" type="button" data-country-report="monthly">Monthly briefs</button>
+          <button class="chip" type="button" data-country-report="risk assessment">Country Threat and Risk Assessment</button>
+        </nav>
+        <button class="btn hidden" type="button" id="briefs-back">Back to country overview</button>
+        <div id="briefs-panel" class="hidden">
+          <div id="country-report-list" class="briefs-list"></div>
+        </div>
+      </section>
       <div class="country-toolbar">
         <button class="btn" type="button" id="back-to-countries">Back to all countries</button>
         <div class="freshness-row" id="country-freshness"></div>
@@ -374,17 +380,6 @@
           <button class="btn primary" type="submit">Check route</button>
         </form>
         <div id="journey-result" class="stack"></div>
-      </section>
-    </section>
-
-    <section class="view" id="view-country-reports">
-      <section class="card panel">
-        <div class="phead">
-          <h3 id="country-report-title">Country reports</h3>
-          <span class="meta" id="country-report-meta">Select a country, then a report tab</span>
-        </div>
-        <div id="country-report-assessment" class="hidden"></div>
-        <div id="country-report-list" class="slot-grid"></div>
       </section>
     </section>
 
