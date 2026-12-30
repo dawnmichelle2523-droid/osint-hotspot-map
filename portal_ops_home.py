@@ -730,10 +730,13 @@ def enrich_dashboard(payload: dict[str, Any], tenant: str) -> dict[str, Any]:
             "updated_at",
             "starlink",
             "starlink_note",
-            "governorates",
         ):
             if extra.get(key) and not current.get(key):
                 current[key] = extra.get(key)
+        if extra.get("governorates"):
+            current["governorates"] = extra.get("governorates")
+        if area_id in {"syria", "dez"} and "pins" in extra:
+            current["governorate_pins"] = extra.get("pins") or []
         if extra.get("rating"):
             current["rating"] = portal_ops_room.map_rating(current.get("rating") or extra.get("rating"))
         areas[area_id] = current

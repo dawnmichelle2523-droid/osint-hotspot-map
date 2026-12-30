@@ -369,8 +369,12 @@ body.compliance-open #ops-briefs{display:none!important}
 .governorate-meta .risk-level.EXTREME{color:#fff;background:#000;padding:3px 7px;border-radius:2px}
 .governorate-centre{margin:8px 0 0;color:var(--muted);font-size:14px}
 .governorate-map{height:480px;border-radius:4px;overflow:hidden;background:#071A14}
+.governorate-period{margin:0 0 8px;color:var(--muted);font-size:14px}
+.governorate-period:empty{display:none}
+.governorate-incidents{max-height:32rem;overflow:auto}
 .governorate-incident{padding:8px 0;border-top:1px solid var(--hair)}
-.governorate-incident p{margin:4px 0 0;color:var(--muted)}
+.governorate-incident strong{display:block;overflow-wrap:anywhere}
+.governorate-incident p{margin:4px 0 0;color:var(--muted);overflow-wrap:anywhere}
 #country-screen.is-governorate > *:not(.country-masthead):not(.governorate-view){display:none}
 .ops-shell.is-governorate > *:not(.ops-top):not(#ops-country-masthead):not(#ops-governorate-view){display:none}
 @media (max-width:860px){
@@ -380,6 +384,7 @@ body.compliance-open #ops-briefs{display:none!important}
   .governorate-view .briefs-doc{align-items:flex-start}
   .governorate-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .governorate-map{height:360px}
+  .governorate-incidents{max-height:22rem}
 }
 .country-masthead{
   display:flex;align-items:center;gap:16px;margin:8px 0 12px;

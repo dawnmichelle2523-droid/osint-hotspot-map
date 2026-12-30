@@ -603,23 +603,9 @@ def _carry_area_extras(previous: dict[str, Any], posted: dict[str, Any], cleaned
 
 
 def _clean_governorates(source: dict[str, Any]) -> dict[str, Any]:
-    raw = source.get("governorates")
-    rows: list[Any]
-    if isinstance(raw, dict):
-        rows = []
-        for key, value in raw.items():
-            item = dict(value) if isinstance(value, dict) else {"rating": value}
-            item.setdefault("id", key)
-            item.setdefault("name", key)
-            rows.append(item)
-    elif isinstance(raw, list):
-        rows = raw
-    else:
-        rows = []
     cleaned: dict[str, Any] = {}
-    for item in rows:
-        if not isinstance(item, dict):
-            continue
+    total_incidents = 0
+    for item in _governorate_rows(source.get("governorates")):
         governorate_id = syria_governorates.normalize_governorate(
             item.get("id") or item.get("governorate") or item.get("name") or item.get("place")
         )
@@ -640,6 +626,17 @@ def _clean_governorates(source: dict[str, Any]) -> dict[str, Any]:
             row["rating"] = rating
         if numeric is not None and numeric >= 0:
             row["incident_count"] = numeric
+        period = sanitize_text(item.get("period"), 80)
+        if period:
+            row["period"] = period
+        if "incidents" in item:
+            incidents = _clean_governorate_incidents(item.get("incidents"), governorate_id)
+            total_incidents += len(incidents)
+            if total_incidents > MAX_GOVERNORATE_INCIDENTS_TOTAL:
+                raise OpsRoomError(
+                    f"Syria governorates can hold at most {MAX_GOVERNORATE_INCIDENTS_TOTAL} incidents in total."
+                )
+            row["incidents"] = incidents
         cleaned[governorate_id] = row
     for place in list(source.get("places") or []) + list(source.get("ratings") or []):
         if not isinstance(place, dict):
@@ -739,6 +736,134 @@ def empty_content() -> dict[str, Any]:
     }
 
 
+MAX_GOVERNORATE_INCIDENTS = 80
+MAX_GOVERNORATE_INCIDENTS_TOTAL = 400
+GOVERNORATE_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+GOVERNORATE_TIME_RE = re.compile(r"^(\d{1,2})[:.](\d{2})$")
+
+
+def _clean_governorate_incident(raw: object, governorate_id: str, index: int) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    title = sanitize_text(raw.get("title") or raw.get("label"), 180)
+    date = _text(raw.get("date"), 10)
+    if not title or not GOVERNORATE_DATE_RE.match(date):
+        return None
+    row: dict[str, Any] = {
+        "id": sanitize_text(raw.get("id"), 80) or f"{governorate_id}-{date}-{index + 1}",
+        "date": date,
+        "place": sanitize_text(raw.get("place") or raw.get("location"), 160),
+        "title": title,
+        "detail": sanitize_text(raw.get("detail") or raw.get("summary")),
+        "category": sanitize_text(raw.get("category") or raw.get("kind"), 80),
+        "source_name": sanitize_text(raw.get("source_name") or raw.get("source"), 120),
+        "source_url": safe_http_url(raw.get("source_url") or raw.get("url")),
+    }
+    time_text = _text(raw.get("time"), 8)
+    matched = GOVERNORATE_TIME_RE.match(time_text)
+    if matched:
+        hour = int(matched.group(1))
+        minute = int(matched.group(2))
+        if 0 <= hour <= 23 and 0 <= minute <= 59:
+            row["time"] = f"{hour:02d}.{minute:02d}"
+    rating = map_rating(raw.get("rating"))
+    if rating in {"LOW", "MEDIUM", "HIGH", "EXTREME"}:
+        row["rating"] = rating
+    try:
+        lat = float(raw.get("lat"))
+        lng = float(raw.get("lng"))
+    except (TypeError, ValueError):
+        lat = lng = None
+    if lat is not None and lng is not None and -90 <= lat <= 90 and -180 <= lng <= 180:
+        row["lat"] = lat
+        row["lng"] = lng
+    return row
+
+
+def _clean_governorate_incidents(raw: object, governorate_id: str) -> list[dict[str, Any]]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise OpsRoomError("Governorate incidents must be a JSON array.")
+    if len(raw) > MAX_GOVERNORATE_INCIDENTS:
+        raise OpsRoomError(
+            f"Each governorate can hold at most {MAX_GOVERNORATE_INCIDENTS} incidents."
+        )
+    rows = []
+    seen = set()
+    for index, item in enumerate(raw):
+        cleaned = _clean_governorate_incident(item, governorate_id, index)
+        if not cleaned or cleaned["id"] in seen:
+            continue
+        seen.add(cleaned["id"])
+        rows.append(cleaned)
+    rows.sort(key=lambda item: (item.get("date") or "", item.get("time") or "", item.get("id") or ""), reverse=True)
+    return rows
+
+
+def _governorate_rows(raw: object) -> list[dict[str, Any]]:
+    rows: list[Any]
+    if isinstance(raw, dict):
+        rows = []
+        for key, value in raw.items():
+            item = dict(value) if isinstance(value, dict) else {"rating": value}
+            item.setdefault("id", key)
+            item.setdefault("name", key)
+            rows.append(item)
+    elif isinstance(raw, list):
+        rows = raw
+    else:
+        rows = []
+    return [item for item in rows if isinstance(item, dict)]
+
+
+def _merge_governorate_maps(previous: object, posted: object) -> dict[str, Any]:
+    merged: dict[str, Any] = {}
+    for item in _governorate_rows(previous):
+        governorate_id = syria_governorates.normalize_governorate(
+            item.get("id") or item.get("governorate") or item.get("name") or item.get("place")
+        )
+        if governorate_id:
+            merged[governorate_id] = dict(item)
+            merged[governorate_id]["id"] = governorate_id
+    if posted is None:
+        return merged
+    for item in _governorate_rows(posted):
+        governorate_id = syria_governorates.normalize_governorate(
+            item.get("id") or item.get("governorate") or item.get("name") or item.get("place")
+        )
+        if not governorate_id:
+            continue
+        current = dict(merged.get(governorate_id) or {"id": governorate_id})
+        for key, value in item.items():
+            if key in {"id", "name"}:
+                continue
+            current[key] = value
+        current["id"] = governorate_id
+        merged[governorate_id] = current
+    return merged
+
+
+def _restore_governorate_lists(cleaned: dict[str, Any], previous: dict[str, Any]) -> None:
+    prior = previous.get("governorates") if isinstance(previous.get("governorates"), dict) else {}
+    current = cleaned.get("governorates") if isinstance(cleaned.get("governorates"), dict) else {}
+    if not prior:
+        return
+    merged = dict(current)
+    for governorate_id, row in prior.items():
+        if not isinstance(row, dict):
+            continue
+        target = dict(merged.get(governorate_id) or {"id": governorate_id, "name": row.get("name") or ""})
+        if "incidents" in row:
+            target["incidents"] = list(row.get("incidents") or [])
+        if row.get("period") and not target.get("period"):
+            target["period"] = row.get("period")
+        if row.get("rating") and not target.get("rating"):
+            target["rating"] = row.get("rating")
+        merged[governorate_id] = target
+    cleaned["governorates"] = merged
+
+
 def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise OpsRoomError("The ingest body must be a JSON object.")
@@ -801,6 +926,8 @@ def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> di
             posted = value if isinstance(value, dict) else {}
             combined = dict(previous)
             combined.update(posted)
+            if area_id == "syria" and "governorates" in posted:
+                combined["governorates"] = _merge_governorate_maps(previous.get("governorates"), posted.get("governorates"))
             cleaned = _clean_area(area_id, combined)
             content.setdefault("areas", {})[area_id] = _carry_area_extras(previous, posted, cleaned)
     assessments = payload.get("assessments")
@@ -979,6 +1106,7 @@ def _overlay_snapshot(content: dict[str, Any], snapshot: dict[str, Any] | None) 
                     cleaned[key] = current.get(key)
             if area_id == "syria":
                 cleaned["governorates"] = _clean_governorates(cleaned)
+                _restore_governorate_lists(cleaned, current)
             if cleaned.get("rating") and current.get("rating") and cleaned.get("rating") != current.get("rating"):
                 history = list(cleaned.get("rating_history") or current.get("rating_history") or [])
                 history.append(

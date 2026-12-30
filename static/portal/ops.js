@@ -357,7 +357,9 @@
           title: item.title,
           country: area.name || id,
           area: id,
-          date: item.source || "",
+          date: (window.EmeraldHeadlineBand && window.EmeraldHeadlineBand.shortDate)
+            ? window.EmeraldHeadlineBand.shortDate(item.source)
+            : "",
           source_url: item.source_url || "",
           rating: "",
           detail: item.detail || item.title,
@@ -1076,6 +1078,7 @@
   }
 
   function briefDate(value) {
+    if (value && typeof value === "object") return "";
     const text = String(value || "").slice(0, 10);
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
     if (!match) return text;
@@ -1152,10 +1155,23 @@
       : "<p>" + escapeHtml(BRIEF_EMPTY[kind] || "None has been issued yet.") + "</p>";
   }
 
-  function opsSecurityIncident(item) {
-    const kind = String((item && (item.kind || item.category)) || "");
-    if (!kind) return true;
-    return !/airport|notam|travel|advisory|weather|funeral|utility|infrastructure|health|forecast/i.test(kind);
+  function opsGovernoratePins() {
+    const syria = areaData("syria");
+    const dez = areaData("dez");
+    const syriaPins = Array.isArray(syria.governorate_pins) ? syria.governorate_pins : (syria.pins || []);
+    const dezPins = Array.isArray(dez.governorate_pins) ? dez.governorate_pins : (dez.pins || []);
+    return syriaPins.concat(dezPins);
+  }
+
+  function opsGovernorateListed(governorateId) {
+    const api = window.EmeraldGovernorates;
+    if (!api) return [];
+    return api.listedIncidents(
+      governorateId,
+      areaData("syria"),
+      opsGovernoratePins(),
+      (((state.payload || {}).live || {}).events || [])
+    );
   }
 
   function renderOpsGovernorateMap(governorateId, incidents) {
@@ -1208,15 +1224,8 @@
     if (state.area === "syria" && !state.governorate) {
       grid.innerHTML = api.list().map(function (item) {
         const rating = api.ratingFor(areaData("syria"), item.id) || (item.id === "deir-ez-zor" ? storedLevel(areaData("dez").rating) : "");
-        const filed = api.filedCount(areaData("syria"), item.id);
-        const matched = api.incidentsFor(
-          item.id,
-          (areaData("syria").pins || []).concat(areaData("dez").pins || []),
-          (((state.payload || {}).live || {}).events || []),
-          opsSecurityIncident
-        );
-        const count = filed != null ? filed : (matched.length ? matched.length : null);
-        return api.tileHtml(item, rating, count);
+        const incidents = opsGovernorateListed(item.id);
+        return api.tileHtml(item, rating, api.tileCount(item.id, incidents), api.periodFor(areaData("syria"), item.id));
       }).join("");
       grid.querySelectorAll("[data-governorate]").forEach(function (button) {
         button.addEventListener("click", function () {
@@ -1245,21 +1254,14 @@
     }
     const centreNode = document.getElementById("ops-governorate-centre");
     if (centreNode) centreNode.textContent = api.centreLabel(shape);
-    const incidents = api.incidentsFor(
-      state.governorate,
-      (areaData("syria").pins || []).concat(areaData("dez").pins || []),
-      (((state.payload || {}).live || {}).events || []),
-      opsSecurityIncident
-    );
+    const incidents = opsGovernorateListed(state.governorate);
+    const period = api.periodFor(areaData("syria"), state.governorate);
+    const periodNode = document.getElementById("ops-governorate-period");
+    if (periodNode) periodNode.textContent = api.countLabel(incidents.length || null, period);
     const incidentRoot = document.getElementById("ops-governorate-incidents");
     if (incidentRoot) {
       incidentRoot.innerHTML = incidents.length
-        ? incidents.map(function (item) {
-          const meta = api.incidentMeta(item);
-          return '<article class="governorate-incident"><strong>' + escapeHtml(item.label || item.title || "Security incident") +
-            "</strong>" + (meta ? "<p>" + escapeHtml(meta) + "</p>" : "") +
-            "<p>" + escapeHtml(item.detail || item.summary || "") + "</p></article>";
-        }).join("")
+        ? incidents.map(api.incidentHtml).join("")
         : "<p>No recent security incidents have been filed.</p>";
     }
     const briefRoot = document.getElementById("ops-governorate-briefs");

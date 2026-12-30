@@ -11,13 +11,31 @@
     });
   }
 
+  function shortDate(value) {
+    if (value == null || typeof value === "object") return "";
+    const text = String(value).trim();
+    if (!text || text === "[object Object]") return "";
+    const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    if (iso) {
+      const month = months[Number(iso[2]) - 1];
+      return month ? String(Number(iso[3])) + " " + month : "";
+    }
+    const named = /\b(\d{1,2})\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\b/i.exec(text);
+    if (!named) return "";
+    const key = named[2].slice(0, 3).toLowerCase();
+    const index = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(key);
+    return index >= 0 ? String(Number(named[1])) + " " + months[index] : "";
+  }
+
   function itemHtml(item, index) {
     const rating = String(item.rating || "").toUpperCase();
     const dot = /^(LOW|MEDIUM|HIGH|EXTREME)$/.test(rating)
       ? '<i class="band-dot ' + rating + '" aria-hidden="true"></i>'
       : "";
     const tag = item.tag === "Live" ? "Live" : "Desk";
-    const date = item.date ? '<span class="band-date">' + escapeHtml(item.date) + "</span>" : "";
+    const dateText = shortDate(item.date);
+    const date = dateText ? '<span class="band-date">' + escapeHtml(dateText) + "</span>" : "";
     return '<button type="button" class="band-item" data-band-index="' + index + '">' +
       '<span class="band-tag">' + tag + "</span>" +
       (item.country ? '<span class="band-country">' + escapeHtml(item.country) + "</span>" : "") +
@@ -131,5 +149,5 @@
     }
   }
 
-  global.EmeraldHeadlineBand = { render: render };
+  global.EmeraldHeadlineBand = { render: render, shortDate: shortDate };
 })(window);

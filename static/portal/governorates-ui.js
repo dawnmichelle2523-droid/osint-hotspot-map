@@ -130,6 +130,76 @@
     return Number.isFinite(value) ? value : null;
   }
 
+  function loadedList(area, governorateId) {
+    const row = filed(area)[governorateId];
+    if (!row || !Object.prototype.hasOwnProperty.call(row, "incidents") || !Array.isArray(row.incidents)) return null;
+    return row.incidents.slice();
+  }
+
+  function periodFor(area, governorateId) {
+    const row = filed(area)[governorateId] || {};
+    return String(row.period || "").trim();
+  }
+
+  function isSecurityIncident(item) {
+    const kind = String((item && (item.kind || item.category)) || "");
+    if (!kind) return true;
+    return !/airport|notam|travel|advisory|weather|funeral|utility|infrastructure|health|forecast/i.test(kind);
+  }
+
+  function incidentStamp(item) {
+    const date = String((item && (item.date || item.timestamp || item.when)) || "");
+    const time = String((item && item.time) || "").replace(":", ".");
+    return date + " " + time;
+  }
+
+  function sortIncidents(rows) {
+    return (rows || []).slice().sort(function (a, b) {
+      return incidentStamp(b).localeCompare(incidentStamp(a));
+    });
+  }
+
+  function listedIncidents(governorateId, area, pins, events) {
+    const loaded = loadedList(area, governorateId);
+    if (loaded) return sortIncidents(loaded.filter(isSecurityIncident));
+    return sortIncidents(incidentsFor(governorateId, pins, events, isSecurityIncident));
+  }
+
+  function tileCount(governorateId, incidents) {
+    if (governorateId === "deir-ez-zor") return null;
+    const count = (incidents || []).length;
+    return count ? count : null;
+  }
+
+  function escapeText(value) {
+    return String(value || "").replace(/[&<>"']/g, function (char) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+    });
+  }
+
+  function safeHref(value) {
+    const text = String(value || "");
+    return text.indexOf("https://") === 0 || text.indexOf("http://") === 0 ? text : "";
+  }
+
+  function incidentHtml(item) {
+    const meta = incidentMeta(item);
+    const href = safeHref(item && item.source_url);
+    const source = item && item.source_name ? String(item.source_name) : "";
+    const sourceHtml = href
+      ? '<p><a href="' + escapeText(href) + '" target="_blank" rel="noopener noreferrer">' + escapeText(source || "Source") + "</a></p>"
+      : (source ? "<p>" + escapeText(source) + "</p>" : "");
+    return '<article class="governorate-incident"><strong>' + escapeText((item && (item.label || item.title)) || "Security incident") +
+      "</strong>" + (meta ? "<p>" + escapeText(meta) + "</p>" : "") +
+      "<p>" + escapeText((item && (item.detail || item.summary)) || "") + "</p>" + sourceHtml + "</article>";
+  }
+
+  function countLabel(count, period) {
+    if (count == null) return "";
+    const noun = count === 1 ? " recent incident" : " recent incidents";
+    return String(count) + noun + (period ? " - " + period : "");
+  }
+
   function centreLabel(shape) {
     const centre = shape && shape.centre;
     if (!centre || centre.length < 2) return "";
@@ -166,13 +236,33 @@
     return pick("day") + " " + pick("month") + " " + pick("year") + ", " + hour + "." + pick("minute");
   }
 
+  function localTime(value) {
+    const text = String(value || "").trim();
+    const match = /^(\d{1,2})[:.](\d{2})$/.exec(text);
+    if (!match) return "";
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (hour > 23 || minute > 59) return "";
+    return String(hour).padStart(2, "0") + "." + match[2];
+  }
+
+  function incidentWhen(item) {
+    const date = String((item && item.date) || "");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      const day = damascusTime(date);
+      const time = localTime(item.time);
+      return time ? day + ", " + time : day;
+    }
+    return damascusTime((item && (item.timestamp || item.date || item.when)) || "");
+  }
+
   function incidentMeta(item) {
     const bits = [];
-    const when = damascusTime(item.timestamp || item.date || item.when || "");
-    const place = item.place || item.location_name || item.location || "";
+    const when = incidentWhen(item || {});
+    const place = (item && (item.place || item.location_name || item.location)) || "";
     if (when) bits.push(when);
     if (place) bits.push(place);
-    if (item.lat != null && item.lng != null && item.lat !== "" && item.lng !== "") {
+    if (item && item.lat != null && item.lng != null && item.lat !== "" && item.lng !== "") {
       bits.push(Number(item.lat).toFixed(4) + ", " + Number(item.lng).toFixed(4));
     }
     return bits.join(" - ");
@@ -196,11 +286,12 @@
     return rows;
   }
 
-  function tileHtml(item, rating, count) {
+  function tileHtml(item, rating, count, period) {
     const bits = [];
     const tone = outlineStyle(rating);
     if (rating) bits.push('<span class="risk-level ' + rating + '">' + rating + "</span>");
-    if (count != null) bits.push('<span class="tile-meta">' + count + (count === 1 ? " recent incident" : " recent incidents") + "</span>");
+    const label = countLabel(count, period);
+    if (label) bits.push('<span class="tile-meta">' + label + "</span>");
     return '<button type="button" class="governorate-tile" data-governorate="' + item.id + '" aria-label="Open ' + item.name + (rating ? ", " + rating : "") + '">' +
       '<span class="governorate-media"><svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="160" height="120" fill="#071A14"/><path d="' + item.path + '" fill="' + tone.fill + '" stroke="' + tone.stroke + '" stroke-width="2.2"/></svg></span>' +
       '<span class="cname">' + item.name + "</span>" +
@@ -215,8 +306,14 @@
     ratingFor: ratingFor,
     filedCount: filedCount,
     incidentsFor: incidentsFor,
+    listedIncidents: listedIncidents,
+    tileCount: tileCount,
+    periodFor: periodFor,
+    isSecurityIncident: isSecurityIncident,
     centreLabel: centreLabel,
     incidentMeta: incidentMeta,
+    incidentHtml: incidentHtml,
+    countLabel: countLabel,
     tileHtml: tileHtml,
   };
 })();
