@@ -8,30 +8,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>View document — Emerald Solutions</title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="/static/portal/portal.css">
+  <link rel="stylesheet" href="/static/portal/operations.css">
   <link rel="stylesheet" href="/static/portal/ivory.css">
   <link rel="stylesheet" href="/static/portal/admin-library.css">
 </head>
-<body class="library-admin-body viewer-page">
+<body class="room-body viewer-page library-viewer-page">
   <a class="skip" href="#library-viewer">Skip to document</a>
-  <div class="shell library-admin-shell">
-    <header class="topbar">
-      <a class="brand" href="/admin/library">
-        <img src="/static/portal/brand/emerald-georiskglobal-light.webp" width="360" height="111" alt="Emerald GeoRiskGlobal">
-      </a>
+  <div class="room-shell">
+    <header class="card topbar">
+      <img class="logo" src="/static/portal/brand/emerald-georiskglobal-light.webp" width="360" height="111" alt="Emerald GeoRiskGlobal">
+      <div class="divider"></div>
+      <div class="brand">
+        <div class="eyebrow" id="viewer-kicker">Private library</div>
+        <h1 id="viewer-title">Loading document</h1>
+        <p class="meta" id="viewer-meta"></p>
+      </div>
+      <div class="spacer"></div>
       <div class="top-actions">
         <a class="btn ghost" href="/operations">Operations room</a>
         <a class="btn ghost" id="viewer-back" href="/admin/library">Back to library</a>
         <a class="btn" id="viewer-download" href="#">Download</a>
-        <a class="btn" href="/portal/logout">Sign out</a>
+        <a class="btn" id="viewer-sign-out" href="/portal/logout">Sign out</a>
       </div>
     </header>
-
-    <section class="hero">
-      <p class="kicker">DAWN ADMIN · PRIVATE LIBRARY</p>
-      <h1 id="viewer-title">Loading document</h1>
-      <p class="muted" id="viewer-meta"></p>
-    </section>
 
     <main id="library-viewer" class="panel library-viewer">
       <p class="muted" id="viewer-status">Opening document…</p>

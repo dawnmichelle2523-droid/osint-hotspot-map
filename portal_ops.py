@@ -776,6 +776,18 @@ LIVE_CACHE_TTL = 15.0
 _LIVE_LOCK = threading.Lock()
 _LIVE_CACHE: dict[str, Any] = {"at": 0.0, "limit": 0, "payload": None}
 _LAST_GOOD_LIVE: dict[str, Any] | None = None
+_STORED_LIVE_CACHE: dict[str, Any] = {"key": "", "payload": None}
+
+
+_PHRASE_PATTERNS: dict[str, re.Pattern[str]] = {}
+
+
+def _phrase_pattern(token: str) -> re.Pattern[str]:
+    compiled = _PHRASE_PATTERNS.get(token)
+    if compiled is None:
+        compiled = re.compile(r"(?<![a-z0-9])" + re.escape(token) + r"(?![a-z0-9])")
+        _PHRASE_PATTERNS[token] = compiled
+    return compiled
 
 
 def _has_phrase(haystack: str, phrase: str) -> bool:
@@ -784,7 +796,7 @@ def _has_phrase(haystack: str, phrase: str) -> bool:
         return False
     if any(ord(char) > 127 for char in token) or " " in token or "-" in token or "'" in token:
         return token in haystack
-    return re.search(r"(?<![a-z0-9])" + re.escape(token) + r"(?![a-z0-9])", haystack) is not None
+    return _phrase_pattern(token).search(haystack) is not None
 
 
 def _field_haystack(event: dict[str, Any], keys: tuple[str, ...]) -> str:
@@ -930,6 +942,8 @@ def clear_live_cache() -> None:
         _LIVE_CACHE["at"] = 0.0
         _LIVE_CACHE["limit"] = 0
         _LIVE_CACHE["payload"] = None
+        _STORED_LIVE_CACHE["key"] = ""
+        _STORED_LIVE_CACHE["payload"] = None
         _LAST_GOOD_LIVE = None
 
 
@@ -1310,7 +1324,21 @@ def stored_live_reported_events(limit: int = 80) -> dict[str, Any]:
             "stale": True,
             "error": exc.__class__.__name__,
         }
-    return _build_live_reported_events(limit=limit, payload=payload)
+    stamp = ""
+    if isinstance(payload, dict):
+        stamp = str(payload.get("generated_at") or payload.get("updated_at") or payload.get("last_polled_at") or "")
+        features = payload.get("features") if isinstance(payload.get("features"), list) else []
+        stamp = stamp + ":" + str(len(features))
+    cache_key = stamp + ":" + str(limit)
+    with _LIVE_LOCK:
+        cached = _STORED_LIVE_CACHE.get("payload")
+        if cached is not None and _STORED_LIVE_CACHE.get("key") == cache_key:
+            return cached
+    built = _build_live_reported_events(limit=limit, payload=payload)
+    with _LIVE_LOCK:
+        _STORED_LIVE_CACHE["key"] = cache_key
+        _STORED_LIVE_CACHE["payload"] = built
+    return built
 
 
 def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:

@@ -1039,6 +1039,7 @@
     state.area = areaId || "all";
     state.countryReport = "";
     state.governorate = "";
+    state.briefDocs = null;
     syncAreaChips();
     if (state.area !== "all") window.scrollTo(0, 0);
     state.section = "overview";
@@ -1129,6 +1130,9 @@
     if (!open || !list) return;
     if (!state.briefDocs) {
       list.innerHTML = "<p>Loading briefs.</p>";
+      const seq = (state.briefSeq = (state.briefSeq || 0) + 1);
+      const area = state.area;
+      const kind = state.countryReport;
       fetch("/portal/api/admin/library" + (state.area === "dez" ? "?include_governorates=1" : ""), { credentials: "same-origin" }).then(function (response) {
         if (response.status === 401) {
           location.href = "/portal/login?next=" + encodeURIComponent(location.pathname || "/admin/ops");
@@ -1137,9 +1141,11 @@
         return response.json();
       }).then(function (payload) {
         if (!payload) return;
+        if (seq !== state.briefSeq || state.area !== area || state.countryReport !== kind) return;
         state.briefDocs = payload.documents || [];
         renderOpsBriefs();
       }).catch(function () {
+        if (seq !== state.briefSeq) return;
         list.innerHTML = "<p>These briefs could not be loaded.</p>";
       });
       return;
@@ -1366,22 +1372,13 @@
       });
     }
     if (!briefRoot) return;
-    briefRoot.innerHTML = "<p>Loading briefs.</p>";
-    Promise.all(["daily", "weekly", "monthly"].map(function (reportKind) {
-      return fetch("/portal/api/admin/library?governorate=" + encodeURIComponent(governorateId) + "&type=" + encodeURIComponent(reportKind), { credentials: "same-origin" })
-        .then(function (response) { return response.json(); })
-        .then(function (payload) {
-          return (payload.documents || []).slice().sort(function (a, b) {
-            return String(b.document_date || "").localeCompare(String(a.document_date || ""));
-          });
-        });
-    })).then(function (groups) {
-      if (state.governorate !== governorateId) return;
-      const byKind = { daily: groups[0], weekly: groups[1], monthly: groups[2] };
+    const seq = (state.govBriefSeq = (state.govBriefSeq || 0) + 1);
+    function paint(byKind) {
+      if (seq !== state.govBriefSeq || state.governorate !== governorateId || (state.governorateReport || "daily") !== kind) return;
       if (tabs) {
         tabs.querySelectorAll("[data-gov-report]").forEach(function (button) {
           const word = button.dataset.govReport === "weekly" ? "Weekly" : button.dataset.govReport === "monthly" ? "Monthly" : "Daily";
-          button.textContent = name + " " + word + " - " + byKind[button.dataset.govReport].length;
+          button.textContent = name + " " + word + " - " + (byKind[button.dataset.govReport] || []).length;
         });
       }
       const docs = byKind[kind] || [];
@@ -1397,9 +1394,32 @@
         filterId: "ops-governorate-month-filter",
         list: briefRoot,
       });
-    }).catch(function () {
-      briefRoot.innerHTML = "<p>These briefs could not be loaded.</p>";
-    });
+    }
+    const cached = state.govDocs && state.govDocs[governorateId];
+    if (cached) paint(cached);
+    else briefRoot.innerHTML = "<p>Loading briefs.</p>";
+    fetch("/portal/api/admin/library?governorate=" + encodeURIComponent(governorateId), { credentials: "same-origin" })
+      .then(function (response) { return response.json(); })
+      .then(function (payload) {
+        if (seq !== state.govBriefSeq || state.governorate !== governorateId || (state.governorateReport || "daily") !== kind) return;
+        const byKind = { daily: [], weekly: [], monthly: [] };
+        (payload.documents || []).forEach(function (item) {
+          const reportKind = String(item.doc_type || "").toLowerCase();
+          if (byKind[reportKind]) byKind[reportKind].push(item);
+        });
+        Object.keys(byKind).forEach(function (reportKind) {
+          byKind[reportKind].sort(function (a, b) {
+            return String(b.document_date || "").localeCompare(String(a.document_date || ""));
+          });
+        });
+        state.govDocs = state.govDocs || {};
+        state.govDocs[governorateId] = byKind;
+        paint(byKind);
+      })
+      .catch(function () {
+        if (seq !== state.govBriefSeq || state.governorate !== governorateId) return;
+        if (!cached) briefRoot.innerHTML = "<p>These briefs could not be loaded.</p>";
+      });
   }
 
   function renderOpsGovernorates() {
@@ -1495,6 +1515,9 @@
       if (!response.ok) throw new Error("refresh failed");
       state.payload = await response.json();
       state.refreshMs = Math.max(15, Number(state.payload.refresh_seconds) || 30) * 1000;
+      opsWriteCache(state.payload);
+      const loading = document.getElementById("ops-loading-label");
+      if (loading) loading.hidden = true;
       renderAll();
     } catch (err) {
       els.live.dataset.state = "stale";
@@ -1557,6 +1580,7 @@
     state.governorate = (parts[0] === "syria" && parts[1] && window.EmeraldGovernorates && window.EmeraldGovernorates.byId(parts[1])) ? parts[1] : "";
     state.section = state.governorate ? "overview" : (parts[1] || "overview");
     state.countryReport = "";
+    state.briefDocs = null;
     syncAreaChips();
     renderAll();
   });
@@ -1609,6 +1633,37 @@
     if (!document.fullscreenElement) root.requestFullscreen && root.requestFullscreen();
     else document.exitFullscreen && document.exitFullscreen();
   });
+
+  function opsUserKey() {
+    return document.body.getAttribute("data-portal-user") || "";
+  }
+  function opsWriteCache(payload) {
+    const user = opsUserKey();
+    if (!user || !payload) return;
+    try { sessionStorage.setItem("emerald-ops-cache:" + user, JSON.stringify({ user: user, payload: payload })); }
+    catch (err) {}
+  }
+  function opsClearCaches() {
+    try {
+      Object.keys(sessionStorage).forEach(function (key) {
+        if (key.indexOf("emerald-ops-cache:") === 0 || key.indexOf("emerald-gov-docs:") === 0) sessionStorage.removeItem(key);
+      });
+    } catch (err) {}
+  }
+  document.querySelectorAll('a[href="/portal/logout"]').forEach(function (link) {
+    link.addEventListener("click", opsClearCaches);
+  });
+  try {
+    const user = opsUserKey();
+    const raw = user ? sessionStorage.getItem("emerald-ops-cache:" + user) : "";
+    const cached = raw ? JSON.parse(raw) : null;
+    if (cached && cached.user === user && cached.payload) {
+      state.payload = cached.payload;
+      const loading = document.getElementById("ops-loading-label");
+      if (loading) loading.hidden = true;
+      renderAll();
+    }
+  } catch (err) {}
 
   tickClocks();
   setInterval(tickClocks, 1000);

@@ -30,6 +30,9 @@ ROOT = Path(__file__).resolve().parent
 _LOCK = threading.RLock()
 _HYDRATED = False
 _LAST_SNAPSHOT_HASH = ""
+_SCHEMA_READY = False
+_LAST_BLOB_REFRESH = 0.0
+_BLOB_REFRESH_SECONDS = 5.0
 _BLOB_API = "https://vercel.com/api/blob"
 _BLOB_API_VERSION = "13"
 _DEFAULT_SNAPSHOT_PATH = "portal/portal.db"
@@ -403,29 +406,40 @@ def hydrate_from_blob() -> None:
 
 def refresh_from_blob() -> None:
     """Reload the SQLite snapshot so another serverless instance can see writes."""
-    global _HYDRATED, _LAST_SNAPSHOT_HASH
+    global _HYDRATED, _LAST_SNAPSHOT_HASH, _LAST_BLOB_REFRESH
     if not blob_enabled():
+        return
+    now = time.monotonic()
+    if _HYDRATED and db_path().is_file() and (now - _LAST_BLOB_REFRESH) < _BLOB_REFRESH_SECONDS:
         return
     with _LOCK:
         payload = _blob_get(blob_snapshot_path())
         if not payload:
             _HYDRATED = True
+            _LAST_BLOB_REFRESH = time.monotonic()
             return
         digest = _snapshot_digest(payload)
         path = db_path()
         if path.is_file() and _snapshot_digest(path.read_bytes()) == digest:
             _LAST_SNAPSHOT_HASH = digest
             _HYDRATED = True
+            _LAST_BLOB_REFRESH = time.monotonic()
             return
         _drop_local_db_files()
         path.write_bytes(payload)
         _LAST_SNAPSHOT_HASH = digest
         _HYDRATED = True
+        _LAST_BLOB_REFRESH = time.monotonic()
 
 
 def init_db() -> None:
+    global _SCHEMA_READY
     hydrate_from_blob()
+    if _SCHEMA_READY and db_path().is_file():
+        return
     with _LOCK:
+        if _SCHEMA_READY and db_path().is_file():
+            return
         conn = _connect()
         try:
             conn.executescript(
@@ -608,6 +622,7 @@ def init_db() -> None:
             conn.commit()
         finally:
             conn.close()
+        _SCHEMA_READY = True
 
 
 def _row_to_user(row: sqlite3.Row | None) -> dict[str, Any] | None:
@@ -2284,11 +2299,13 @@ def read_client_logo(tenant: str, slug: str) -> bytes | None:
 
 def reset_for_tests(folder: Path) -> None:
     """Point the store at a temporary directory. Used by automated tests."""
-    global _HYDRATED, _LAST_SNAPSHOT_HASH
+    global _HYDRATED, _LAST_SNAPSHOT_HASH, _SCHEMA_READY, _LAST_BLOB_REFRESH
     os.environ["PORTAL_DATA_DIR"] = str(folder)
     os.environ["PORTAL_STORAGE"] = "local"
     _HYDRATED = False
     _LAST_SNAPSHOT_HASH = ""
+    _SCHEMA_READY = False
+    _LAST_BLOB_REFRESH = 0.0
     folder.mkdir(parents=True, exist_ok=True)
     for name in ("portal.db", "portal.db-wal", "portal.db-shm"):
         path = folder / name

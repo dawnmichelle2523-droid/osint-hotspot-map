@@ -50,7 +50,12 @@ def _html(name: str) -> Response:
     path = PAGES / name
     if not path.is_file():
         abort(404)
-    response = Response(path.read_bytes(), mimetype="text/html; charset=utf-8")
+    markup = path.read_text(encoding="utf-8")
+    user = portal_auth.current_user() or {}
+    user_id = html.escape(str(user.get("id") or ""), quote=True)
+    if user_id and "<body " in markup:
+        markup = markup.replace("<body ", '<body data-portal-user="' + user_id + '" ', 1)
+    response = Response(markup, mimetype="text/html; charset=utf-8")
     response.headers["Cache-Control"] = "no-store"
     return response
 

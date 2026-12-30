@@ -2107,9 +2107,9 @@
         const response = await fetch("/portal/api/operations/library?" + params.toString(), {
           credentials: "same-origin", signal: state.reportAbort.signal,
         });
-        if (seq !== state.reportSeq) return;
+        if (seq !== state.reportSeq || (state.countryReport || "daily") !== kind || (state.area === "dez" ? "Deir ez-Zor" : areaDisplayName()) !== country) return;
         const listing = await response.json();
-        if (seq !== state.reportSeq) return;
+        if (seq !== state.reportSeq || (state.countryReport || "daily") !== kind || (state.area === "dez" ? "Deir ez-Zor" : areaDisplayName()) !== country) return;
         if (!response.ok || !listing.ok) {
           $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
           return;
@@ -2123,6 +2123,7 @@
       $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
       return;
     }
+    if (seq !== state.reportSeq || (state.countryReport || "daily") !== kind) return;
     documents.sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
@@ -2312,14 +2313,75 @@
     config.list.innerHTML = visible.length ? visible.map(config.rowHtml).join("") : '<p class="empty">No reports in this month.</p>';
   }
 
-  async function fetchGovernorateDocuments(governorateId, kind) {
+  function portalUserKey() {
+    return document.body.getAttribute("data-portal-user") || "";
+  }
+
+  function opsCacheKey() {
+    const user = portalUserKey();
+    return user ? "emerald-ops-cache:" + user : "";
+  }
+
+  function clearPortalCaches() {
+    try {
+      Object.keys(sessionStorage).forEach(function (key) {
+        if (key.indexOf("emerald-ops-cache:") === 0 || key.indexOf("emerald-gov-docs:") === 0) sessionStorage.removeItem(key);
+      });
+    } catch (err) {}
+  }
+
+  function readOpsCache() {
+    const key = opsCacheKey();
+    if (!key) return null;
+    try {
+      const raw = sessionStorage.getItem(key);
+      const cached = raw ? JSON.parse(raw) : null;
+      if (!cached || !cached.payload || !cached.payload.ok) return null;
+      if (cached.user && cached.user !== portalUserKey()) return null;
+      return cached.payload;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeOpsCache(payload) {
+    const key = opsCacheKey();
+    if (!key || !payload || !payload.ok) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify({ user: portalUserKey(), payload: payload }));
+    } catch (err) {}
+  }
+
+  function govDocsCacheKey(governorateId) {
+    const user = portalUserKey();
+    return user ? "emerald-gov-docs:" + user + ":" + governorateId : "";
+  }
+
+  function readGovDocsCache(governorateId) {
+    const key = govDocsCacheKey(governorateId);
+    if (!key) return null;
+    try {
+      const raw = sessionStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeGovDocsCache(governorateId, loaded) {
+    const key = govDocsCacheKey(governorateId);
+    if (!key) return;
+    try { sessionStorage.setItem(key, JSON.stringify(loaded)); }
+    catch (err) {}
+  }
+
+  async function fetchGovernorateDocuments(governorateId) {
     const documents = [];
     let page = 1;
     let pages = 1;
     do {
       const params = new URLSearchParams();
       params.set("governorate", governorateId);
-      params.set("type", kind);
       params.set("page", String(page));
       params.set("page_size", "100");
       const response = await fetch("/portal/api/operations/library?" + params.toString(), { credentials: "same-origin" });
@@ -2332,7 +2394,12 @@
     documents.sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
-    return documents;
+    const loaded = { daily: [], weekly: [], monthly: [] };
+    documents.forEach(function (item) {
+      const kind = String(item.doc_type || "").toLowerCase();
+      if (loaded[kind]) loaded[kind].push(item);
+    });
+    return loaded;
   }
 
   async function renderGovernorateBriefs(governorateId) {
@@ -2347,15 +2414,14 @@
         button.textContent = governorateTabLabel(governorateId, button.dataset.govReport);
       });
     }
-    root.innerHTML = "<p>Loading briefs.</p>";
-    try {
-      const counts = {};
-      const loaded = {};
-      for (const reportKind of ["daily", "weekly", "monthly"]) {
-        loaded[reportKind] = await fetchGovernorateDocuments(governorateId, reportKind);
-        counts[reportKind] = loaded[reportKind].length;
-      }
-      if (state.governorate !== governorateId) return;
+    const seq = (state.govBriefSeq = (state.govBriefSeq || 0) + 1);
+    function paint(loaded) {
+      if (seq !== state.govBriefSeq || state.governorate !== governorateId || (state.governorateReport || "daily") !== kind) return;
+      const counts = {
+        daily: (loaded.daily || []).length,
+        weekly: (loaded.weekly || []).length,
+        monthly: (loaded.monthly || []).length,
+      };
       if (tabs) {
         tabs.querySelectorAll("[data-gov-report]").forEach(function (button) {
           button.textContent = governorateTabLabel(governorateId, button.dataset.govReport, counts[button.dataset.govReport]);
@@ -2376,8 +2442,25 @@
         list: root,
         rowHtml: briefRow,
       });
+    }
+    const cached = (state.govDocs && state.govDocs[governorateId]) || readGovDocsCache(governorateId);
+    if (cached) {
+      state.govDocs = state.govDocs || {};
+      state.govDocs[governorateId] = cached;
+      paint(cached);
+    } else {
+      root.innerHTML = "<p>Loading briefs.</p>";
+    }
+    try {
+      const loaded = await fetchGovernorateDocuments(governorateId);
+      if (seq !== state.govBriefSeq || state.governorate !== governorateId || (state.governorateReport || "daily") !== kind) return;
+      state.govDocs = state.govDocs || {};
+      state.govDocs[governorateId] = loaded;
+      writeGovDocsCache(governorateId, loaded);
+      paint(loaded);
     } catch (err) {
-      root.innerHTML = '<p class="empty">These reports could not be loaded.</p>';
+      if (seq !== state.govBriefSeq || state.governorate !== governorateId) return;
+      if (!cached) root.innerHTML = '<p class="empty">These reports could not be loaded.</p>';
     }
   }
 
@@ -2494,6 +2577,7 @@
       state.loadInFlight = false;
       return;
     }
+    writeOpsCache(payload);
     if (!response.ok || !payload.ok) {
       state.loadInFlight = false;
       return;
@@ -2713,6 +2797,20 @@
   window.addEventListener("scroll", markSectionInView, { passive: true });
   tickClocks();
   setInterval(tickClocks, 1000);
+  document.querySelectorAll('a[href="/portal/logout"]').forEach(function (link) {
+    link.addEventListener("click", clearPortalCaches);
+  });
+  const cachedPayload = readOpsCache();
+  if (cachedPayload) {
+    state.payload = cachedPayload;
+    state.area = readDeepLink();
+    state.governorate = readGovernorateLink();
+    if (state.governorate) state.governorateReport = rememberedBriefTab("syria/" + state.governorate) || "daily";
+    if (state.area === "dez" && !state.governorate) state.countryReport = rememberedBriefTab("dez") || "";
+    state.deepLinkApplied = true;
+    renderPicture();
+    syncCountryReportTabs();
+  }
   load();
   setInterval(load, 30000);
 })();
