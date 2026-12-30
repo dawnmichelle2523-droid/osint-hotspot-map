@@ -1091,7 +1091,7 @@
     const area = areaData(state.area);
     const rating = storedLevel(area.rating);
     if (mastName) mastName.textContent = area.name || state.area;
-    if (mastRating) mastRating.innerHTML = '<span class="risk-level ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>";
+    if (mastRating) mastRating.innerHTML = '<span class="risk-level ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>" + riskGraphHtml(rating);
     const shell = document.querySelector(".ops-shell");
     const open = !!state.countryReport && state.area !== "hormuz";
     if (shell) {
@@ -1129,10 +1129,9 @@
       if (briefType(item.doc_type) !== kind) return false;
       if (state.area === "dez") {
         const gov = String(item.governorate || "").toLowerCase();
-        return briefRegion(item.region) === "deir ez-zor" || gov === "deir-ez-zor" || /deir ez-zor|deir ezzor/i.test(item.title || "");
+        return briefRegion(item.region) === "deir ez-zor" || gov === "deir-ez-zor";
       }
       if (item.governorate) return false;
-      if (briefRegion(country) === "syria" && /damascus|rif dimashq|aleppo|idlib|latakia|tartus|hama|homs|raqqa|deir ez-zor|al-hasakah|daraa|quneitra|suwayda/i.test(item.title || "")) return false;
       return briefRegion(item.region) === briefRegion(country);
     }).sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
@@ -1164,23 +1163,37 @@
     const shape = window.EmeraldGovernorates && window.EmeraldGovernorates.byId(governorateId);
     if (!node || !shape || typeof L === "undefined") return;
     if (!state.governorateMap) {
-      state.governorateMap = L.map(node, { zoomControl: true, attributionControl: true });
+      state.governorateMap = L.map(node, { zoomControl: true, attributionControl: true, worldCopyJump: true });
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 16, attribution: "Tiles &copy; Esri",
+        maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
+      }).addTo(state.governorateMap);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
       }).addTo(state.governorateMap);
       state.governorateMap.verified = L.layerGroup().addTo(state.governorateMap);
+      state.governorateMap.outline = L.layerGroup().addTo(state.governorateMap);
     }
     const map = state.governorateMap;
     map.verified.clearLayers();
+    map.outline.clearLayers();
+    (shape.rings || []).forEach(function (ring) {
+      L.polygon(ring.map(function (point) { return [point[1], point[0]]; }), {
+        color: "#34D399", weight: 2, fillColor: "#34D399", fillOpacity: 0.08,
+      }).addTo(map.outline);
+    });
+    if (window.EmeraldMapPins) window.EmeraldMapPins.prepare(incidents);
     incidents.forEach(function (pin) {
       if (pin.lat == null || pin.lng == null) return;
-      L.marker([pin.lat, pin.lng], { title: pin.label || pin.title || "Security incident" })
-        .bindPopup("<strong>" + escapeHtml(pin.label || pin.title || "Security incident") + "</strong>")
-        .addTo(map.verified);
+      const kind = pin.layer === "unverified" || pin.label === "Unverified reported event" ? "unverified" : "verified";
+      const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon(kind, pin.rating || pin.severity, pin), title: pin.label || pin.title || "Security incident", keyboard: true });
+      marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(pin) : "#F6F3EC";
+      marker.bindPopup("<strong>" + escapeHtml(pin.label || pin.title || "Security incident") + "</strong>");
+      if (window.EmeraldMapPins) window.EmeraldMapPins.watchMarker(marker);
+      marker.addTo(map.verified);
     });
     const fit = function () {
       map.invalidateSize();
-      map.fitBounds(shape.bounds, { padding: [16, 16], maxZoom: 10 });
+      map.fitBounds(shape.bounds, { padding: [8, 8], maxZoom: 11 });
     };
     fit();
     setTimeout(fit, 80);
@@ -1227,11 +1240,11 @@
     const rating = api.ratingFor(areaData("syria"), state.governorate);
     if (mastRating) {
       mastRating.innerHTML = rating
-        ? '<span class="risk-level ' + rating + '">' + rating + "</span>"
+        ? '<span class="risk-level ' + rating + '">' + rating + "</span>" + riskGraphHtml(rating)
         : "";
     }
-    const ratingNode = document.getElementById("ops-governorate-rating");
-    if (ratingNode) ratingNode.innerHTML = rating ? '<span class="risk-level ' + rating + '">' + rating + "</span>" : "";
+    const centreNode = document.getElementById("ops-governorate-centre");
+    if (centreNode) centreNode.textContent = api.centreLabel(shape);
     const incidents = api.incidentsFor(
       state.governorate,
       (areaData("syria").pins || []).concat(areaData("dez").pins || []),
@@ -1242,8 +1255,10 @@
     if (incidentRoot) {
       incidentRoot.innerHTML = incidents.length
         ? incidents.map(function (item) {
+          const meta = api.incidentMeta(item);
           return '<article class="governorate-incident"><strong>' + escapeHtml(item.label || item.title || "Security incident") +
-            "</strong><p>" + escapeHtml(item.detail || item.summary || "") + "</p></article>";
+            "</strong>" + (meta ? "<p>" + escapeHtml(meta) + "</p>" : "") +
+            "<p>" + escapeHtml(item.detail || item.summary || "") + "</p></article>";
         }).join("")
         : "<p>No recent security incidents have been filed.</p>";
     }

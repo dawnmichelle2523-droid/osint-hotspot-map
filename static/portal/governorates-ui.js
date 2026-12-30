@@ -10,10 +10,10 @@
     homs: ["homs"],
     raqqa: ["raqqa", "ar-raqqa"],
     "deir-ez-zor": ["deir ez-zor", "deir ezzor", "deir ez zor", "dez"],
-    "al-hasakah": ["al-hasakah", "al hasakah", "hasakah"],
+    "al-hasakah": ["al-hasakah", "al hasakah", "hasakah", "hassakeh"],
     daraa: ["daraa", "dar'a"],
     quneitra: ["quneitra"],
-    "as-suwayda": ["as-suwayda", "as suwayda", "sweida"],
+    "as-suwayda": ["as-suwayda", "as suwayda", "sweida", "suwayda", "suweida"],
   };
 
   function list() {
@@ -93,17 +93,52 @@
     return ((area || {}).governorates) || {};
   }
 
+  function ratingOf(value) {
+    const rating = String(value || "").toUpperCase();
+    return rating === "LOW" || rating === "MEDIUM" || rating === "HIGH" || rating === "EXTREME" ? rating : "";
+  }
+
+  function placeRow(area, governorateId) {
+    const rows = [].concat((area && area.places) || [], (area && area.ratings) || []);
+    for (let i = 0; i < rows.length; i += 1) {
+      const item = rows[i] || {};
+      if (normalize(item.name || item.place) === governorateId) return item;
+    }
+    return {};
+  }
+
   function ratingFor(area, governorateId) {
     const row = filed(area)[governorateId] || {};
-    const rating = String(row.rating || "").toUpperCase();
-    return rating === "LOW" || rating === "MEDIUM" || rating === "HIGH" || rating === "EXTREME" ? rating : "";
+    return ratingOf(row.rating) || ratingOf(placeRow(area, governorateId).rating);
   }
 
   function filedCount(area, governorateId) {
     const row = filed(area)[governorateId] || {};
-    if (row.incident_count == null || row.incident_count === "") return null;
-    const value = Number(row.incident_count);
+    const source = row.incident_count != null && row.incident_count !== "" ? row.incident_count : placeRow(area, governorateId).count;
+    if (source == null || source === "") return null;
+    const value = Number(source);
     return Number.isFinite(value) ? value : null;
+  }
+
+  function centreLabel(shape) {
+    const centre = shape && shape.centre;
+    if (!centre || centre.length < 2) return "";
+    const lat = Number(centre[0]);
+    const lng = Number(centre[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return "";
+    return Math.abs(lat).toFixed(2) + (lat >= 0 ? " N" : " S") + ", " + Math.abs(lng).toFixed(2) + (lng >= 0 ? " E" : " W");
+  }
+
+  function incidentMeta(item) {
+    const bits = [];
+    const when = item.timestamp || item.date || item.when || "";
+    const place = item.place || item.location_name || item.location || "";
+    if (when) bits.push(when);
+    if (place) bits.push(place);
+    if (item.lat != null && item.lng != null && item.lat !== "" && item.lng !== "") {
+      bits.push(Number(item.lat).toFixed(4) + ", " + Number(item.lng).toFixed(4));
+    }
+    return bits.join(" - ");
   }
 
   function incidentsFor(governorateId, pins, events, isSecurity) {
@@ -142,6 +177,8 @@
     ratingFor: ratingFor,
     filedCount: filedCount,
     incidentsFor: incidentsFor,
+    centreLabel: centreLabel,
+    incidentMeta: incidentMeta,
     tileHtml: tileHtml,
   };
 })();

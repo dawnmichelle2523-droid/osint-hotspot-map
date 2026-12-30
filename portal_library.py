@@ -319,8 +319,6 @@ def list_documents(
         elif not include_governorates:
             if tagged:
                 continue
-            if wanted_region == "Syria" and syria_governorates.match_governorate_in_text(item.get("title")):
-                continue
         if wanted_region and item_region != wanted_region:
             if not (
                 wanted_governorate

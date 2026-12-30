@@ -24,10 +24,10 @@ GOVERNORATES: tuple[dict[str, Any], ...] = (
         "name": "Deir ez-Zor",
         "aliases": ("deir ez-zor", "deir ezzor", "deir ez zor", "deir-ez-zor", "deirez-zor", "dez"),
     },
-    {"id": "al-hasakah", "name": "Al-Hasakah", "aliases": ("al-hasakah", "al hasakah", "al-hasakeh", "hasakah", "hasakeh")},
+    {"id": "al-hasakah", "name": "Al-Hasakah", "aliases": ("al-hasakah", "al hasakah", "al-hasakeh", "hasakah", "hasakeh", "hassakeh")},
     {"id": "daraa", "name": "Daraa", "aliases": ("daraa", "dar'a", "dara")},
     {"id": "quneitra", "name": "Quneitra", "aliases": ("quneitra",)},
-    {"id": "as-suwayda", "name": "As-Suwayda", "aliases": ("as-suwayda", "as suwayda", "as-sweida", "sweida", "suwayda")},
+    {"id": "as-suwayda", "name": "As-Suwayda", "aliases": ("as-suwayda", "as suwayda", "as-sweida", "sweida", "suwayda", "suweida")},
 )
 
 BY_ID = {item["id"]: item for item in GOVERNORATES}
@@ -84,12 +84,13 @@ def document_governorate(document: dict[str, Any] | None) -> str:
     if tagged:
         return tagged
     region = _fold(item.get("region"))
-    if region in {"syria", "deir ez-zor", "dez"}:
+    if region == "syria":
         matched = match_governorate_in_text(item.get("title"))
-        if matched:
+        if matched and matched != DEZ_ID:
             return matched
-        if region in {"deir ez-zor", "dez"}:
-            return DEZ_ID
+        return ""
+    if region in {"deir ez-zor", "dez"}:
+        return DEZ_ID
     return ""
 
 

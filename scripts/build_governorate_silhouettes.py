@@ -36,6 +36,11 @@ def bounds_for(geometry: dict) -> list[list[float]]:
     return [[min(ys), min(xs)], [max(ys), max(xs)]]
 
 
+def centre_for(geometry: dict) -> list[float]:
+    box = bounds_for(geometry)
+    return [round((box[0][0] + box[1][0]) / 2, 4), round((box[0][1] + box[1][1]) / 2, 4)]
+
+
 def path_for(geometry: dict) -> str:
     box = bounds_for(geometry)
     min_lat, min_lng = box[0]
@@ -82,6 +87,7 @@ def main() -> None:
             "path": path_for(geometry),
             "bounds": bounds_for(geometry),
             "rings": simplified,
+            "centre": centre_for(geometry),
         }
     ordered = [shapes[item] for item in gov.ORDER if item in shapes]
     body = (

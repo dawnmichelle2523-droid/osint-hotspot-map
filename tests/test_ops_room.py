@@ -1785,7 +1785,7 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         syria_titles = [item["title"] for item in syria_daily["documents"]]
         self.assertIn("Example Syria daily brief", syria_titles)
         self.assertNotIn("Example Al-Hasakah Daily Brief", syria_titles)
-        self.assertNotIn("Emerald Damascus Daily Brief 25 Dec 2026", syria_titles)
+        self.assertIn("Emerald Damascus Daily Brief 25 Dec 2026", syria_titles)
         reports = self.client.get("/portal/api/operations/library?page_size=100").get_json()
         report_titles = [item["title"] for item in reports["documents"]]
         self.assertNotIn("Example Al-Hasakah Daily Brief", report_titles)
@@ -1793,6 +1793,19 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         self.assertEqual([item["title"] for item in hasakah["documents"]], ["Example Al-Hasakah Daily Brief"])
         damascus = self.client.get("/portal/api/admin/library?governorate=Damascus&type=daily").get_json()
         self.assertIn("Emerald Damascus Daily Brief 25 Dec 2026", [item["title"] for item in damascus["documents"]])
+        syria_dez_title = self._upload(
+            title="Example Syria note on Deir ez-Zor",
+            region="Syria",
+            doc_type="daily",
+            filename="syria-dez-title.pdf",
+        )
+        self.assertEqual(syria_dez_title.status_code, 201, syria_dez_title.get_data(as_text=True))
+        dez_listing = self.client.get("/portal/api/operations/library?governorate=deir-ez-zor&type=daily&page_size=100").get_json()
+        dez_titles = [item["title"] for item in dez_listing["documents"]]
+        self.assertIn("Example Deir ez-Zor Daily Brief", dez_titles)
+        self.assertNotIn("Example Syria note on Deir ez-Zor", dez_titles)
+        syria_again = self.client.get("/portal/api/operations/library?region=Syria&type=daily&page_size=100").get_json()
+        self.assertIn("Example Syria note on Deir ez-Zor", [item["title"] for item in syria_again["documents"]])
         stored = self.client.post(
             "/api/v1/ops-room",
             data=json.dumps(
@@ -1816,6 +1829,28 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         self.assertEqual(payload["area_data"]["syria"]["governorates"]["al-hasakah"]["rating"], "HIGH")
         self.assertEqual(payload["area_data"]["syria"]["governorates"]["al-hasakah"]["incident_count"], 2)
         self.assertNotIn("incident_count", payload["area_data"]["syria"]["governorates"]["damascus"])
+        places = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "syria": {
+                            "places": [{"name": "Homs", "rating": "MEDIUM", "count": 4}],
+                            "ratings": [{"place": "Suwayda", "rating": "EXTREME"}],
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(places.status_code, 200, places.get_data(as_text=True))
+        picked = self.client.get("/portal/api/operations").get_json()["area_data"]["syria"]["governorates"]
+        self.assertEqual(picked["homs"]["rating"], "MEDIUM")
+        self.assertEqual(picked["homs"]["incident_count"], 4)
+        self.assertEqual(picked["as-suwayda"]["rating"], "EXTREME")
+        self.assertEqual(picked["al-hasakah"]["incident_count"], 2)
         operations = self.client.get("/operations").get_data(as_text=True)
         admin = self.client.get("/admin/ops").get_data(as_text=True)
         self.assertIn('id="governorates-section"', operations)
@@ -1832,6 +1867,9 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         self.assertIn('selectOpsArea("dez")', admin_js)
         self.assertIn("Back to Syria", operations)
         self.assertIn("Back to Syria", admin)
+        self.assertNotIn('id="governorate-rating"', operations)
+        self.assertIn("governorate-centre", operations)
+        self.assertIn("34D399", ops_js)
 
         clients = self.client.post(
             "/api/v1/ops-room/clients",

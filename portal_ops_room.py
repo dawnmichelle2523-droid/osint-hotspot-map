@@ -281,6 +281,7 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
         cleaned["rating"] = map_rating(cleaned.get("rating") or item.get("rating"))
         cleaned["timestamp"] = sanitize_text(cleaned.get("timestamp") or item.get("timestamp") or item.get("date"), 40)
         cleaned["place"] = sanitize_text(cleaned.get("place") or item.get("place") or item.get("location"), 160)
+        cleaned["governorate"] = sanitize_text(item.get("governorate") or cleaned.get("governorate"), 80)
         cleaned["summary"] = sanitize_text(cleaned.get("summary") or cleaned.get("detail") or item.get("summary"), 400)
         cleaned["source_name"] = sanitize_text(cleaned.get("source_name") or item.get("source_name") or item.get("source"), 120)
         cleaned["source_url"] = safe_http_url(cleaned.get("source_url") or item.get("source_url") or item.get("url"))
@@ -971,9 +972,13 @@ def _overlay_snapshot(content: dict[str, Any], snapshot: dict[str, Any] | None) 
                 "starlink",
                 "starlink_note",
                 "governorates",
+                "places",
+                "ratings",
             ):
                 if not cleaned.get(key) and current.get(key):
                     cleaned[key] = current.get(key)
+            if area_id == "syria":
+                cleaned["governorates"] = _clean_governorates(cleaned)
             if cleaned.get("rating") and current.get("rating") and cleaned.get("rating") != current.get("rating"):
                 history = list(cleaned.get("rating_history") or current.get("rating_history") or [])
                 history.append(
