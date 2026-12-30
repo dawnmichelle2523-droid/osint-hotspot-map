@@ -1727,6 +1727,28 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         self.assertIn("Example Syria daily brief", [item["title"] for item in admin_daily["documents"]])
         self.assertIn("Example Syria TRA", [item["title"] for item in admin_risk["documents"]])
 
+    def test_compliance_tab_lists_official_sources(self):
+        self._login("dawn@example.test", "admin-test-password")
+        operations = self.client.get("/operations").get_data(as_text=True)
+        admin = self.client.get("/admin/ops").get_data(as_text=True)
+        script = self.client.get("/static/portal/compliance.js").get_data(as_text=True)
+        self.assertIn('data-view="compliance"', operations)
+        self.assertIn(">Compliance<", operations)
+        self.assertIn('id="ops-compliance-btn"', admin)
+        self.assertIn('id="ops-compliance-more"', admin)
+        self.assertIn("/static/portal/compliance.js", operations)
+        self.assertIn("/static/portal/compliance.js", admin)
+        self.assertIn("This is general information, not legal advice.", script)
+        self.assertIn("Links checked - 30 December 2026", script)
+        self.assertIn("https://ico.org.uk/for-organisations/data-protection-fee/data-protection-fee", script)
+        self.assertIn("https://www.gov.uk/register-for-vat", script)
+        self.assertIn("£90,000", script)
+        self.assertIn("https://developer.x.com/en/developer-terms/agreement", script)
+        self.assertNotIn("we are compliant", script.lower())
+        self.assertNotIn("status tick", script.lower())
+        for banned in FORBIDDEN:
+            self.assertNotIn(banned, script)
+
 
 if __name__ == "__main__":
     unittest.main()

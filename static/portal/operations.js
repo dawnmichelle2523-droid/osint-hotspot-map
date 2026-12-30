@@ -85,7 +85,9 @@
     const date = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric",
     }).format(new Date());
-    $("clock-uk").textContent = date + ", " + zonedClock("Europe/London") + " UK";
+    $("clock-uk").textContent = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hour12: false,
+    }).format(new Date()) + " UK";
   }
   function formatDay(value) {
     const stamp = String(value || "").slice(0, 10);
@@ -174,7 +176,8 @@
     }
     if (name === "request") updateRequestFee();
     if (name === "hormuz") renderHormuzMap();
-    const focused = name === "hormuz";
+    if (name === "compliance" && window.EmeraldCompliance) window.EmeraldCompliance.render($("compliance-root"));
+    const focused = name === "hormuz" || name === "compliance";
     const home = name === "picture" && state.area === "all";
     if ($("area-filters")) $("area-filters").classList.toggle("hidden", focused || home);
     syncAreaChips();

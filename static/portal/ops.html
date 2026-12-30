@@ -43,6 +43,7 @@
         <p id="last-updated">Last updated: waiting for data</p>
         <p id="stale-banner" class="stale-banner hidden">Data is stale</p>
         <div class="ops-actions">
+          <button class="btn" type="button" id="ops-compliance-btn">Compliance</button>
           <details class="account-menu">
             <summary>Account</summary>
             <div class="account-panel">
@@ -56,6 +57,8 @@
         </div>
       </div>
     </header>
+
+    <section class="card panel compliance-panel hidden" id="ops-compliance" aria-label="Compliance"></section>
 
     <nav class="ops-areas country-nav" id="area-filters" aria-label="Areas">
       <button class="chip country-chip is-active" type="button" data-area="all" aria-current="true"><span class="nav-ring" aria-hidden="true"><span class="flag">🌍</span></span><span class="chip-label">All areas</span></button>
@@ -224,14 +227,19 @@
     <a class="bottom-tab" href="/operations">Operations room</a>
     <a class="bottom-tab" href="/admin/reports">Reports</a>
     <a class="bottom-tab" href="/admin/library">Library</a>
-    <a class="bottom-tab" href="/portal/logout">Sign out</a>
+    <button class="bottom-tab" type="button" id="ops-more-btn" aria-expanded="false" aria-controls="ops-more-sheet">More</button>
   </nav>
+  <div class="more-sheet hidden" id="ops-more-sheet">
+    <button class="tab" type="button" id="ops-compliance-more">Compliance</button>
+    <a class="tab" href="/portal/logout">Sign out</a>
+  </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/portal/country-silhouettes.js"></script>
   <script src="/static/portal/admin-readonly.js" defer></script>
   <script src="/static/portal/map-pins.js" defer></script>
   <script src="/static/portal/headlines-band.js" defer></script>
   <script src="/static/portal/starlink.js" defer></script>
+  <script src="/static/portal/compliance.js" defer></script>
   <script src="/static/portal/ops.js" defer></script>
 </body>
 </html>

@@ -52,18 +52,18 @@ input,select,textarea{background:#fff;color:var(--ink);border:1px solid var(--li
   backdrop-filter:none;box-shadow:none;
 }
 .site-header{
-  display:flex;align-items:center;gap:18px;flex-wrap:nowrap;
+  display:flex;align-items:center;gap:10px;flex-wrap:nowrap;
   min-height:64px;padding:8px 0;position:sticky;top:0;z-index:1200;
 }
-.site-header .logo,.site-header .logo-desktop,.ops-brand .logo-mark{height:42px;width:auto;max-width:210px}
-.site-menu{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;margin:0 auto}
+.site-header .logo,.site-header .logo-desktop,.ops-brand .logo-mark{height:42px;width:auto;max-width:180px}
+.site-menu{display:flex;align-items:center;gap:0;flex-wrap:nowrap;margin:0 auto;min-width:0}
 .site-menu .tab,.site-menu .tab.is-active{
   white-space:nowrap;border:0;background:transparent;border-radius:0;
-  color:var(--muted);font-size:15px;font-weight:500;min-height:36px;padding:0 10px;
+  color:var(--muted);font-size:14px;font-weight:500;min-height:36px;padding:0 7px;
 }
 .site-menu .tab.is-active{color:var(--ink);box-shadow:inset 0 -1px 0 #0b5a41}
 .menu-more-panel{background:var(--card);border:1px solid var(--hair);border-radius:4px;box-shadow:none}
-.site-actions{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;margin-left:auto}
+.site-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-left:auto;flex:none}
 .dateblock,.dateblock .wd,.dateblock .dt,#clock-uk,#date-label{
   font-size:13px;letter-spacing:0;color:var(--muted);font-weight:500;white-space:nowrap;
 }
@@ -217,6 +217,17 @@ input,select,textarea{background:#fff;color:var(--ink);border:1px solid var(--li
 .stale-banner{color:#7a2e0e;background:#fff4e8;border:1px solid #e2c2a4;border-radius:4px;padding:4px 8px}
 .readonly-badge,.badge.readonly-badge{font-size:13px;color:var(--ink);background:#fff;border:1px solid var(--line)}
 .callout{background:#fff;border:1px solid var(--hair);color:var(--ink);border-radius:4px}
+.compliance-panel{margin:12px 0 18px}
+.compliance-lead,.compliance-foot{margin:8px 0;color:var(--ink)}
+.compliance-group{margin:18px 0 0}
+.compliance-group h3,.compliance-item h4{margin:0 0 8px;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-weight:500;color:var(--ink)}
+.compliance-item{background:#fff;border:1px solid var(--hair);border-radius:6px;padding:12px;margin:8px 0}
+.compliance-item p{margin:0 0 8px}
+.compliance-links{display:flex;flex-wrap:wrap;gap:10px}
+.compliance-links a{color:var(--link);font-weight:600}
+#ops-more-sheet{position:fixed;left:10px;right:10px;bottom:72px;z-index:1200;padding:8px;display:grid;gap:6px}
+#ops-more-sheet.hidden{display:none}
+#ops-more-sheet .tab{display:block;width:100%;text-align:left;text-decoration:none;padding:10px 12px;border:0;background:transparent;color:var(--ink)}
 .ops-bottom-nav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:1100;grid-template-columns:repeat(5,1fr);gap:4px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
 .ops-bottom-nav .bottom-tab{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .login-wrap{background:var(--ivory)}
@@ -296,7 +307,21 @@ input,select,textarea{background:#fff;color:var(--ink);border:1px solid var(--li
   .ops-actions .btn{display:none}
   .ops-bottom-nav{display:grid}
   .ops-shell{padding-bottom:92px}
+  #ops-compliance-btn{display:none}
 }
+body.compliance-open .ops-areas,
+body.compliance-open .country-toolbar,
+body.compliance-open #ops-home,
+body.compliance-open #ops-country-grid,
+body.compliance-open #ops-bottom,
+body.compliance-open #ops-records,
+body.compliance-open #ops-ticker,
+body.compliance-open #flash-pin,
+body.compliance-open #journey-site-card,
+body.compliance-open #section-rings,
+body.compliance-open .headline-bar,
+body.compliance-open #ops-country-masthead,
+body.compliance-open #ops-briefs{display:none!important}
 
 /* Ivory corrections: contrast, compact country top, phone header, reports. */
 .alert-bell{display:none}
