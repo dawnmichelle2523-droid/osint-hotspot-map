@@ -107,6 +107,17 @@ class GovsecReportTests(unittest.TestCase):
         self.assertIn("Deir ez-Zor Threat and Risk Assessment", admin_js)
         self.assertIn("Show more", ops_js)
         self.assertIn("page_size", ops_js)
+        self.assertIn('id="dez-back-syria"', operations)
+        self.assertIn("Back to Syria", operations)
+        self.assertIn('id="ops-dez-back-syria"', admin)
+        self.assertIn("Back to Syria", admin)
+        self.assertIn('canViewArea("syria")', ops_js)
+        self.assertIn("dez-back-syria", ops_js)
+        self.assertIn("ops-dez-back-syria", admin_js)
+        viewer = Path("static/portal/operations-view.js").read_text(encoding="utf-8")
+        admin_viewer = Path("static/portal/admin-library-view.js").read_text(encoding="utf-8")
+        self.assertIn("/operations#", viewer)
+        self.assertIn("/admin/ops#", admin_viewer)
 
 
 if __name__ == "__main__":

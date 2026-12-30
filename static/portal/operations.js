@@ -2064,8 +2064,16 @@
     return String(Number(match[3])) + " " + month + " " + match[1];
   }
 
+  function briefReturnFrom() {
+    if (state.governorate) return "syria/" + state.governorate;
+    if (state.area === "dez") return "dez";
+    return "";
+  }
+
   function briefRow(item) {
-    const openPath = item.open_path || "";
+    let openPath = item.open_path || "";
+    const from = briefReturnFrom();
+    if (from && openPath) openPath += (openPath.indexOf("?") >= 0 ? "&" : "?") + "from=" + encodeURIComponent(from);
     const downloadPath = item.download_path || openPath;
     return '<article class="briefs-doc">' +
       '<a class="briefs-doc-open" href="' + escapeHtml(openPath) + '">' +
@@ -2308,6 +2316,7 @@
     const api = window.EmeraldGovernorates;
     const onSyria = state.area === "syria" && canViewArea("syria");
     if (screen) screen.classList.toggle("is-governorate", !!state.governorate);
+    if ($("dez-back-syria")) $("dez-back-syria").classList.toggle("hidden", !(state.area === "dez" && canViewArea("syria")));
     if (section) section.classList.toggle("hidden", !onSyria || !!state.governorate);
     if (view) view.classList.toggle("hidden", !state.governorate);
     if ($("briefs-section") && state.governorate) $("briefs-section").classList.add("hidden");
@@ -2583,6 +2592,7 @@
     showView("picture");
   });
   if ($("governorate-back")) $("governorate-back").addEventListener("click", function () { selectArea("syria"); });
+  if ($("dez-back-syria")) $("dez-back-syria").addEventListener("click", function () { selectArea("syria"); });
   if ($("client-switcher")) $("client-switcher").addEventListener("change", function () {
     const slug = $("client-switcher").value;
     const url = new URL(location.href);

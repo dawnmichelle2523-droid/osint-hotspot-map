@@ -787,6 +787,8 @@
     const govView = document.getElementById("ops-governorate-view");
     if (govSection) govSection.classList.toggle("hidden", home || state.area !== "syria" || !!state.governorate);
     if (govView) govView.classList.toggle("hidden", !state.governorate);
+    const dezBack = document.getElementById("ops-dez-back-syria");
+    if (dezBack) dezBack.classList.toggle("hidden", state.area !== "dez");
     if (toolbar) toolbar.classList.toggle("hidden", home);
     if (grid) grid.classList.toggle("hidden", home);
     if (bottom) bottom.classList.toggle("hidden", home);
@@ -1161,7 +1163,9 @@
   }
 
   function opsBriefRow(item) {
-    const openPath = "/admin/library/" + encodeURIComponent(item.id);
+    let openPath = "/admin/library/" + encodeURIComponent(item.id);
+    const from = state.governorate ? "syria/" + state.governorate : (state.area === "dez" ? "dez" : "");
+    if (from) openPath += "?from=" + encodeURIComponent(from);
     const downloadPath = "/api/v1/library/" + encodeURIComponent(item.id) + "/file?download=1";
     return '<article class="briefs-doc">' +
       '<a class="briefs-doc-open" href="' + openPath + '">' +
@@ -1447,6 +1451,8 @@
   });
   const govBack = document.getElementById("ops-governorate-back");
   if (govBack) govBack.addEventListener("click", function () { selectOpsArea("syria"); });
+  const dezBack = document.getElementById("ops-dez-back-syria");
+  if (dezBack) dezBack.addEventListener("click", function () { selectOpsArea("syria"); });
   const startParts = (location.hash || "").replace(/^#/, "").split("/");
   if (startParts[0] === "deir-ez-zor") state.area = "dez";
   else if (startParts[0] && RING_COUNTRIES.indexOf(startParts[0]) >= 0) state.area = startParts[0];
