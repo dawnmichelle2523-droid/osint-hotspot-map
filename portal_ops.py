@@ -1309,6 +1309,13 @@ def live_reported_events(limit: int = 40) -> dict[str, Any]:
         return copy.deepcopy(fresh)
 
 
+def _copy_live_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    copied = dict(payload)
+    copied["events"] = [dict(item) for item in payload.get("events") or [] if isinstance(item, dict)]
+    copied["operational"] = [dict(item) for item in payload.get("operational") or [] if isinstance(item, dict)]
+    return copied
+
+
 def stored_live_reported_events(limit: int = 80) -> dict[str, Any]:
     """Return live events from the stored snapshot only. Never polls or rebuilds."""
     try:
@@ -1327,18 +1334,20 @@ def stored_live_reported_events(limit: int = 80) -> dict[str, Any]:
     stamp = ""
     if isinstance(payload, dict):
         stamp = str(payload.get("generated_at") or payload.get("updated_at") or payload.get("last_polled_at") or "")
+    cache_key = ""
+    if stamp:
         features = payload.get("features") if isinstance(payload.get("features"), list) else []
-        stamp = stamp + ":" + str(len(features))
-    cache_key = stamp + ":" + str(limit)
-    with _LIVE_LOCK:
-        cached = _STORED_LIVE_CACHE.get("payload")
-        if cached is not None and _STORED_LIVE_CACHE.get("key") == cache_key:
-            return cached
+        cache_key = stamp + ":" + str(len(features)) + ":" + str(limit)
+        with _LIVE_LOCK:
+            cached = _STORED_LIVE_CACHE.get("payload")
+            if cached is not None and _STORED_LIVE_CACHE.get("key") == cache_key:
+                return _copy_live_payload(cached)
     built = _build_live_reported_events(limit=limit, payload=payload)
-    with _LIVE_LOCK:
-        _STORED_LIVE_CACHE["key"] = cache_key
-        _STORED_LIVE_CACHE["payload"] = built
-    return built
+    if cache_key:
+        with _LIVE_LOCK:
+            _STORED_LIVE_CACHE["key"] = cache_key
+            _STORED_LIVE_CACHE["payload"] = _copy_live_payload(built)
+    return _copy_live_payload(built)
 
 
 def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:

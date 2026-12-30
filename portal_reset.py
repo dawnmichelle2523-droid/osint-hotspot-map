@@ -103,7 +103,7 @@ def _rate_limited(ip: str, email: str) -> bool:
 
 def request_reset(email: str, *, ip: str = "", http_post=None) -> dict[str, Any]:
     """Return a generic public message unless durable storage cannot save the token."""
-    portal_store.refresh_from_blob()
+    portal_store.refresh_from_blob(force=True)
     email_key = (email or "").strip().lower()
     result = {"ok": True, "message": GENERIC_REQUEST_MESSAGE, "sent": False}
     try:
@@ -140,7 +140,7 @@ def request_reset(email: str, *, ip: str = "", http_post=None) -> dict[str, Any]
 
 
 def token_is_usable(token: str) -> bool:
-    portal_store.refresh_from_blob()
+    portal_store.refresh_from_blob(force=True)
     raw = (token or "").strip()
     if not raw:
         return False
@@ -175,7 +175,7 @@ def password_errors(password: str, confirm: str) -> str:
 
 
 def complete_reset(password: str, confirm: str) -> dict[str, Any]:
-    portal_store.refresh_from_blob()
+    portal_store.refresh_from_blob(force=True)
     error = password_errors(password, confirm)
     if error:
         return {"ok": False, "message": error}

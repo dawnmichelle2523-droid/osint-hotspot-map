@@ -58,7 +58,10 @@ body.library-viewer-page .library-viewer { background: var(--card); color: var(-
 body.library-viewer-page .pdf-zoom { background: var(--ivory); }
 @media (max-width: 860px) {
   body.library-viewer-page .room-shell { width: min(1120px, calc(100% - 20px)); }
-  body.library-viewer-page header.topbar { align-items: stretch; }
+  body.library-viewer-page header.topbar {
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  }
+  body.library-viewer-page header.topbar .brand { flex: 0 0 auto; }
   body.library-viewer-page header.topbar .top-actions { margin-left: 0; width: 100%; }
 }
 .library-viewer-pages { display: grid; gap: 16px; margin-top: 12px; }

@@ -125,6 +125,64 @@ class SpeedFixTests(unittest.TestCase):
         self.assertIn("clearPortalCaches", ops_js)
         self.assertIn("sessionStorage", admin_js)
 
+    def test_operations_request_downloads_the_snapshot_once(self):
+        from unittest.mock import patch
+
+        ids = []
+        for index in range(12):
+            document = portal_store.upsert_library_document(
+                {
+                    "tenant": "emerald",
+                    "identity_key": f"linked-{index}",
+                    "title": f"Example linked brief {index}",
+                    "region": "Syria",
+                    "doc_type": "daily",
+                    "document_date": "2026-12-01",
+                    "client": "",
+                    "note": "",
+                    "filename": f"linked-{index}.pdf",
+                    "content_type": "application/pdf",
+                    "size_bytes": 20,
+                    "sha256": f"{index:064d}"[-64:],
+                    "blob_path": "",
+                    "created_by": "test",
+                    "governorate": "",
+                }
+            )
+            ids.append(document["id"])
+        portal_store.save_ops_room_proposal(
+            "emerald",
+            {
+                "slug": "example-proposal",
+                "title": "Example proposal",
+                "documents": [
+                    {"title": f"Example linked brief {index}", "document_id": ids[index], "view_document_id": ids[index]}
+                    for index in range(12)
+                ],
+            },
+        )
+        calls = {"blob": 0}
+
+        def counted(pathname):
+            calls["blob"] += 1
+            return None
+
+        with patch.object(portal_store, "blob_enabled", return_value=True), patch.object(portal_store, "_blob_get", side_effect=counted):
+            response = self.client.get("/portal/api/operations")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(calls["blob"], 1)
+        self.assertIn("Server-Timing", response.headers)
+        self.assertNotIn("Example linked brief", response.headers["Server-Timing"])
+        admin = self.client.get("/portal/api/admin/ops?tenant=emerald")
+        self.assertIn("Server-Timing", admin.headers)
+
+    def test_default_document_list_includes_more_than_one_thousand_governorate_documents(self):
+        self._insert_governorate_documents(1500)
+        import portal_library
+
+        listed = portal_library.list_documents("emerald", include_governorates=True)
+        self.assertGreaterEqual(len(listed), 1500)
+
 
 if __name__ == "__main__":
     unittest.main()
