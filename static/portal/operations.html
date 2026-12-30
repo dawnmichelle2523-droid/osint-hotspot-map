@@ -111,6 +111,7 @@
           <div class="tile-rating" id="country-masthead-rating"></div>
         </div>
       </header>
+      <button class="btn hidden" type="button" id="dez-back-syria">Back to Syria</button>
       <section class="briefs-section" id="briefs-section" aria-label="Briefs and assessments">
         <h2>Briefs and assessments</h2>
         <nav class="country-report-tabs" id="country-report-tabs" aria-label="Briefs and assessments">
@@ -131,8 +132,13 @@
       <section class="governorate-view hidden" id="governorate-view" aria-label="Governorate picture">
         <button class="btn" type="button" id="governorate-back">Back to Syria</button>
         <p class="governorate-centre" id="governorate-centre"></p>
-        <section class="governorate-card">
-          <h2>Daily briefs</h2>
+        <section class="governorate-card" id="governorate-reports">
+          <h2 id="governorate-reports-title">Reports</h2>
+          <nav class="country-report-tabs" id="governorate-report-tabs" aria-label="Governorate reports">
+            <button class="chip" type="button" data-gov-report="daily">Daily</button>
+            <button class="chip" type="button" data-gov-report="weekly">Weekly</button>
+            <button class="chip" type="button" data-gov-report="monthly">Monthly</button>
+          </nav>
           <div id="governorate-briefs" class="briefs-list"></div>
         </section>
         <section class="governorate-card">

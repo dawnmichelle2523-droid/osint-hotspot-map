@@ -341,7 +341,7 @@ body.compliance-open #ops-briefs{display:none!important}
 .briefs-section{margin:4px 0 14px;padding:14px;background:#fff;border:1px solid var(--hair);border-radius:6px}
 .briefs-section h2{margin:0 0 10px;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-size:28px;font-weight:500;color:#0b3b2d}
 .country-report-tabs{display:flex;gap:8px;flex-wrap:wrap;overflow:visible;padding:0}
-.country-report-tabs .chip{flex:0 0 auto;white-space:nowrap;min-height:40px;padding:8px 12px;border:1px solid #0b5a41;border-radius:4px;background:#fff;color:#0b3b2d;font-weight:600}
+.country-report-tabs .chip{flex:0 1 auto;white-space:normal;text-align:center;line-height:1.25;max-width:100%;min-height:40px;padding:8px 12px;border:1px solid #0b5a41;border-radius:4px;background:#fff;color:#0b3b2d;font-weight:600}
 .country-report-tabs .chip.is-active{background:#0b5a41;color:#fff;border-color:#0b5a41}
 #briefs-back,#ops-briefs-back{margin:10px 0 0}
 #briefs-panel,#ops-briefs-list{margin-top:12px}
@@ -350,8 +350,12 @@ body.compliance-open #ops-briefs{display:none!important}
 .briefs-doc-open{display:flex;flex:1 1 220px;align-items:center;gap:10px;min-width:0;color:#0b3b2d;text-decoration:none}
 .briefs-doc-open strong{flex:1 1 auto;color:#0b3b2d}
 .briefs-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid #0b5a41;border-radius:4px;background:#e7f2ec;color:#0b3b2d;font-size:11px;font-weight:700}
-#country-screen.is-briefs > *:not(.country-masthead):not(.briefs-section):not(.country-toolbar){display:none}
-.ops-shell.is-briefs > *:not(.ops-top):not(#ops-country-masthead):not(#ops-briefs):not(#country-toolbar){display:none}
+#country-screen.is-briefs > *:not(.country-masthead):not(.briefs-section):not(.country-toolbar):not(#dez-back-syria){display:none}
+.ops-shell.is-briefs > *:not(.ops-top):not(#ops-country-masthead):not(#ops-briefs):not(#country-toolbar):not(#ops-dez-back-syria){display:none}
+#dez-back-syria,#ops-dez-back-syria{margin:0 0 10px;justify-self:start;width:auto}
+@media (max-width:860px){
+  body.viewer-page .top-actions{display:flex;flex-wrap:wrap}
+}
 .governorates-section,.governorate-card{margin:4px 0 14px;padding:14px;background:#fff;border:1px solid var(--hair);border-radius:6px}
 .governorate-view{margin:4px 0 14px;padding:0;background:transparent;border:0}
 .governorates-section h2,.governorate-card h2{margin:0 0 10px;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-size:28px;font-weight:500;color:#0b3b2d}
@@ -794,3 +798,6 @@ html,body.ops-body,body.ops-room{height:auto;min-height:100%}
   .starlink-panel h2{font-size:24px}
   .starlink-answers,.starlink-minis{grid-template-columns:1fr}
 }
+.briefs-month h3{margin:12px 0 4px;font-size:16px;color:#0b3b2d}
+.briefs-month.hidden{display:none}
+#governorate-reports .country-report-tabs,#ops-governorate-reports .country-report-tabs{margin:0 0 8px}
