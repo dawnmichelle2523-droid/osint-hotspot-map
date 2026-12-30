@@ -262,7 +262,7 @@
     const place = (item && (item.place || item.location_name || item.location)) || "";
     if (when) bits.push(when);
     if (place) bits.push(place);
-    if (item && item.lat != null && item.lng != null && item.lat !== "" && item.lng !== "") {
+    else if (item && item.lat != null && item.lng != null && item.lat !== "" && item.lng !== "") {
       bits.push(Number(item.lat).toFixed(4) + ", " + Number(item.lng).toFixed(4));
     }
     return bits.join(" - ");
@@ -287,15 +287,17 @@
   }
 
   function tileHtml(item, rating, count, period) {
-    const bits = [];
     const tone = outlineStyle(rating);
-    if (rating) bits.push('<span class="risk-level ' + rating + '">' + rating + "</span>");
-    const label = countLabel(count, period);
-    if (label) bits.push('<span class="tile-meta">' + label + "</span>");
+    const countLine = count == null ? "" : (count === 1 ? "1 incident" : count + " incidents");
+    const periodLine = count == null ? "" : String(period || "").trim();
     return '<button type="button" class="governorate-tile" data-governorate="' + item.id + '" aria-label="Open ' + item.name + (rating ? ", " + rating : "") + '">' +
       '<span class="governorate-media"><svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="160" height="120" fill="#071A14"/><path d="' + item.path + '" fill="' + tone.fill + '" stroke="' + tone.stroke + '" stroke-width="2.2"/></svg></span>' +
       '<span class="cname">' + item.name + "</span>" +
-      (bits.length ? '<span class="governorate-meta">' + bits.join("") + "</span>" : "") +
+      '<span class="governorate-meta">' +
+        (rating ? '<span class="risk-level ' + rating + '">' + rating + "</span>" : '<span class="risk-level is-empty" aria-hidden="true"></span>') +
+        '<span class="governorate-count">' + countLine + "</span>" +
+        '<span class="governorate-period-line">' + escapeText(periodLine) + "</span>" +
+      "</span>" +
       "</button>";
   }
 
@@ -303,6 +305,7 @@
     list: list,
     byId: byId,
     normalize: normalize,
+    outlineStyle: outlineStyle,
     ratingFor: ratingFor,
     filedCount: filedCount,
     incidentsFor: incidentsFor,
