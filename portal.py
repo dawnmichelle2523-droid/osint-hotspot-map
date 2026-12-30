@@ -454,6 +454,7 @@ def operations_library_list() -> Response:
         date_to=request.args.get("to") or request.args.get("date_to") or request.args.get("date"),
         query=request.args.get("q"),
         client=request.args.get("client"),
+        governorate=request.args.get("governorate"),
     )
     try:
         scope = portal_ops_home.viewer_scope(user, tenant, request.args.get("client") or "")
@@ -1161,6 +1162,9 @@ def _library_list_payload() -> Response:
         date_from=request.args.get("from") or request.args.get("date_from") or request.args.get("date"),
         date_to=request.args.get("to") or request.args.get("date_to") or request.args.get("date"),
         query=request.args.get("q"),
+        governorate=request.args.get("governorate"),
+        include_governorates=(request.args.get("include_governorates") or "").strip() in {"1", "true", "yes"},
+        limit=5000,
     )
     payload = document_library.catalogue()
     payload.update({"ok": True, "tenant": tenant, "documents": documents})

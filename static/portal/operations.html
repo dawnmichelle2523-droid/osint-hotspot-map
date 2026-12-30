@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/static/portal/operations.css">
   <link rel="stylesheet" href="/static/portal/ivory.css">
   <script src="/static/portal/country-silhouettes.js"></script>
+  <script src="/static/portal/syria-governorates.js"></script>
 </head>
 <body class="ops-room">
   <a class="skip" href="#room-main">Skip to operations room</a>
@@ -122,6 +123,20 @@
         <div id="briefs-panel" class="hidden">
           <div id="country-report-list" class="briefs-list"></div>
         </div>
+      </section>
+      <section class="governorates-section hidden" id="governorates-section" aria-label="Governorates">
+        <h2>Governorates</h2>
+        <div class="governorate-grid" id="governorate-grid"></div>
+      </section>
+      <section class="governorate-view hidden" id="governorate-view" aria-label="Governorate picture">
+        <button class="btn" type="button" id="governorate-back">Back to Syria</button>
+        <div class="governorate-rating" id="governorate-rating"></div>
+        <h2>Daily briefs</h2>
+        <div id="governorate-briefs" class="briefs-list"></div>
+        <h2>Recent security incidents</h2>
+        <div id="governorate-incidents"></div>
+        <h2>Security map</h2>
+        <div class="governorate-map" id="governorate-map"></div>
       </section>
       <div class="country-toolbar">
         <button class="btn" type="button" id="back-to-countries">Back to all countries</button>
@@ -582,6 +597,7 @@
   <script src="/static/portal/headlines-band.js" defer></script>
   <script src="/static/portal/starlink.js" defer></script>
   <script src="/static/portal/compliance.js" defer></script>
+  <script src="/static/portal/governorates-ui.js" defer></script>
   <script src="/static/portal/operations.js" defer></script>
 </body>
 </html>

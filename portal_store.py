@@ -536,6 +536,7 @@ def init_db() -> None:
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
                     created_by TEXT NOT NULL DEFAULT '',
+                    governorate TEXT NOT NULL DEFAULT '',
                     UNIQUE(tenant, identity_key)
                 );
                 CREATE INDEX IF NOT EXISTS idx_library_tenant_date
@@ -597,6 +598,13 @@ def init_db() -> None:
             user_columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
             if "disabled" not in user_columns:
                 conn.execute("ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")
+            library_columns = {row[1] for row in conn.execute("PRAGMA table_info(library_documents)").fetchall()}
+            if "governorate" not in library_columns:
+                conn.execute("ALTER TABLE library_documents ADD COLUMN governorate TEXT NOT NULL DEFAULT ''")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_library_tenant_governorate "
+                "ON library_documents(tenant, governorate, document_date)"
+            )
             conn.commit()
         finally:
             conn.close()
@@ -1644,6 +1652,7 @@ def _row_to_library_document(row: sqlite3.Row | None) -> dict[str, Any] | None:
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
         "created_by": row["created_by"] or "",
+        "governorate": row["governorate"] if "governorate" in row.keys() else "",
     }
 
 
@@ -1679,6 +1688,9 @@ def list_library_documents(
     date_to: str | None = None,
     query: str | None = None,
     month: str | None = None,
+    governorate: str | None = None,
+    governorate_match: str | None = None,
+    exclude_tagged_governorates: bool = False,
     limit: int = 1000,
     offset: int = 0,
 ) -> list[dict[str, Any]]:
@@ -1691,6 +1703,16 @@ def list_library_documents(
     if doc_type:
         clauses.append("doc_type = ?")
         params.append(doc_type)
+    if governorate:
+        clauses.append("governorate = ?")
+        params.append(governorate)
+    elif governorate_match:
+        clauses.append(
+            "(governorate = ? OR ((governorate IS NULL OR governorate = '') AND region IN ('Syria', 'Deir ez-Zor')))"
+        )
+        params.append(governorate_match)
+    elif exclude_tagged_governorates:
+        clauses.append("(governorate IS NULL OR governorate = '')")
     if date_from:
         clauses.append("document_date >= ?")
         params.append(date_from)
@@ -1711,7 +1733,7 @@ def list_library_documents(
         + " AND ".join(clauses)
         + " ORDER BY document_date DESC, updated_at DESC LIMIT ? OFFSET ?"
     )
-    params.append(max(1, min(int(limit), 2000)))
+    params.append(max(1, min(int(limit), 5000)))
     params.append(max(0, int(offset)))
     conn = _connect()
     try:
@@ -1775,8 +1797,8 @@ def upsert_library_document(record: dict[str, Any]) -> dict[str, Any]:
                 INSERT INTO library_documents (
                     id, tenant, identity_key, title, region, doc_type, document_date,
                     client, note, filename, content_type, size_bytes, sha256, blob_path,
-                    created_at, updated_at, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    created_at, updated_at, created_by, governorate
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(tenant, identity_key) DO UPDATE SET
                     title = excluded.title,
                     region = excluded.region,
@@ -1789,6 +1811,7 @@ def upsert_library_document(record: dict[str, Any]) -> dict[str, Any]:
                     size_bytes = excluded.size_bytes,
                     sha256 = excluded.sha256,
                     blob_path = excluded.blob_path,
+                    governorate = excluded.governorate,
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -1809,6 +1832,7 @@ def upsert_library_document(record: dict[str, Any]) -> dict[str, Any]:
                     created_at,
                     now,
                     created_by,
+                    record.get("governorate") or "",
                 ),
             )
             conn.commit()

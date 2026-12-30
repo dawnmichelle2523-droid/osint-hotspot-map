@@ -16,6 +16,7 @@ from typing import Any
 
 import portal_config
 import portal_store
+import syria_governorates
 
 PDF_MAGIC = b"%PDF"
 DOCX_MAGIC = b"PK"
@@ -178,6 +179,7 @@ def identity_key(
     document_date: str,
     title: str,
     document_key: str = "",
+    governorate: str = "",
 ) -> str:
     explicit = _text(document_key, 120).lower()
     if explicit:
@@ -192,6 +194,8 @@ def identity_key(
                 title.lower(),
             ]
         )
+        if governorate:
+            material = f"{material}|{governorate.lower()}"
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
@@ -210,6 +214,12 @@ def parse_metadata(raw: dict[str, Any] | None, *, tenant: str) -> dict[str, Any]
     if not document_date:
         raise LibraryError("Document date must be YYYY-MM-DD.")
     filename = safe_filename(payload.get("filename"), f"{title}.pdf")
+    raw_governorate = payload.get("governorate")
+    governorate = ""
+    if raw_governorate not in (None, ""):
+        governorate = syria_governorates.normalize_governorate(raw_governorate)
+        if not governorate:
+            raise LibraryError("Governorate must be one of Syria's 14 governorates.")
     return {
         "tenant": tenant,
         "title": title,
@@ -220,6 +230,7 @@ def parse_metadata(raw: dict[str, Any] | None, *, tenant: str) -> dict[str, Any]
         "note": _text(payload.get("note"), MAX_NOTE),
         "filename": filename,
         "document_key": _text(payload.get("document_key") or payload.get("key"), 120),
+        "governorate": governorate,
     }
 
 
@@ -240,6 +251,7 @@ def public_document(document: dict[str, Any]) -> dict[str, Any]:
         "size_bytes": document["size_bytes"],
         "created_at": document["created_at"],
         "updated_at": document["updated_at"],
+        "governorate": document.get("governorate") or "",
         "open_path": f"/api/v1/library/{document_id}/file",
         "download_path": f"/api/v1/library/{document_id}/file?download=1",
         "storage_only": True,
@@ -258,6 +270,7 @@ def catalogue() -> dict[str, Any]:
         "chunk_bytes": portal_config.LIBRARY_CHUNK_BYTES,
         "download_range_bytes": portal_config.LIBRARY_DOWNLOAD_RANGE_BYTES,
         "storage_only": True,
+        "governorates": syria_governorates.catalogue(),
     }
 
 
@@ -270,12 +283,17 @@ def list_documents(
     date_to: str | None = None,
     query: str | None = None,
     month: str | None = None,
+    governorate: str | None = None,
+    include_governorates: bool = False,
     limit: int = 1000,
     offset: int = 0,
 ) -> list[dict[str, Any]]:
     portal_store.refresh_from_blob()
     wanted_region = normalize_region(region) if region else None
     wanted_type = normalize_doc_type(doc_type) if doc_type else None
+    wanted_governorate = syria_governorates.normalize_governorate(governorate) if governorate else ""
+    if governorate and not wanted_governorate:
+        return []
     documents = portal_store.list_library_documents(
         tenant=tenant,
         region=None,
@@ -284,15 +302,32 @@ def list_documents(
         date_to=normalize_date(date_to) if date_to else None,
         query=_text(query, 120) or None,
         month=_text(month, 7) or None,
-        limit=max(limit, 2000),
+        governorate_match=wanted_governorate or None,
+        exclude_tagged_governorates=not wanted_governorate and not include_governorates,
+        limit=max(limit, 5000),
         offset=0,
     )
     matched = []
     for item in documents:
         item_region = normalize_region(item.get("region")) or _text(item.get("region"), 80)
         item_type = normalize_doc_type(item.get("doc_type")) or _text(item.get("doc_type"), 40).lower()
+        resolved = syria_governorates.document_governorate(item)
+        tagged = syria_governorates.normalize_governorate(item.get("governorate"))
+        if wanted_governorate:
+            if resolved != wanted_governorate:
+                continue
+        elif not include_governorates:
+            if tagged:
+                continue
+            if wanted_region == "Syria" and syria_governorates.match_governorate_in_text(item.get("title")):
+                continue
         if wanted_region and item_region != wanted_region:
-            continue
+            if not (
+                wanted_governorate
+                and wanted_governorate == syria_governorates.DEZ_ID
+                and item_region in {"Syria", "Deir ez-Zor"}
+            ):
+                continue
         if wanted_type and item_type != wanted_type:
             continue
         matched.append(item)
@@ -316,6 +351,7 @@ def _store_document(metadata: dict[str, Any], payload: bytes, created_by: str) -
         document_date=metadata["document_date"],
         title=metadata["title"],
         document_key=metadata.get("document_key") or "",
+        governorate=metadata.get("governorate") or "",
     )
     existing = portal_store.get_library_document_by_identity(metadata["tenant"], key)
     document_id = existing["id"] if existing else uuid.uuid4().hex
@@ -340,6 +376,7 @@ def _store_document(metadata: dict[str, Any], payload: bytes, created_by: str) -
             "sha256": hashlib.sha256(payload).hexdigest(),
             "blob_path": blob_path,
             "created_by": created_by,
+            "governorate": metadata.get("governorate") or "",
         }
     )
     public = public_document(stored)

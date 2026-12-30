@@ -352,6 +352,27 @@ body.compliance-open #ops-briefs{display:none!important}
 .briefs-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid #0b5a41;border-radius:4px;background:#e7f2ec;color:#0b3b2d;font-size:11px;font-weight:700}
 #country-screen.is-briefs > *:not(.country-masthead):not(.briefs-section):not(.country-toolbar){display:none}
 .ops-shell.is-briefs > *:not(.ops-top):not(#ops-country-masthead):not(#ops-briefs):not(#country-toolbar){display:none}
+.governorates-section,.governorate-view{margin:4px 0 14px;padding:14px;background:#fff;border:1px solid var(--hair);border-radius:6px}
+.governorates-section h2,.governorate-view h2{margin:12px 0 10px;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-size:28px;font-weight:500;color:#0b3b2d}
+.governorates-section h2{margin-top:0}
+.governorate-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.governorate-tile{display:flex;flex-direction:column;align-items:stretch;text-align:left;background:var(--card);border:1px solid var(--hair);border-radius:4px;padding:0;overflow:hidden;color:var(--ink)}
+.governorate-media{display:block;width:100%;aspect-ratio:4/3;background:#071A14}
+.governorate-media svg{display:block;width:100%;height:100%}
+.governorate-tile .cname{display:block;padding:10px 10px 0;font-family:"Playfair Display","Playfair Fallback",Georgia,serif;font-size:18px;font-weight:500;color:var(--ink)}
+.governorate-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px 10px}
+.governorate-map{height:280px;border-radius:4px;overflow:hidden;background:#071A14}
+.governorate-incident{padding:8px 0;border-top:1px solid var(--hair)}
+#country-screen.is-governorate > *:not(.country-masthead):not(.governorate-view):not(.country-toolbar){display:none}
+.ops-shell.is-governorate > *:not(.ops-top):not(#ops-country-masthead):not(#ops-governorate-view):not(#country-toolbar){display:none}
+@media (max-width:860px){
+  .briefs-doc-open{flex-wrap:wrap;align-items:flex-start}
+  .briefs-doc-open strong{flex:1 1 calc(100% - 46px)}
+  .briefs-doc-open span:last-child{flex:1 1 100%;padding-left:46px}
+  .governorate-view .briefs-doc{align-items:flex-start}
+  .governorate-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .governorate-map{height:240px}
+}
 .country-masthead{
   display:flex;align-items:center;gap:16px;margin:8px 0 12px;
 }
