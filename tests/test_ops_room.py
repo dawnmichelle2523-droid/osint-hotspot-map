@@ -1711,6 +1711,21 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         self.assertIn("/admin/library/", admin_js)
         self.assertIn('state.area !== "hormuz"', ops_js)
         self.assertIn('state.area !== "hormuz"', admin_js)
+        self.assertIn("briefs-doc-open", ops_js)
+        self.assertIn("briefs-doc-open", admin_js)
+        self.assertNotIn("Structured weekly risk assessment", ops_js)
+        variant = self._upload(title="Example Syria daily brief", region="Syria", doc_type="daily brief", filename="daily-brief.pdf")
+        tra = self._upload(title="Example Syria TRA", region="Syria", doc_type="TRA", filename="tra.pdf")
+        self.assertEqual(variant.status_code, 201, variant.get_data(as_text=True))
+        self.assertEqual(tra.status_code, 201, tra.get_data(as_text=True))
+        daily = self.client.get("/portal/api/operations/library?region=Syria&type=daily&page_size=100").get_json()
+        risk = self.client.get("/portal/api/operations/library?region=Syria&type=risk%20assessment&page_size=100").get_json()
+        self.assertIn("Example Syria daily brief", [item["title"] for item in daily["documents"]])
+        self.assertIn("Example Syria TRA", [item["title"] for item in risk["documents"]])
+        admin_daily = self.client.get("/portal/api/admin/library?region=Syria&type=daily").get_json()
+        admin_risk = self.client.get("/portal/api/admin/library?region=Syria&type=TRA").get_json()
+        self.assertIn("Example Syria daily brief", [item["title"] for item in admin_daily["documents"]])
+        self.assertIn("Example Syria TRA", [item["title"] for item in admin_risk["documents"]])
 
 
 if __name__ == "__main__":

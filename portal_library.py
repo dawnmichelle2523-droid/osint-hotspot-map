@@ -46,6 +46,9 @@ DOC_TYPE_ALIASES = {
     "monthly brief": "monthly",
     "risk assessment": "risk assessment",
     "risk assessments": "risk assessment",
+    "threat and risk assessment": "risk assessment",
+    "country threat and risk assessment": "risk assessment",
+    "tra": "risk assessment",
     "risk": "risk assessment",
     "ra": "risk assessment",
     "forecast": "forecast",
@@ -271,18 +274,30 @@ def list_documents(
     offset: int = 0,
 ) -> list[dict[str, Any]]:
     portal_store.refresh_from_blob()
+    wanted_region = normalize_region(region) if region else None
+    wanted_type = normalize_doc_type(doc_type) if doc_type else None
     documents = portal_store.list_library_documents(
         tenant=tenant,
-        region=normalize_region(region) if region else None,
-        doc_type=normalize_doc_type(doc_type) if doc_type else None,
+        region=None,
+        doc_type=None,
         date_from=normalize_date(date_from) if date_from else None,
         date_to=normalize_date(date_to) if date_to else None,
         query=_text(query, 120) or None,
         month=_text(month, 7) or None,
-        limit=limit,
-        offset=offset,
+        limit=max(limit, 2000),
+        offset=0,
     )
-    return [public_document(item) for item in documents]
+    matched = []
+    for item in documents:
+        item_region = normalize_region(item.get("region")) or _text(item.get("region"), 80)
+        item_type = normalize_doc_type(item.get("doc_type")) or _text(item.get("doc_type"), 40).lower()
+        if wanted_region and item_region != wanted_region:
+            continue
+        if wanted_type and item_type != wanted_type:
+            continue
+        matched.append(item)
+    start = max(0, int(offset))
+    return [public_document(item) for item in matched[start : start + max(1, int(limit))]]
 
 
 def _store_document(metadata: dict[str, Any], payload: bytes, created_by: str) -> dict[str, Any]:

@@ -1988,52 +1988,70 @@
     $("risk-body").innerHTML = assessmentMarkup(assessment);
   }
 
+  function briefDate(value) {
+    const text = String(value || "").slice(0, 10);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (!match) return text;
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const month = months[Number(match[2]) - 1];
+    if (!month) return text;
+    return String(Number(match[3])) + " " + month + " " + match[1];
+  }
+
+  function briefRow(item) {
+    const openPath = item.open_path || "";
+    const downloadPath = item.download_path || openPath;
+    return '<article class="briefs-doc">' +
+      '<a class="briefs-doc-open" href="' + escapeHtml(openPath) + '">' +
+        '<span class="briefs-icon" aria-hidden="true">PDF</span>' +
+        "<strong>" + escapeHtml(item.title) + "</strong>" +
+        "<span>" + escapeHtml(briefDate(item.document_date)) + "</span>" +
+      "</a>" +
+      '<a class="btn" href="' + escapeHtml(downloadPath) + '">Download</a>' +
+      "</article>";
+  }
+
   async function renderCountryReports() {
     const country = areaDisplayName();
     const kind = state.countryReport || "daily";
-    const label = COUNTRY_REPORT_LABELS[kind] || kind;
-    const assessmentRoot = $("country-report-assessment");
-    if (kind === "risk assessment") {
-      const assessment = ((state.payload || {}).assessments || {})[selectedArea()];
-      if (assessment) {
-        assessmentRoot.classList.remove("hidden");
-        assessmentRoot.innerHTML = "<h3>Structured weekly risk assessment</h3>" + assessmentMarkup(assessment);
-      } else {
-        assessmentRoot.classList.remove("hidden");
-        assessmentRoot.innerHTML = '<p class="empty">No structured weekly risk assessment has been filed for this country.</p>';
-      }
-    } else {
-      assessmentRoot.classList.add("hidden");
-      assessmentRoot.innerHTML = "";
-    }
-    const params = new URLSearchParams();
-    params.set("region", country);
-    params.set("type", kind);
-    params.set("page_size", "40");
     const seq = ++state.reportSeq;
     if (state.reportAbort) state.reportAbort.abort();
     state.reportAbort = new AbortController();
-    $("country-report-list").innerHTML = '<p class="meta">Loading…</p>';
-    let response;
+    $("country-report-list").innerHTML = "<p>Loading briefs.</p>";
+    const documents = [];
+    let page = 1;
+    let pages = 1;
     try {
-      response = await fetch("/portal/api/operations/library?" + params.toString(), {
-        credentials: "same-origin", signal: state.reportAbort.signal,
-      });
+      do {
+        const params = new URLSearchParams();
+        params.set("region", country);
+        params.set("type", kind);
+        params.set("page", String(page));
+        params.set("page_size", "100");
+        const response = await fetch("/portal/api/operations/library?" + params.toString(), {
+          credentials: "same-origin", signal: state.reportAbort.signal,
+        });
+        if (seq !== state.reportSeq) return;
+        const listing = await response.json();
+        if (seq !== state.reportSeq) return;
+        if (!response.ok || !listing.ok) {
+          $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
+          return;
+        }
+        (listing.documents || []).forEach(function (item) { documents.push(item); });
+        pages = Number(listing.pages) || 1;
+        page += 1;
+      } while (page <= pages);
     } catch (err) {
       if (err && err.name === "AbortError") return;
       $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
       return;
     }
-    if (seq !== state.reportSeq) return;
-    const listing = await response.json();
-    if (seq !== state.reportSeq) return;
-    if (!response.ok || !listing.ok) {
-      $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
-      return;
-    }
-    const documents = listing.documents || [];
+    documents.sort(function (a, b) {
+      return String(b.document_date || "").localeCompare(String(a.document_date || ""));
+    });
     $("country-report-list").innerHTML = documents.length
-      ? documents.map(function (item) { return coverCard(item, item.client || ""); }).join("")
+      ? documents.map(briefRow).join("")
       : '<p class="empty">' + escapeHtml(COUNTRY_REPORT_EMPTY[kind] || "None has been issued yet.") + "</p>";
   }
 

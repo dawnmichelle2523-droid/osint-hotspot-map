@@ -1038,6 +1038,41 @@
     "risk assessment": "No country threat and risk assessment has been issued yet.",
   };
 
+  function briefType(value) {
+    const text = String(value || "").trim().toLowerCase();
+    const aliases = {
+      daily: "daily", "daily brief": "daily",
+      weekly: "weekly", "weekly brief": "weekly",
+      monthly: "monthly", "monthly brief": "monthly",
+      "risk assessment": "risk assessment", "risk assessments": "risk assessment",
+      "threat and risk assessment": "risk assessment",
+      "country threat and risk assessment": "risk assessment",
+      tra: "risk assessment", ra: "risk assessment", risk: "risk assessment",
+    };
+    return aliases[text] || text;
+  }
+
+  function briefRegion(value) {
+    const text = String(value || "").trim().toLowerCase();
+    const aliases = {
+      dez: "deir ez-zor", "deir ezzor": "deir ez-zor", "deir ez zor": "deir ez-zor",
+      me: "middle east", ksa: "saudi arabia", saudi: "saudi arabia",
+      irq: "iraq", sdn: "sudan", ug: "uganda", ke: "kenya", kenyan: "kenya",
+      mali: "mali & côte d'ivoire", "mali and cote d'ivoire": "mali & côte d'ivoire",
+    };
+    return aliases[text] || text;
+  }
+
+  function briefDate(value) {
+    const text = String(value || "").slice(0, 10);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (!match) return text;
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const month = months[Number(match[2]) - 1];
+    if (!month) return text;
+    return String(Number(match[3])) + " " + month + " " + match[1];
+  }
+
   function renderOpsBriefs() {
     const mastName = document.getElementById("ops-country-name");
     const mastRating = document.getElementById("ops-country-rating");
@@ -1076,15 +1111,22 @@
     const country = area.name || state.area;
     const kind = state.countryReport;
     const docs = state.briefDocs.filter(function (item) {
-      return item.region === country && item.doc_type === kind;
+      return briefRegion(item.region) === briefRegion(country) && briefType(item.doc_type) === kind;
     }).sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
     list.innerHTML = docs.length
       ? docs.map(function (item) {
-        return '<article class="briefs-doc"><strong>' + escapeHtml(item.title) + "</strong><span>" +
-          escapeHtml(item.document_date || "") + '</span><a class="btn primary" href="/admin/library/' +
-          encodeURIComponent(item.id) + '">Open PDF</a></article>';
+        const openPath = "/admin/library/" + encodeURIComponent(item.id);
+        const downloadPath = "/api/v1/library/" + encodeURIComponent(item.id) + "/file?download=1";
+        return '<article class="briefs-doc">' +
+          '<a class="briefs-doc-open" href="' + openPath + '">' +
+            '<span class="briefs-icon" aria-hidden="true">PDF</span>' +
+            "<strong>" + escapeHtml(item.title) + "</strong>" +
+            "<span>" + escapeHtml(briefDate(item.document_date)) + "</span>" +
+          "</a>" +
+          '<a class="btn" href="' + downloadPath + '">Download</a>' +
+          "</article>";
       }).join("")
       : "<p>" + escapeHtml(BRIEF_EMPTY[kind] || "None has been issued yet.") + "</p>";
   }

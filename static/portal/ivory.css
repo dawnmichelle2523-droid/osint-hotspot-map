@@ -320,8 +320,11 @@ input,select,textarea{background:#fff;color:var(--ink);border:1px solid var(--li
 .country-report-tabs .chip.is-active{background:#0b5a41;color:#fff;border-color:#0b5a41}
 #briefs-back,#ops-briefs-back{margin:10px 0 0}
 #briefs-panel,#ops-briefs-list{margin-top:12px}
-.briefs-doc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--hair)}
-.briefs-doc strong{color:#0b3b2d}
+.briefs-list{display:grid;gap:0}
+.briefs-doc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--hair)}
+.briefs-doc-open{display:flex;flex:1 1 220px;align-items:center;gap:10px;min-width:0;color:#0b3b2d;text-decoration:none}
+.briefs-doc-open strong{flex:1 1 auto;color:#0b3b2d}
+.briefs-icon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid #0b5a41;border-radius:4px;background:#e7f2ec;color:#0b3b2d;font-size:11px;font-weight:700}
 #country-screen.is-briefs > *:not(.country-masthead):not(.briefs-section):not(.country-toolbar){display:none}
 .ops-shell.is-briefs > *:not(.ops-top):not(#ops-country-masthead):not(#ops-briefs):not(#country-toolbar){display:none}
 .country-masthead{
