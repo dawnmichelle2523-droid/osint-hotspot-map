@@ -114,6 +114,26 @@
       <button class="btn hidden" type="button" id="ops-briefs-back">Back to country overview</button>
       <div id="ops-briefs-list" class="hidden"></div>
     </section>
+    <section class="governorates-section hidden" id="ops-governorates" aria-label="Governorates">
+      <h2>Governorates</h2>
+      <div class="governorate-grid" id="ops-governorate-grid"></div>
+    </section>
+    <section class="governorate-view hidden" id="ops-governorate-view" aria-label="Governorate picture">
+      <button class="btn" type="button" id="ops-governorate-back">Back to Syria</button>
+      <p class="governorate-centre" id="ops-governorate-centre"></p>
+      <section class="governorate-card">
+        <h2>Daily briefs</h2>
+        <div id="ops-governorate-briefs" class="briefs-list"></div>
+      </section>
+      <section class="governorate-card">
+        <h2>Recent security incidents</h2>
+        <div id="ops-governorate-incidents"></div>
+      </section>
+      <section class="governorate-card">
+        <h2>Security map</h2>
+        <div class="governorate-map" id="ops-governorate-map"></div>
+      </section>
+    </section>
     <div class="country-toolbar hidden" id="country-toolbar">
       <button class="btn" type="button" id="back-to-countries">Back to all countries</button>
       <div class="freshness-row" id="country-freshness"></div>
@@ -235,11 +255,13 @@
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/portal/country-silhouettes.js"></script>
+  <script src="/static/portal/syria-governorates.js"></script>
   <script src="/static/portal/admin-readonly.js" defer></script>
   <script src="/static/portal/map-pins.js" defer></script>
   <script src="/static/portal/headlines-band.js" defer></script>
   <script src="/static/portal/starlink.js" defer></script>
   <script src="/static/portal/compliance.js" defer></script>
+  <script src="/static/portal/governorates-ui.js" defer></script>
   <script src="/static/portal/ops.js" defer></script>
 </body>
 </html>

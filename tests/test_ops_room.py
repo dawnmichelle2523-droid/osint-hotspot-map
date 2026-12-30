@@ -1749,6 +1749,155 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         for banned in FORBIDDEN:
             self.assertNotIn(banned, script)
 
+    def test_syria_governorates_and_deir_ez_zor_access(self):
+        self._login("dawn@example.test", "admin-test-password")
+        tagged = self._upload(
+            title="Example Al-Hasakah Daily Brief",
+            region="Syria",
+            doc_type="daily",
+            governorate="Al-Hasakah",
+            filename="hasakah.pdf",
+        )
+        named = self._upload(
+            title="Emerald Damascus Daily Brief 25 Dec 2026",
+            region="Syria",
+            doc_type="daily",
+            filename="damascus.pdf",
+        )
+        national = self._upload(
+            title="Example Syria daily brief",
+            region="Syria",
+            doc_type="daily",
+            filename="syria.pdf",
+        )
+        dez = self._upload(
+            title="Example Deir ez-Zor Daily Brief",
+            region="Deir ez-Zor",
+            doc_type="daily",
+            filename="dez.pdf",
+        )
+        self.assertEqual(tagged.status_code, 201, tagged.get_data(as_text=True))
+        self.assertEqual(tagged.get_json()["document"]["governorate"], "al-hasakah")
+        self.assertEqual(named.status_code, 201, named.get_data(as_text=True))
+        self.assertEqual(national.status_code, 201, national.get_data(as_text=True))
+        self.assertEqual(dez.status_code, 201, dez.get_data(as_text=True))
+        syria_daily = self.client.get("/portal/api/operations/library?region=Syria&type=daily&page_size=100").get_json()
+        syria_titles = [item["title"] for item in syria_daily["documents"]]
+        self.assertIn("Example Syria daily brief", syria_titles)
+        self.assertNotIn("Example Al-Hasakah Daily Brief", syria_titles)
+        self.assertIn("Emerald Damascus Daily Brief 25 Dec 2026", syria_titles)
+        reports = self.client.get("/portal/api/operations/library?page_size=100").get_json()
+        report_titles = [item["title"] for item in reports["documents"]]
+        self.assertNotIn("Example Al-Hasakah Daily Brief", report_titles)
+        hasakah = self.client.get("/portal/api/operations/library?governorate=Al-Hasakah&type=daily&page_size=100").get_json()
+        self.assertEqual([item["title"] for item in hasakah["documents"]], ["Example Al-Hasakah Daily Brief"])
+        damascus = self.client.get("/portal/api/admin/library?governorate=Damascus&type=daily").get_json()
+        self.assertIn("Emerald Damascus Daily Brief 25 Dec 2026", [item["title"] for item in damascus["documents"]])
+        syria_dez_title = self._upload(
+            title="Example Syria note on Deir ez-Zor",
+            region="Syria",
+            doc_type="daily",
+            filename="syria-dez-title.pdf",
+        )
+        self.assertEqual(syria_dez_title.status_code, 201, syria_dez_title.get_data(as_text=True))
+        dez_listing = self.client.get("/portal/api/operations/library?governorate=deir-ez-zor&type=daily&page_size=100").get_json()
+        dez_titles = [item["title"] for item in dez_listing["documents"]]
+        self.assertIn("Example Deir ez-Zor Daily Brief", dez_titles)
+        self.assertNotIn("Example Syria note on Deir ez-Zor", dez_titles)
+        syria_again = self.client.get("/portal/api/operations/library?region=Syria&type=daily&page_size=100").get_json()
+        self.assertIn("Example Syria note on Deir ez-Zor", [item["title"] for item in syria_again["documents"]])
+        stored = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "syria": {
+                            "governorates": {
+                                "al-hasakah": {"rating": "HIGH", "incident_count": 2},
+                                "damascus": {"rating": "MEDIUM"},
+                            }
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        payload = self.client.get("/portal/api/operations").get_json()
+        self.assertEqual(payload["area_data"]["syria"]["governorates"]["al-hasakah"]["rating"], "HIGH")
+        self.assertEqual(payload["area_data"]["syria"]["governorates"]["al-hasakah"]["incident_count"], 2)
+        self.assertNotIn("incident_count", payload["area_data"]["syria"]["governorates"]["damascus"])
+        places = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "syria": {
+                            "places": [{"name": "Homs", "rating": "MEDIUM", "count": 4}],
+                            "ratings": [{"place": "Suwayda", "rating": "EXTREME"}],
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(places.status_code, 200, places.get_data(as_text=True))
+        picked = self.client.get("/portal/api/operations").get_json()["area_data"]["syria"]["governorates"]
+        self.assertEqual(picked["homs"]["rating"], "MEDIUM")
+        self.assertEqual(picked["homs"]["incident_count"], 4)
+        self.assertEqual(picked["as-suwayda"]["rating"], "EXTREME")
+        self.assertEqual(picked["al-hasakah"]["incident_count"], 2)
+        operations = self.client.get("/operations").get_data(as_text=True)
+        admin = self.client.get("/admin/ops").get_data(as_text=True)
+        self.assertIn('id="governorates-section"', operations)
+        self.assertIn('id="ops-governorates"', admin)
+        self.assertLess(operations.find('id="briefs-section"'), operations.find('id="governorates-section"'))
+        self.assertIn('data-area="dez"', operations)
+        ops_js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        admin_js = self.client.get("/static/portal/ops.js").get_data(as_text=True)
+        self.assertIn("showDezOnMainGrid", ops_js)
+        self.assertIn('id !== "dez"', ops_js)
+        self.assertIn('selectArea("dez")', ops_js)
+        self.assertIn('"dez"', ops_js)
+        self.assertIn("RING_COUNTRIES", ops_js)
+        self.assertIn('selectOpsArea("dez")', admin_js)
+        self.assertIn("Back to Syria", operations)
+        self.assertIn("Back to Syria", admin)
+        self.assertNotIn('id="governorate-rating"', operations)
+        self.assertIn("governorate-centre", operations)
+        self.assertIn("34D399", ops_js)
+
+        clients = self.client.post(
+            "/api/v1/ops-room/clients",
+            data=json.dumps({"name": "Example DeZ Client", "entity": "Emerald Solutions Syria", "areas": ["Deir ez-Zor"]}),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(clients.status_code, 200, clients.get_data(as_text=True))
+        created = self._create_viewer("dez-only@example.test").get_json()
+        mapped = self.client.post(
+            "/api/v1/ops-room/viewer-clients",
+            data=json.dumps({"email": "dez-only@example.test", "client_slug": "example-dez-client"}),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(mapped.status_code, 200, mapped.get_data(as_text=True))
+        self._set_password(created["set_password_url"])
+        self.client.get("/portal/logout")
+        self._login("dez-only@example.test", "viewer-test-password")
+        scoped = self.client.get("/portal/api/operations").get_json()
+        self.assertEqual(scoped["viewer"]["area_ids"], ["dez"])
+        self.assertIn("dez", scoped["area_data"])
+        self.assertNotIn("syria", scoped["area_data"])
+        dez_docs = self.client.get("/portal/api/operations/library?region=Deir%20ez-Zor&type=daily&governorate=deir-ez-zor").get_json()
+        self.assertIn("Example Deir ez-Zor Daily Brief", [item["title"] for item in dez_docs["documents"]])
+        syria_denied = self.client.get("/portal/api/operations/library?governorate=Al-Hasakah&type=daily").get_json()
+        self.assertEqual(syria_denied["documents"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -352,6 +352,13 @@ def area_report_aliases(area_id: str) -> set[str]:
 
 
 def document_matches_area(item: dict[str, Any], area_id: str) -> bool:
+    governorate = str(item.get("governorate") or "").strip().lower()
+    if governorate:
+        if area_id == "dez":
+            return governorate == "deir-ez-zor"
+        if area_id == "syria":
+            return False
+        return False
     aliases = area_report_aliases(area_id)
     values = [item.get("region"), item.get("country"), item.get("area"), item.get("area_id")]
     regions = item.get("regions")
@@ -723,6 +730,7 @@ def enrich_dashboard(payload: dict[str, Any], tenant: str) -> dict[str, Any]:
             "updated_at",
             "starlink",
             "starlink_note",
+            "governorates",
         ):
             if extra.get(key) and not current.get(key):
                 current[key] = extra.get(key)

@@ -17,6 +17,7 @@ import portal_library as document_library
 import portal_ops
 import portal_records
 import portal_store
+import syria_governorates
 
 RATING_MAP = {
     "low": "LOW",
@@ -280,6 +281,7 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
         cleaned["rating"] = map_rating(cleaned.get("rating") or item.get("rating"))
         cleaned["timestamp"] = sanitize_text(cleaned.get("timestamp") or item.get("timestamp") or item.get("date"), 40)
         cleaned["place"] = sanitize_text(cleaned.get("place") or item.get("place") or item.get("location"), 160)
+        cleaned["governorate"] = sanitize_text(item.get("governorate") or cleaned.get("governorate"), 80)
         cleaned["summary"] = sanitize_text(cleaned.get("summary") or cleaned.get("detail") or item.get("summary"), 400)
         cleaned["source_name"] = sanitize_text(cleaned.get("source_name") or item.get("source_name") or item.get("source"), 120)
         cleaned["source_url"] = safe_http_url(cleaned.get("source_url") or item.get("source_url") or item.get("url"))
@@ -399,6 +401,8 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
     area["sites"] = _clean_sites(source.get("sites"))
     area["starlink"] = _clean_starlink(source.get("starlink"))
     area["starlink_note"] = sanitize_text(source.get("starlink_note"), 240)
+    if area_id == "syria":
+        area["governorates"] = _clean_governorates(source)
     return area
 
 
@@ -595,6 +599,65 @@ def _carry_area_extras(previous: dict[str, Any], posted: dict[str, Any], cleaned
     cleaned["rating_history"] = history[-40:]
     if not cleaned.get("updated_at"):
         cleaned["updated_at"] = stamp
+    return cleaned
+
+
+def _clean_governorates(source: dict[str, Any]) -> dict[str, Any]:
+    raw = source.get("governorates")
+    rows: list[Any]
+    if isinstance(raw, dict):
+        rows = []
+        for key, value in raw.items():
+            item = dict(value) if isinstance(value, dict) else {"rating": value}
+            item.setdefault("id", key)
+            item.setdefault("name", key)
+            rows.append(item)
+    elif isinstance(raw, list):
+        rows = raw
+    else:
+        rows = []
+    cleaned: dict[str, Any] = {}
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        governorate_id = syria_governorates.normalize_governorate(
+            item.get("id") or item.get("governorate") or item.get("name") or item.get("place")
+        )
+        if not governorate_id:
+            continue
+        rating = map_rating(item.get("rating") or item.get("risk"))
+        count = item.get("incident_count")
+        if count is None:
+            count = item.get("count")
+        numeric = None
+        if count is not None and count != "":
+            try:
+                numeric = int(count)
+            except (TypeError, ValueError):
+                numeric = None
+        row = {"id": governorate_id, "name": syria_governorates.governorate_name(governorate_id)}
+        if rating:
+            row["rating"] = rating
+        if numeric is not None and numeric >= 0:
+            row["incident_count"] = numeric
+        cleaned[governorate_id] = row
+    for place in list(source.get("places") or []) + list(source.get("ratings") or []):
+        if not isinstance(place, dict):
+            continue
+        governorate_id = syria_governorates.normalize_governorate(place.get("name") or place.get("place"))
+        if not governorate_id:
+            continue
+        current = dict(cleaned.get(governorate_id) or {"id": governorate_id, "name": syria_governorates.governorate_name(governorate_id)})
+        rating = map_rating(place.get("rating"))
+        if rating and not current.get("rating"):
+            current["rating"] = rating
+        count = place.get("count")
+        if current.get("incident_count") is None and count is not None and count != "":
+            try:
+                current["incident_count"] = int(count)
+            except (TypeError, ValueError):
+                pass
+        cleaned[governorate_id] = current
     return cleaned
 
 
@@ -813,6 +876,8 @@ def list_showcase_documents(
     query: str | None = None,
     client: str | None = None,
     reports_only: bool = True,
+    governorate: str | None = None,
+    include_governorates: bool = False,
 ) -> list[dict[str, Any]]:
     documents = document_library.list_documents(
         tenant,
@@ -821,6 +886,8 @@ def list_showcase_documents(
         date_from=date_from,
         date_to=date_to,
         query=query,
+        governorate=governorate,
+        include_governorates=include_governorates or bool(governorate),
         limit=5000,
     )
     client_key = _text(client, 120).lower()
@@ -904,9 +971,14 @@ def _overlay_snapshot(content: dict[str, Any], snapshot: dict[str, Any] | None) 
                 "daily_counts",
                 "starlink",
                 "starlink_note",
+                "governorates",
+                "places",
+                "ratings",
             ):
                 if not cleaned.get(key) and current.get(key):
                     cleaned[key] = current.get(key)
+            if area_id == "syria":
+                cleaned["governorates"] = _clean_governorates(cleaned)
             if cleaned.get("rating") and current.get("rating") and cleaned.get("rating") != current.get("rating"):
                 history = list(cleaned.get("rating_history") or current.get("rating_history") or [])
                 history.append(
@@ -1096,6 +1168,8 @@ def _ensure_room_areas(areas: dict[str, Any] | None) -> dict[str, Any]:
             current.setdefault("name", portal_ops.AREA_NAMES[area_id])
             if "tickers" not in current:
                 current["tickers"] = _clean_tickers({})
+            if area_id == "syria":
+                current["governorates"] = _clean_governorates(current)
         default_rating = portal_ops.DEFAULT_AREA_RATINGS.get(area_id)
         if default_rating and not current.get("rating"):
             current["rating"] = default_rating

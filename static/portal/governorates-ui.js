@@ -1,0 +1,222 @@
+(function () {
+  const ALIASES = {
+    damascus: ["damascus"],
+    "rif-dimashq": ["rif dimashq", "rural damascus"],
+    aleppo: ["aleppo"],
+    idlib: ["idlib", "idleb"],
+    latakia: ["latakia", "lattakia"],
+    tartus: ["tartus", "tartous"],
+    hama: ["hama"],
+    homs: ["homs"],
+    raqqa: ["raqqa", "ar-raqqa"],
+    "deir-ez-zor": ["deir ez-zor", "deir ezzor", "deir ez zor", "dez"],
+    "al-hasakah": ["al-hasakah", "al hasakah", "hasakah", "hassakeh"],
+    daraa: ["daraa", "dar'a"],
+    quneitra: ["quneitra"],
+    "as-suwayda": ["as-suwayda", "as suwayda", "sweida", "suwayda", "suweida"],
+  };
+
+  function list() {
+    return window.SYRIA_GOVERNORATES || [];
+  }
+
+  function byId(id) {
+    return list().find(function (item) { return item.id === id; }) || null;
+  }
+
+  function fold(value) {
+    return String(value || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  }
+
+  function normalize(value) {
+    const text = fold(value);
+    if (!text) return "";
+    const slug = text.replace(/\s+/g, "-");
+    if (byId(slug)) return slug;
+    const ids = Object.keys(ALIASES);
+    for (let i = 0; i < ids.length; i += 1) {
+      const id = ids[i];
+      if (fold(id) === text) return id;
+      if ((ALIASES[id] || []).some(function (alias) { return fold(alias) === text; })) return id;
+    }
+    return "";
+  }
+
+  function matchText(value) {
+    const haystack = " " + fold(value) + " ";
+    const rows = [];
+    Object.keys(ALIASES).forEach(function (id) {
+      (ALIASES[id] || []).concat([id.replace(/-/g, " ")]).forEach(function (alias) {
+        rows.push({ id: id, alias: fold(alias) });
+      });
+    });
+    rows.sort(function (a, b) { return b.alias.length - a.alias.length; });
+    for (let i = 0; i < rows.length; i += 1) {
+      if (rows[i].alias && haystack.indexOf(" " + rows[i].alias + " ") >= 0) return rows[i].id;
+    }
+    return "";
+  }
+
+  function inBounds(lat, lng, bounds) {
+    if (!bounds || lat == null || lng == null) return false;
+    return lat >= bounds[0][0] && lat <= bounds[1][0] && lng >= bounds[0][1] && lng <= bounds[1][1];
+  }
+
+  function inRing(lng, lat, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+      const xi = ring[i][0];
+      const yi = ring[i][1];
+      const xj = ring[j][0];
+      const yj = ring[j][1];
+      const crosses = ((yi > lat) !== (yj > lat)) && (lng < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+      if (crosses) inside = !inside;
+    }
+    return inside;
+  }
+
+  function inShape(lat, lng, shape) {
+    if (!shape || lat == null || lng == null || Number.isNaN(lat) || Number.isNaN(lng)) return false;
+    if (!inBounds(lat, lng, shape.bounds)) return false;
+    const rings = shape.rings || [];
+    if (!rings.length) return true;
+    return rings.some(function (ring) { return ring.length >= 3 && inRing(lng, lat, ring); });
+  }
+
+  function itemGovernorate(item) {
+    const tagged = normalize(item && (item.governorate || item.place));
+    if (tagged) return tagged;
+    return matchText([item && item.governorate, item && item.place, item && item.location_name, item && item.label, item && item.title, item && item.location].filter(Boolean).join(" "));
+  }
+
+  function filed(area) {
+    return ((area || {}).governorates) || {};
+  }
+
+  function ratingOf(value) {
+    const rating = String(value || "").trim().toUpperCase();
+    if (rating === "SEVERE" || rating === "CRITICAL") return "EXTREME";
+    if (rating === "MODERATE") return "MEDIUM";
+    return rating === "LOW" || rating === "MEDIUM" || rating === "HIGH" || rating === "EXTREME" ? rating : "";
+  }
+
+  function outlineStyle(rating) {
+    if (rating === "EXTREME") return { stroke: "#F4F1EA", fill: "#04130d" };
+    if (rating === "HIGH") return { stroke: "#FF0000", fill: "rgba(255,0,0,.18)" };
+    if (rating === "MEDIUM") return { stroke: "#FFC000", fill: "rgba(255,192,0,.18)" };
+    if (rating === "LOW") return { stroke: "#00B050", fill: "rgba(0,176,80,.18)" };
+    return { stroke: "#34D399", fill: "rgba(16,185,129,.16)" };
+  }
+
+  function placeRow(area, governorateId) {
+    const rows = [].concat((area && area.places) || [], (area && area.ratings) || []);
+    for (let i = 0; i < rows.length; i += 1) {
+      const item = rows[i] || {};
+      if (normalize(item.name || item.place) === governorateId) return item;
+    }
+    return {};
+  }
+
+  function ratingFor(area, governorateId) {
+    const row = filed(area)[governorateId] || {};
+    return ratingOf(row.rating) || ratingOf(placeRow(area, governorateId).rating);
+  }
+
+  function filedCount(area, governorateId) {
+    const row = filed(area)[governorateId] || {};
+    const source = row.incident_count != null && row.incident_count !== "" ? row.incident_count : placeRow(area, governorateId).count;
+    if (source == null || source === "") return null;
+    const value = Number(source);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  function centreLabel(shape) {
+    const centre = shape && shape.centre;
+    if (!centre || centre.length < 2) return "";
+    const lat = Number(centre[0]);
+    const lng = Number(centre[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return "";
+    return Math.abs(lat).toFixed(2) + (lat >= 0 ? " N" : " S") + ", " + Math.abs(lng).toFixed(2) + (lng >= 0 ? " E" : " W");
+  }
+
+  function damascusTime(value) {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      const day = new Date(text + "T00:00:00Z");
+      if (Number.isNaN(day.getTime())) return "";
+      return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(day);
+    }
+    const date = new Date(text);
+    if (Number.isNaN(date.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Damascus",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+    const pick = function (type) {
+      const found = parts.find(function (part) { return part.type === type; });
+      return found ? found.value : "";
+    };
+    const hour = pick("hour") === "24" ? "00" : pick("hour");
+    return pick("day") + " " + pick("month") + " " + pick("year") + ", " + hour + "." + pick("minute");
+  }
+
+  function incidentMeta(item) {
+    const bits = [];
+    const when = damascusTime(item.timestamp || item.date || item.when || "");
+    const place = item.place || item.location_name || item.location || "";
+    if (when) bits.push(when);
+    if (place) bits.push(place);
+    if (item.lat != null && item.lng != null && item.lat !== "" && item.lng !== "") {
+      bits.push(Number(item.lat).toFixed(4) + ", " + Number(item.lng).toFixed(4));
+    }
+    return bits.join(" - ");
+  }
+
+  function incidentsFor(governorateId, pins, events, isSecurity) {
+    const shape = byId(governorateId);
+    const rows = [];
+    const seen = {};
+    (pins || []).concat(events || []).forEach(function (item) {
+      if (!item) return;
+      if (isSecurity && !isSecurity(item)) return;
+      const matched = itemGovernorate(item);
+      const inside = shape && inShape(Number(item.lat), Number(item.lng), shape);
+      if (matched !== governorateId && !( !matched && inside )) return;
+      const key = [item.id || "", item.lat, item.lng, item.label || item.title || ""].join("|");
+      if (seen[key]) return;
+      seen[key] = true;
+      rows.push(item);
+    });
+    return rows;
+  }
+
+  function tileHtml(item, rating, count) {
+    const bits = [];
+    const tone = outlineStyle(rating);
+    if (rating) bits.push('<span class="risk-level ' + rating + '">' + rating + "</span>");
+    if (count != null) bits.push('<span class="tile-meta">' + count + (count === 1 ? " recent incident" : " recent incidents") + "</span>");
+    return '<button type="button" class="governorate-tile" data-governorate="' + item.id + '" aria-label="Open ' + item.name + (rating ? ", " + rating : "") + '">' +
+      '<span class="governorate-media"><svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="160" height="120" fill="#071A14"/><path d="' + item.path + '" fill="' + tone.fill + '" stroke="' + tone.stroke + '" stroke-width="2.2"/></svg></span>' +
+      '<span class="cname">' + item.name + "</span>" +
+      (bits.length ? '<span class="governorate-meta">' + bits.join("") + "</span>" : "") +
+      "</button>";
+  }
+
+  window.EmeraldGovernorates = {
+    list: list,
+    byId: byId,
+    normalize: normalize,
+    ratingFor: ratingFor,
+    filedCount: filedCount,
+    incidentsFor: incidentsFor,
+    centreLabel: centreLabel,
+    incidentMeta: incidentMeta,
+    tileHtml: tileHtml,
+  };
+})();

@@ -298,6 +298,7 @@ def _clean_pin(item: object, area_id: str) -> dict[str, Any] | None:
         "layer": "verified",
         "timestamp": _text(item.get("timestamp") or item.get("when") or item.get("date"), 40),
         "place": _text(item.get("place") or item.get("location"), MAX_LABEL),
+        "governorate": _text(item.get("governorate"), 80),
         "summary": _text(item.get("summary") or item.get("detail")),
         "source_url": _text(item.get("source_url") or item.get("url"), 400),
         "source_name": _text(item.get("source_name") or item.get("source"), 120),

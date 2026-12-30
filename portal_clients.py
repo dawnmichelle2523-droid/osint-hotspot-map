@@ -153,15 +153,22 @@ def area_matches(region: str, areas: list[str]) -> bool:
 
 
 def documents_for_client(tenant: str, client: dict[str, Any]) -> list[dict[str, Any]]:
-    documents = portal_ops_room.list_showcase_documents(tenant)
+    documents = portal_ops_room.list_showcase_documents(tenant, include_governorates=True)
     visible = []
+    areas = client.get("areas") or []
     for item in documents:
         tagged = _text(item.get("client"), 120)
         if tagged:
             if client_matches(tagged, client):
                 visible.append(item)
             continue
-        if client.get("areas") and area_matches(item.get("region") or "", client.get("areas") or []):
+        if areas and area_matches(item.get("region") or "", areas):
+            visible.append(item)
+            continue
+        governorate = str(item.get("governorate") or "").strip().lower()
+        if governorate == "deir-ez-zor" and area_matches("Deir ez-Zor", areas):
+            visible.append(item)
+        elif governorate and governorate != "deir-ez-zor" and area_matches("Syria", areas):
             visible.append(item)
     return visible
 
