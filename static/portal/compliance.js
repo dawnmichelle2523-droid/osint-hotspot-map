@@ -191,7 +191,7 @@
     if (!root || root.dataset.ready === "1") return;
     root.innerHTML =
       '<div class="phead"><h2>Compliance</h2><span class="meta">Reference list for a UK-based risk intelligence platform</span></div>' +
-      '<p class="compliance-lead">These notes list requirements that can apply when running a UK-based risk intelligence platform. They are a reading list, not a statement of status.</p>' +
+      '<p class="compliance-lead">These notes list requirements that can apply when running a UK-based risk intelligence platform. This list doesn\'t show whether any of them have been met.</p>' +
       GROUPS.map(function (group) {
         return '<section class="compliance-group"><h3>' + escapeHtml(group.title) + "</h3>" +
           group.items.map(function (item) {
