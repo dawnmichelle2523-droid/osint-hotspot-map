@@ -1785,7 +1785,7 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         syria_titles = [item["title"] for item in syria_daily["documents"]]
         self.assertIn("Example Syria daily brief", syria_titles)
         self.assertNotIn("Example Al-Hasakah Daily Brief", syria_titles)
-        self.assertIn("Emerald Damascus Daily Brief 25 Dec 2026", syria_titles)
+        self.assertNotIn("Emerald Damascus Daily Brief 25 Dec 2026", syria_titles)
         reports = self.client.get("/portal/api/operations/library?page_size=100").get_json()
         report_titles = [item["title"] for item in reports["documents"]]
         self.assertNotIn("Example Al-Hasakah Daily Brief", report_titles)

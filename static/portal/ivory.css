@@ -821,3 +821,9 @@ html,body.ops-body,body.ops-room{height:auto;min-height:100%}
 .briefs-month h3{margin:12px 0 4px;font-size:16px;color:#0b3b2d}
 .briefs-month.hidden{display:none}
 #governorate-reports .country-report-tabs,#ops-governorate-reports .country-report-tabs{margin:0 0 8px}
+.brief-month-filter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;color:#0b3b2d;font-size:14px;font-weight:650}
+.brief-month-filter select{min-height:40px;min-width:min(100%,220px);max-width:100%;padding:6px 10px;background:#fff;color:#0b3b2d;border:1px solid #0b5a41;border-radius:4px;font-size:16px}
+@media (max-width:860px){
+  .brief-month-filter{width:100%}
+  .brief-month-filter select{width:100%;min-height:44px}
+}

@@ -120,6 +120,9 @@
           <button class="chip" type="button" data-country-report="monthly">Monthly briefs</button>
           <button class="chip" type="button" data-country-report="risk assessment">Country Threat and Risk Assessment</button>
         </nav>
+        <label class="brief-month-filter hidden" id="dez-month-filter">Month
+          <select id="dez-month" aria-label="Report month"></select>
+        </label>
         <button class="btn hidden" type="button" id="briefs-back">Back to country overview</button>
         <div id="briefs-panel" class="hidden">
           <div id="country-report-list" class="briefs-list"></div>
@@ -139,6 +142,9 @@
             <button class="chip" type="button" data-gov-report="weekly">Weekly</button>
             <button class="chip" type="button" data-gov-report="monthly">Monthly</button>
           </nav>
+          <label class="brief-month-filter hidden" id="governorate-month-filter">Month
+            <select id="governorate-month" aria-label="Report month"></select>
+          </label>
           <div id="governorate-briefs" class="briefs-list"></div>
         </section>
         <section class="governorate-card">

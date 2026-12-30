@@ -78,6 +78,43 @@ def match_governorate_in_text(value: object) -> str:
     return ""
 
 
+_REPORT_WORDS = {"daily", "weekly", "monthly", "brief", "briefs", "report", "reports", "assessment"}
+
+
+def _alias_spans(haystack: str, alias: str) -> list[tuple[int, int]]:
+    forms = {alias, alias.replace("-", " ")}
+    spans = []
+    for form in forms:
+        start = 0
+        while form and start <= len(haystack) - len(form):
+            index = haystack.find(form, start)
+            if index < 0:
+                break
+            end = index + len(form)
+            before_ok = index == 0 or not haystack[index - 1].isalnum()
+            after_ok = end == len(haystack) or not haystack[end].isalnum()
+            if before_ok and after_ok:
+                spans.append((index, end))
+            start = index + 1
+    return spans
+
+
+def title_routes_to_governorate(value: object) -> str:
+    """Route a title only when it names a governorate report, not a passing mention."""
+    haystack = _fold(value)
+    if not haystack:
+        return ""
+    for alias, governorate_id in _ALIAS_ROWS:
+        for index, end in _alias_spans(haystack, alias):
+            rest = haystack[end:].lstrip(" -")
+            first = rest.split(" ", 1)[0] if rest else ""
+            if first in _REPORT_WORDS:
+                return governorate_id
+            if index == 0 and first in _REPORT_WORDS:
+                return governorate_id
+    return ""
+
+
 def document_governorate(document: dict[str, Any] | None) -> str:
     item = document if isinstance(document, dict) else {}
     tagged = normalize_governorate(item.get("governorate"))
@@ -85,7 +122,7 @@ def document_governorate(document: dict[str, Any] | None) -> str:
         return tagged
     region = _fold(item.get("region"))
     if region == "syria":
-        matched = match_governorate_in_text(item.get("title"))
+        matched = title_routes_to_governorate(item.get("title"))
         if matched and matched != DEZ_ID:
             return matched
         return ""
