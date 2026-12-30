@@ -1689,6 +1689,29 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
         self.assertIn("Last checked by Emerald - ", script)
         self.assertNotIn("toISOString", script)
 
+    def test_briefs_section_sits_under_the_country_name(self):
+        self._login("dawn@example.test", "admin-test-password")
+        operations = self.client.get("/operations").get_data(as_text=True)
+        admin = self.client.get("/admin/ops").get_data(as_text=True)
+        ops_js = self.client.get("/static/portal/operations.js").get_data(as_text=True)
+        admin_js = self.client.get("/static/portal/ops.js").get_data(as_text=True)
+        self.assertIn("Briefs and assessments", operations)
+        self.assertIn("Briefs and assessments", admin)
+        self.assertLess(operations.find('id="country-masthead"'), operations.find('id="briefs-section"'))
+        self.assertIn("Daily briefs", operations)
+        self.assertIn("Weekly briefs", operations)
+        self.assertIn("Monthly briefs", operations)
+        self.assertIn("Country Threat and Risk Assessment", operations)
+        self.assertIn("Daily briefs", admin)
+        self.assertIn("Back to country overview", operations)
+        self.assertIn("Back to country overview", admin)
+        self.assertIn("No daily briefs have been issued yet.", ops_js)
+        self.assertIn("No daily briefs have been issued yet.", admin_js)
+        self.assertIn("/portal/api/admin/library", admin_js)
+        self.assertIn("/admin/library/", admin_js)
+        self.assertIn('state.area !== "hormuz"', ops_js)
+        self.assertIn('state.area !== "hormuz"', admin_js)
+
 
 if __name__ == "__main__":
     unittest.main()

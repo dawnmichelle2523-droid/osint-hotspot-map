@@ -28,6 +28,8 @@
   const state = {
     area: "all",
     section: "overview",
+    countryReport: "",
+    briefDocs: null,
     payload: null,
     map: null,
     verifiedLayer: null,
@@ -771,6 +773,11 @@
     const journey = document.getElementById("journey-site-card");
     const rings = document.getElementById("section-rings");
     if (homeRoot) homeRoot.classList.toggle("hidden", !home);
+    const mast = document.getElementById("ops-country-masthead");
+    const briefs = document.getElementById("ops-briefs");
+    const showBriefs = !home && state.area !== "hormuz";
+    if (mast) mast.classList.toggle("hidden", home);
+    if (briefs) briefs.classList.toggle("hidden", !showBriefs);
     if (toolbar) toolbar.classList.toggle("hidden", home);
     if (grid) grid.classList.toggle("hidden", home);
     if (bottom) bottom.classList.toggle("hidden", home);
@@ -1015,12 +1022,71 @@
 
   function selectOpsArea(areaId) {
     state.area = areaId || "all";
+    state.countryReport = "";
     syncAreaChips();
     if (state.area !== "all") window.scrollTo(0, 0);
     state.section = "overview";
     const hash = state.area !== "all" ? "#" + state.area : "";
     history.replaceState(null, "", location.pathname + hash);
     renderAll();
+  }
+
+  const BRIEF_EMPTY = {
+    daily: "No daily briefs have been issued yet.",
+    weekly: "No weekly briefs have been issued yet.",
+    monthly: "No monthly briefs have been issued yet.",
+    "risk assessment": "No country threat and risk assessment has been issued yet.",
+  };
+
+  function renderOpsBriefs() {
+    const mastName = document.getElementById("ops-country-name");
+    const mastRating = document.getElementById("ops-country-rating");
+    const area = areaData(state.area);
+    const rating = storedLevel(area.rating);
+    if (mastName) mastName.textContent = area.name || state.area;
+    if (mastRating) mastRating.innerHTML = '<span class="risk-level ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>";
+    const shell = document.querySelector(".ops-shell");
+    const open = !!state.countryReport && state.area !== "hormuz";
+    if (shell) shell.classList.toggle("is-briefs", open);
+    document.querySelectorAll("#ops-brief-tabs .chip").forEach(function (chip) {
+      chip.classList.toggle("is-active", open && chip.dataset.countryReport === state.countryReport);
+    });
+    const back = document.getElementById("ops-briefs-back");
+    const list = document.getElementById("ops-briefs-list");
+    if (back) back.classList.toggle("hidden", !open);
+    if (list) list.classList.toggle("hidden", !open);
+    if (!open || !list) return;
+    if (!state.briefDocs) {
+      list.innerHTML = "<p>Loading briefs.</p>";
+      fetch("/portal/api/admin/library", { credentials: "same-origin" }).then(function (response) {
+        if (response.status === 401) {
+          location.href = "/portal/login?next=" + encodeURIComponent(location.pathname || "/admin/ops");
+          return null;
+        }
+        return response.json();
+      }).then(function (payload) {
+        if (!payload) return;
+        state.briefDocs = payload.documents || [];
+        renderOpsBriefs();
+      }).catch(function () {
+        list.innerHTML = "<p>These briefs could not be loaded.</p>";
+      });
+      return;
+    }
+    const country = area.name || state.area;
+    const kind = state.countryReport;
+    const docs = state.briefDocs.filter(function (item) {
+      return item.region === country && item.doc_type === kind;
+    }).sort(function (a, b) {
+      return String(b.document_date || "").localeCompare(String(a.document_date || ""));
+    });
+    list.innerHTML = docs.length
+      ? docs.map(function (item) {
+        return '<article class="briefs-doc"><strong>' + escapeHtml(item.title) + "</strong><span>" +
+          escapeHtml(item.document_date || "") + '</span><a class="btn primary" href="/admin/library/' +
+          encodeURIComponent(item.id) + '">Open PDF</a></article>';
+      }).join("")
+      : "<p>" + escapeHtml(BRIEF_EMPTY[kind] || "None has been issued yet.") + "</p>";
   }
 
   function renderAll() {
@@ -1033,7 +1099,11 @@
     renderExecStrip();
     renderCountryRings();
     renderHeadlineBand();
-    if (state.area === "all") return;
+    if (state.area === "all") {
+      state.countryReport = "";
+      return;
+    }
+    renderOpsBriefs();
     applyOpsSectionFocus();
     renderFlashAndJourney();
     if (window.EmeraldStarlink) window.EmeraldStarlink.render(state.area, areaData(state.area), areaData("syria"));
@@ -1066,6 +1136,19 @@
     }
   }
 
+  document.querySelectorAll("#ops-brief-tabs .chip").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (state.area === "all" || state.area === "hormuz") return;
+      state.countryReport = button.dataset.countryReport;
+      renderOpsBriefs();
+    });
+  });
+  const briefsBack = document.getElementById("ops-briefs-back");
+  if (briefsBack) briefsBack.addEventListener("click", function () {
+    state.countryReport = "";
+    renderOpsBriefs();
+  });
+
   document.getElementById("area-filters").addEventListener("click", (event) => {
     const button = event.target.closest("[data-area]");
     if (!button) return;
@@ -1081,12 +1164,14 @@
     const parts = (location.hash || "").replace(/^#/, "").split("/");
     state.area = RING_COUNTRIES.indexOf(parts[0]) >= 0 ? parts[0] : "all";
     state.section = parts[1] || "overview";
+    state.countryReport = "";
     syncAreaChips();
     renderAll();
   });
   window.addEventListener("popstate", function () {
     const parts = (location.hash || "").replace(/^#/, "").split("/");
     state.area = RING_COUNTRIES.indexOf(parts[0]) >= 0 ? parts[0] : "all";
+    state.countryReport = "";
     state.section = parts[1] || "overview";
     syncAreaChips();
     renderAll();
