@@ -222,6 +222,7 @@
     if ($("country-screen")) $("country-screen").classList.toggle("is-briefs", open);
     if ($("briefs-panel")) $("briefs-panel").classList.toggle("hidden", !open);
     if ($("briefs-back")) $("briefs-back").classList.toggle("hidden", !open);
+    if (!open || state.area !== "dez" || state.countryReport === "risk assessment") hideBriefMonthFilter("dez-month-filter");
     document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
       chip.classList.toggle("is-active", open && chip.dataset.countryReport === state.countryReport);
       chip.textContent = countryReportTabLabel(chip.dataset.countryReport);
@@ -2130,10 +2131,17 @@
       return;
     }
     if (state.area === "dez" && kind !== "risk assessment") {
-      $("country-report-list").innerHTML = groupedBriefRows(documents);
-      bindBriefMore($("country-report-list"));
+      renderBriefMonthList(documents, {
+        scope: "dez",
+        kind: kind,
+        selectId: "dez-month",
+        filterId: "dez-month-filter",
+        list: $("country-report-list"),
+        rowHtml: briefRow,
+      });
       return;
     }
+    hideBriefMonthFilter("dez-month-filter");
     $("country-report-list").innerHTML = documents.map(briefRow).join("");
   }
 
@@ -2225,28 +2233,83 @@
     return (months[Number(match[2]) - 1] || "Date not stated") + " " + match[1];
   }
 
-  function groupedBriefRows(documents) {
-    const groups = [];
-    documents.forEach(function (item) {
-      const key = String(item.document_date || "").slice(0, 7) || "unknown";
-      const last = groups[groups.length - 1];
-      if (!last || last.key !== key) groups.push({ key: key, items: [item] });
-      else last.items.push(item);
-    });
-    return groups.map(function (group, index) {
-      const hidden = index > 0 ? " hidden" : "";
-      return '<section class="briefs-month' + hidden + '" data-brief-month="' + index + '"><h3>' + escapeHtml(monthHeading(group.key)) + "</h3>" +
-        group.items.map(briefRow).join("") + "</section>";
-    }).join("") + (groups.length > 1 ? '<button class="btn" type="button" data-brief-more>Show more</button>' : "");
+  function briefMonthKey(item) {
+    const key = String((item && item.document_date) || "").slice(0, 7);
+    return /^\d{4}-\d{2}$/.test(key) ? key : "unknown";
   }
 
-  function bindBriefMore(root) {
-    const button = root && root.querySelector("[data-brief-more]");
-    if (!button) return;
-    button.addEventListener("click", function () {
-      root.querySelectorAll("[data-brief-month]").forEach(function (section) { section.classList.remove("hidden"); });
-      button.remove();
+  function briefMonthOptions(documents) {
+    const counts = {};
+    documents.forEach(function (item) {
+      const key = briefMonthKey(item);
+      counts[key] = (counts[key] || 0) + 1;
     });
+    const keys = Object.keys(counts).filter(function (key) { return key !== "unknown"; }).sort().reverse();
+    if (counts.unknown) keys.push("unknown");
+    return keys.map(function (key) {
+      return { key: key, label: monthHeading(key) + " (" + counts[key] + ")" };
+    });
+  }
+
+  function briefStoreKey(scope, kind) {
+    return "emerald-brief-month:" + scope + ":" + kind;
+  }
+
+  function rememberedBriefMonth(scope, kind) {
+    try { return sessionStorage.getItem(briefStoreKey(scope, kind)) || ""; }
+    catch (err) { return ""; }
+  }
+
+  function rememberBriefMonth(scope, kind, month) {
+    try { sessionStorage.setItem(briefStoreKey(scope, kind), month); }
+    catch (err) {}
+  }
+
+  function rememberedBriefTab(scope) {
+    try { return sessionStorage.getItem("emerald-brief-tab:" + scope) || ""; }
+    catch (err) { return ""; }
+  }
+
+  function rememberBriefTab(scope, kind) {
+    try { sessionStorage.setItem("emerald-brief-tab:" + scope, kind); }
+    catch (err) {}
+  }
+
+  function chosenBriefMonth(documents, scope, kind) {
+    const options = briefMonthOptions(documents);
+    const saved = rememberedBriefMonth(scope, kind);
+    if (saved === "all") return "all";
+    if (saved && options.some(function (item) { return item.key === saved; })) return saved;
+    return options.length ? options[0].key : "all";
+  }
+
+  function hideBriefMonthFilter(filterId) {
+    if ($(filterId)) $(filterId).classList.add("hidden");
+  }
+
+  function renderBriefMonthList(documents, config) {
+    const filter = $(config.filterId);
+    const select = $(config.selectId);
+    const options = briefMonthOptions(documents);
+    const month = chosenBriefMonth(documents, config.scope, config.kind);
+    rememberBriefMonth(config.scope, config.kind, month);
+    rememberBriefTab(config.scope, config.kind);
+    if (filter && select && options.length) {
+      filter.classList.remove("hidden");
+      select.innerHTML = '<option value="all"' + (month === "all" ? " selected" : "") + ">All months</option>" +
+        options.map(function (item) {
+          return '<option value="' + item.key + '"' + (item.key === month ? " selected" : "") + ">" + escapeHtml(item.label) + "</option>";
+        }).join("");
+      select.onchange = function () {
+        rememberBriefMonth(config.scope, config.kind, select.value || "all");
+        const visible = select.value === "all" ? documents : documents.filter(function (item) { return briefMonthKey(item) === select.value; });
+        config.list.innerHTML = visible.map(config.rowHtml).join("");
+      };
+    } else if (filter) {
+      filter.classList.add("hidden");
+    }
+    const visible = month === "all" ? documents : documents.filter(function (item) { return briefMonthKey(item) === month; });
+    config.list.innerHTML = visible.length ? visible.map(config.rowHtml).join("") : '<p class="empty">No reports in this month.</p>';
   }
 
   async function fetchGovernorateDocuments(governorateId, kind) {
@@ -2300,8 +2363,19 @@
       }
       const documents = loaded[kind] || [];
       const empty = "No " + governorateReportName(governorateId) + " " + kind + " reports have been issued yet.";
-      root.innerHTML = documents.length ? groupedBriefRows(documents) : '<p class="empty">' + escapeHtml(empty) + "</p>";
-      bindBriefMore(root);
+      if (!documents.length) {
+        hideBriefMonthFilter("governorate-month-filter");
+        root.innerHTML = '<p class="empty">' + escapeHtml(empty) + "</p>";
+        return;
+      }
+      renderBriefMonthList(documents, {
+        scope: "syria/" + governorateId,
+        kind: kind,
+        selectId: "governorate-month",
+        filterId: "governorate-month-filter",
+        list: root,
+        rowHtml: briefRow,
+      });
     } catch (err) {
       root.innerHTML = '<p class="empty">These reports could not be loaded.</p>';
     }
@@ -2316,7 +2390,7 @@
     if (!canViewArea("syria")) return;
     state.area = "syria";
     state.governorate = governorateId;
-    state.governorateReport = "daily";
+    state.governorateReport = rememberedBriefTab("syria/" + governorateId) || "daily";
     state.countryReport = "";
     writeDeepLink();
     renderPicture();
@@ -2428,6 +2502,8 @@
     if (!state.deepLinkApplied) {
       state.area = readDeepLink();
       state.governorate = readGovernorateLink();
+      if (state.governorate) state.governorateReport = rememberedBriefTab("syria/" + state.governorate) || "daily";
+      if (state.area === "dez" && !state.governorate) state.countryReport = rememberedBriefTab("dez") || "";
       if (state.area !== "all" && !canViewArea(state.area)) {
         state.area = canViewArea("dez") && !canViewArea("syria") ? "dez" : "all";
         state.governorate = "";
@@ -2481,6 +2557,7 @@
   document.querySelectorAll("#governorate-report-tabs [data-gov-report]").forEach(function (button) {
     button.addEventListener("click", function () {
       state.governorateReport = button.dataset.govReport || "daily";
+      if (state.governorate) rememberBriefTab("syria/" + state.governorate, state.governorateReport);
       if (state.governorate) renderGovernorateBriefs(state.governorate);
     });
   });
@@ -2488,6 +2565,7 @@
     button.addEventListener("click", function () {
       if (state.area === "all") return;
       state.countryReport = button.dataset.countryReport;
+      if (state.area === "dez") rememberBriefTab("dez", state.countryReport);
       if (state.view !== "picture") showView("picture");
       syncCountryReportTabs();
     });

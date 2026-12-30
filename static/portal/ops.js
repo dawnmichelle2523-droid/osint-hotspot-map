@@ -1125,6 +1125,7 @@
     const list = document.getElementById("ops-briefs-list");
     if (back) back.classList.toggle("hidden", !open);
     if (list) list.classList.toggle("hidden", !open);
+    if (!open || state.area !== "dez" || state.countryReport === "risk assessment") opsHideBriefMonthFilter("ops-dez-month-filter");
     if (!open || !list) return;
     if (!state.briefDocs) {
       list.innerHTML = "<p>Loading briefs.</p>";
@@ -1151,15 +1152,25 @@
         const gov = String(item.governorate || "").toLowerCase();
         return briefRegion(item.region) === "deir ez-zor" || gov === "deir-ez-zor";
       }
-      if (item.governorate) return false;
+      if (item.governorate || item.routed_governorate) return false;
       return briefRegion(item.region) === briefRegion(country);
     }).sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
+    if (state.area === "dez" && kind !== "risk assessment" && docs.length) {
+      opsRenderBriefMonthList(docs, {
+        scope: "dez",
+        kind: kind,
+        selectId: "ops-dez-month",
+        filterId: "ops-dez-month-filter",
+        list: list,
+      });
+      return;
+    }
+    opsHideBriefMonthFilter("ops-dez-month-filter");
     list.innerHTML = docs.length
-      ? (state.area === "dez" && kind !== "risk assessment" ? opsGroupedBriefs(docs) : docs.map(opsBriefRow).join(""))
+      ? docs.map(opsBriefRow).join("")
       : "<p>" + escapeHtml(BRIEF_EMPTY[kind] || "None has been issued yet.") + "</p>";
-    opsBindBriefMore(list);
   }
 
   function opsBriefRow(item) {
@@ -1184,27 +1195,80 @@
     return (months[Number(match[2]) - 1] || "Date not stated") + " " + match[1];
   }
 
-  function opsGroupedBriefs(documents) {
-    const groups = [];
-    documents.forEach(function (item) {
-      const key = String(item.document_date || "").slice(0, 7) || "unknown";
-      const last = groups[groups.length - 1];
-      if (!last || last.key !== key) groups.push({ key: key, items: [item] });
-      else last.items.push(item);
-    });
-    return groups.map(function (group, index) {
-      return '<section class="briefs-month' + (index > 0 ? " hidden" : "") + '" data-brief-month="' + index + '"><h3>' + escapeHtml(opsMonthHeading(group.key)) + "</h3>" +
-        group.items.map(opsBriefRow).join("") + "</section>";
-    }).join("") + (groups.length > 1 ? '<button class="btn" type="button" data-brief-more>Show more</button>' : "");
+  function opsBriefMonthKey(item) {
+    const key = String((item && item.document_date) || "").slice(0, 7);
+    return /^\d{4}-\d{2}$/.test(key) ? key : "unknown";
   }
 
-  function opsBindBriefMore(root) {
-    const button = root && root.querySelector("[data-brief-more]");
-    if (!button) return;
-    button.addEventListener("click", function () {
-      root.querySelectorAll("[data-brief-month]").forEach(function (section) { section.classList.remove("hidden"); });
-      button.remove();
+  function opsBriefMonthOptions(documents) {
+    const counts = {};
+    documents.forEach(function (item) {
+      const key = opsBriefMonthKey(item);
+      counts[key] = (counts[key] || 0) + 1;
     });
+    const keys = Object.keys(counts).filter(function (key) { return key !== "unknown"; }).sort().reverse();
+    if (counts.unknown) keys.push("unknown");
+    return keys.map(function (key) {
+      return { key: key, label: opsMonthHeading(key) + " (" + counts[key] + ")" };
+    });
+  }
+
+  function opsRememberedBriefMonth(scope, kind) {
+    try { return sessionStorage.getItem("emerald-brief-month:" + scope + ":" + kind) || ""; }
+    catch (err) { return ""; }
+  }
+
+  function opsRememberBriefMonth(scope, kind, month) {
+    try { sessionStorage.setItem("emerald-brief-month:" + scope + ":" + kind, month); }
+    catch (err) {}
+  }
+
+  function opsRememberedBriefTab(scope) {
+    try { return sessionStorage.getItem("emerald-brief-tab:" + scope) || ""; }
+    catch (err) { return ""; }
+  }
+
+  function opsRememberBriefTab(scope, kind) {
+    try { sessionStorage.setItem("emerald-brief-tab:" + scope, kind); }
+    catch (err) {}
+  }
+
+  function opsChosenBriefMonth(documents, scope, kind) {
+    const options = opsBriefMonthOptions(documents);
+    const saved = opsRememberedBriefMonth(scope, kind);
+    if (saved === "all") return "all";
+    if (saved && options.some(function (item) { return item.key === saved; })) return saved;
+    return options.length ? options[0].key : "all";
+  }
+
+  function opsHideBriefMonthFilter(filterId) {
+    const filter = document.getElementById(filterId);
+    if (filter) filter.classList.add("hidden");
+  }
+
+  function opsRenderBriefMonthList(documents, config) {
+    const filter = document.getElementById(config.filterId);
+    const select = document.getElementById(config.selectId);
+    const options = opsBriefMonthOptions(documents);
+    const month = opsChosenBriefMonth(documents, config.scope, config.kind);
+    opsRememberBriefMonth(config.scope, config.kind, month);
+    opsRememberBriefTab(config.scope, config.kind);
+    if (filter && select && options.length) {
+      filter.classList.remove("hidden");
+      select.innerHTML = '<option value="all"' + (month === "all" ? " selected" : "") + ">All months</option>" +
+        options.map(function (item) {
+          return '<option value="' + item.key + '"' + (item.key === month ? " selected" : "") + ">" + escapeHtml(item.label) + "</option>";
+        }).join("");
+      select.onchange = function () {
+        opsRememberBriefMonth(config.scope, config.kind, select.value || "all");
+        const visible = select.value === "all" ? documents : documents.filter(function (item) { return opsBriefMonthKey(item) === select.value; });
+        config.list.innerHTML = visible.map(opsBriefRow).join("");
+      };
+    } else if (filter) {
+      filter.classList.add("hidden");
+    }
+    const visible = month === "all" ? documents : documents.filter(function (item) { return opsBriefMonthKey(item) === month; });
+    config.list.innerHTML = visible.length ? visible.map(opsBriefRow).join("") : "<p>No reports in this month.</p>";
   }
 
   function opsGovernoratePins() {
@@ -1321,10 +1385,18 @@
         });
       }
       const docs = byKind[kind] || [];
-      briefRoot.innerHTML = docs.length
-        ? opsGroupedBriefs(docs)
-        : "<p>No " + name + " " + kind + " reports have been issued yet.</p>";
-      opsBindBriefMore(briefRoot);
+      if (!docs.length) {
+        opsHideBriefMonthFilter("ops-governorate-month-filter");
+        briefRoot.innerHTML = "<p>No " + name + " " + kind + " reports have been issued yet.</p>";
+        return;
+      }
+      opsRenderBriefMonthList(docs, {
+        scope: "syria/" + governorateId,
+        kind: kind,
+        selectId: "ops-governorate-month",
+        filterId: "ops-governorate-month-filter",
+        list: briefRoot,
+      });
     }).catch(function () {
       briefRoot.innerHTML = "<p>These briefs could not be loaded.</p>";
     });
@@ -1351,7 +1423,7 @@
           }
           state.area = "syria";
           state.governorate = id;
-          state.governorateReport = "daily";
+          state.governorateReport = opsRememberedBriefTab("syria/" + id) || "daily";
           history.replaceState(null, "", location.pathname + "#syria/" + id);
           renderAll();
         });
@@ -1435,6 +1507,7 @@
   document.querySelectorAll("#ops-governorate-report-tabs [data-gov-report]").forEach(function (button) {
     button.addEventListener("click", function () {
       state.governorateReport = button.dataset.govReport || "daily";
+      if (state.governorate) opsRememberBriefTab("syria/" + state.governorate, state.governorateReport);
       if (state.governorate) renderOpsGovernorateBriefs(state.governorate);
     });
   });
@@ -1442,6 +1515,7 @@
     button.addEventListener("click", function () {
       if (state.area === "all" || state.area === "hormuz") return;
       state.countryReport = button.dataset.countryReport;
+      if (state.area === "dez") opsRememberBriefTab("dez", state.countryReport);
       renderOpsBriefs();
     });
   });
@@ -1473,7 +1547,9 @@
   else if (startParts[0] && RING_COUNTRIES.indexOf(startParts[0]) >= 0) state.area = startParts[0];
   if (startParts[0] === "syria" && startParts[1] && window.EmeraldGovernorates && window.EmeraldGovernorates.byId(startParts[1])) {
     state.governorate = startParts[1];
+    state.governorateReport = opsRememberedBriefTab("syria/" + startParts[1]) || "daily";
   } else if (startParts[1]) state.section = startParts[1];
+  if (state.area === "dez") state.countryReport = opsRememberedBriefTab("dez") || "";
   syncAreaChips();
   window.addEventListener("hashchange", function () {
     const parts = (location.hash || "").replace(/^#/, "").split("/");

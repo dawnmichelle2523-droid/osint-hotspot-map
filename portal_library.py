@@ -252,6 +252,7 @@ def public_document(document: dict[str, Any]) -> dict[str, Any]:
         "created_at": document["created_at"],
         "updated_at": document["updated_at"],
         "governorate": document.get("governorate") or "",
+        "routed_governorate": syria_governorates.document_governorate(document),
         "open_path": f"/api/v1/library/{document_id}/file",
         "download_path": f"/api/v1/library/{document_id}/file?download=1",
         "storage_only": True,
@@ -317,7 +318,7 @@ def list_documents(
             if resolved != wanted_governorate:
                 continue
         elif not include_governorates:
-            if tagged:
+            if tagged or resolved:
                 continue
         if wanted_region and item_region != wanted_region:
             if not (
