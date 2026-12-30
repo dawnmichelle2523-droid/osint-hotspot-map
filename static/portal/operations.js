@@ -491,11 +491,13 @@
     });
   }
 
-  function briefDate(item, areaId) {
-    const source = String((item && item.source) || "");
+  function deskHeadlineDate(item, areaId) {
+    const band = window.EmeraldHeadlineBand;
+    const fromSource = band && band.shortDate ? band.shortDate(item && item.source) : "";
+    if (fromSource) return fromSource;
     const area = areaData(areaId);
     const pdfDate = area.latest_pdf && (area.latest_pdf.document_date || area.latest_pdf.date);
-    return source || (pdfDate ? formatDay(pdfDate) : "");
+    return band && band.shortDate ? band.shortDate(pdfDate) : "";
   }
 
   function collectHeadlineBandItems() {
@@ -520,7 +522,7 @@
           title: item.title,
           country: areaNameById(areaId),
           area: areaId,
-          date: briefDate(item, areaId),
+          date: deskHeadlineDate(item, areaId),
           source_url: item.source_url || "",
           rating: "",
           detail: item.detail || item.title,
@@ -2037,6 +2039,7 @@
   }
 
   function briefDate(value) {
+    if (value && typeof value === "object") return "";
     const text = String(value || "").slice(0, 10);
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
     if (!match) return text;
@@ -2104,16 +2107,18 @@
       : '<p class="empty">' + escapeHtml(COUNTRY_REPORT_EMPTY[kind] || "None has been issued yet.") + "</p>";
   }
 
-  function governorateIncidentCount(governorateId) {
+  function governoratePins() {
+    return (areaData("syria").pins || []).concat(areaData("dez").pins || []);
+  }
+
+  function governorateEvents() {
+    return (((state.payload || {}).live || {}).events || []);
+  }
+
+  function governorateListed(governorateId) {
     const api = window.EmeraldGovernorates;
-    if (!api) return null;
-    const filed = api.filedCount(areaData("syria"), governorateId);
-    const pins = (areaData("syria").pins || []).concat(areaData("dez").pins || []);
-    const events = (((state.payload || {}).live || {}).events || []);
-    const matched = api.incidentsFor(governorateId, pins, events, isSecurityPin);
-    if (filed != null) return filed;
-    if (matched.length) return matched.length;
-    return null;
+    if (!api) return [];
+    return api.listedIncidents(governorateId, areaData("syria"), governoratePins(), governorateEvents());
   }
 
   function renderGovernorateMap(governorateId, incidents) {
@@ -2224,7 +2229,8 @@
         return item.id !== "deir-ez-zor" || canViewArea("dez");
       }).map(function (item) {
         const rating = api.ratingFor(areaData("syria"), item.id) || (item.id === "deir-ez-zor" ? storedLevel(areaData("dez").rating) : "");
-        return api.tileHtml(item, rating, governorateIncidentCount(item.id));
+        const incidents = governorateListed(item.id);
+        return api.tileHtml(item, rating, api.tileCount(item.id, incidents), api.periodFor(areaData("syria"), item.id));
       }).join("");
       grid.querySelectorAll("[data-governorate]").forEach(function (button) {
         button.addEventListener("click", function () { openGovernorate(button.getAttribute("data-governorate")); });
@@ -2234,20 +2240,14 @@
     const shape = api.byId(state.governorate);
     if ($("country-masthead-name") && shape) $("country-masthead-name").textContent = shape.name;
     if ($("governorate-centre")) $("governorate-centre").textContent = api.centreLabel(shape);
-    const incidents = api.incidentsFor(
-      state.governorate,
-      (areaData("syria").pins || []).concat(areaData("dez").pins || []),
-      (((state.payload || {}).live || {}).events || []),
-      isSecurityPin
-    );
+    const incidents = governorateListed(state.governorate);
+    const period = api.periodFor(areaData("syria"), state.governorate);
+    if ($("governorate-period")) {
+      $("governorate-period").textContent = api.countLabel(incidents.length || null, period);
+    }
     if ($("governorate-incidents")) {
       $("governorate-incidents").innerHTML = incidents.length
-        ? incidents.map(function (item) {
-          const meta = api.incidentMeta(item);
-          return '<article class="governorate-incident"><strong>' + escapeHtml(item.label || item.title || "Security incident") +
-            "</strong>" + (meta ? "<p>" + escapeHtml(meta) + "</p>" : "") +
-            "<p>" + escapeHtml(item.detail || item.summary || "") + "</p></article>";
-        }).join("")
+        ? incidents.map(api.incidentHtml).join("")
         : '<p class="empty">No recent security incidents have been filed.</p>';
     }
     renderGovernorateBriefs(state.governorate);
