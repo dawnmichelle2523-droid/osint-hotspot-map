@@ -37,7 +37,7 @@
     subscriber: false, siteRate: "visit", siteDays: 1, fullBand: "range",
     requestSeq: 0, clientSeq: 0, reportSeq: 0, hormuzSeq: 0, loadSeq: 0,
     clientAbort: null, reportAbort: null, hormuzAbort: null, loadAbort: null, loadInFlight: false,
-    openOp: "", section: "overview", sectionPinned: false, openCards: {}, governorate: "", governorateMap: null,
+    openOp: "", section: "overview", sectionPinned: false, openCards: {}, governorate: "", governorateReport: "daily", governorateMap: null,
   };
   const SECTION_TABS = [
     ["flash", "Flash"],
@@ -224,8 +224,27 @@
     if ($("briefs-back")) $("briefs-back").classList.toggle("hidden", !open);
     document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
       chip.classList.toggle("is-active", open && chip.dataset.countryReport === state.countryReport);
+      if (state.area === "dez" && chip.dataset.countryReport !== "risk assessment") {
+        chip.textContent = governorateTabLabel("deir-ez-zor", chip.dataset.countryReport);
+      } else if (COUNTRY_REPORT_LABELS[chip.dataset.countryReport]) {
+        chip.textContent = COUNTRY_REPORT_LABELS[chip.dataset.countryReport];
+      }
     });
+    if (state.area === "dez") refreshDezReportCounts();
     if (open) renderCountryReports();
+  }
+
+  async function refreshDezReportCounts() {
+    if (state.area !== "dez") return;
+    try {
+      for (const kind of ["daily", "weekly", "monthly"]) {
+        const documents = await fetchGovernorateDocuments("deir-ez-zor", kind);
+        const chip = document.querySelector('#country-report-tabs [data-country-report="' + kind + '"]');
+        if (chip && state.area === "dez") chip.textContent = governorateTabLabel("deir-ez-zor", kind, documents.length);
+      }
+    } catch (err) {
+      return;
+    }
   }
 
   function assessmentMarkup(assessment) {
@@ -2102,9 +2121,16 @@
     documents.sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
-    $("country-report-list").innerHTML = documents.length
-      ? documents.map(briefRow).join("")
-      : '<p class="empty">' + escapeHtml(COUNTRY_REPORT_EMPTY[kind] || "None has been issued yet.") + "</p>";
+    if (!documents.length) {
+      $("country-report-list").innerHTML = '<p class="empty">' + escapeHtml(COUNTRY_REPORT_EMPTY[kind] || "None has been issued yet.") + "</p>";
+      return;
+    }
+    if (state.area === "dez" && kind !== "risk assessment") {
+      $("country-report-list").innerHTML = groupedBriefRows(documents);
+      bindBriefMore($("country-report-list"));
+      return;
+    }
+    $("country-report-list").innerHTML = documents.map(briefRow).join("");
   }
 
   function governoratePins() {
@@ -2162,40 +2188,105 @@
     setTimeout(fit, 80);
   }
 
-  async function renderGovernorateBriefs(governorateId) {
-    const root = $("governorate-briefs");
-    if (!root) return;
-    root.innerHTML = "<p>Loading briefs.</p>";
+  function governorateReportName(governorateId) {
+    const shape = window.EmeraldGovernorates && window.EmeraldGovernorates.byId(governorateId);
+    return (shape && shape.name) || "Governorate";
+  }
+
+  function governorateTabLabel(governorateId, kind, count) {
+    const word = kind === "weekly" ? "Weekly" : kind === "monthly" ? "Monthly" : "Daily";
+    const label = governorateReportName(governorateId) + " " + word;
+    return count == null ? label : label + " - " + count;
+  }
+
+  function monthHeading(value) {
+    const text = String(value || "").slice(0, 7);
+    const match = /^(\d{4})-(\d{2})$/.exec(text);
+    if (!match) return "Date not stated";
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    return (months[Number(match[2]) - 1] || "Date not stated") + " " + match[1];
+  }
+
+  function groupedBriefRows(documents) {
+    const groups = [];
+    documents.forEach(function (item) {
+      const key = String(item.document_date || "").slice(0, 7) || "unknown";
+      const last = groups[groups.length - 1];
+      if (!last || last.key !== key) groups.push({ key: key, items: [item] });
+      else last.items.push(item);
+    });
+    return groups.map(function (group, index) {
+      const hidden = index > 0 ? " hidden" : "";
+      return '<section class="briefs-month' + hidden + '" data-brief-month="' + index + '"><h3>' + escapeHtml(monthHeading(group.key)) + "</h3>" +
+        group.items.map(briefRow).join("") + "</section>";
+    }).join("") + (groups.length > 1 ? '<button class="btn" type="button" data-brief-more>Show more</button>' : "");
+  }
+
+  function bindBriefMore(root) {
+    const button = root && root.querySelector("[data-brief-more]");
+    if (!button) return;
+    button.addEventListener("click", function () {
+      root.querySelectorAll("[data-brief-month]").forEach(function (section) { section.classList.remove("hidden"); });
+      button.remove();
+    });
+  }
+
+  async function fetchGovernorateDocuments(governorateId, kind) {
     const documents = [];
     let page = 1;
     let pages = 1;
-    try {
-      do {
-        const params = new URLSearchParams();
-        params.set("governorate", governorateId);
-        params.set("type", "daily");
-        params.set("page", String(page));
-        params.set("page_size", "100");
-        const response = await fetch("/portal/api/operations/library?" + params.toString(), { credentials: "same-origin" });
-        const listing = await response.json();
-        if (!response.ok || !listing.ok) {
-          root.innerHTML = '<p class="empty">These reports could not be loaded.</p>';
-          return;
-        }
-        (listing.documents || []).forEach(function (item) { documents.push(item); });
-        pages = Number(listing.pages) || 1;
-        page += 1;
-      } while (page <= pages);
-    } catch (err) {
-      root.innerHTML = '<p class="empty">These reports could not be loaded.</p>';
-      return;
-    }
+    do {
+      const params = new URLSearchParams();
+      params.set("governorate", governorateId);
+      params.set("type", kind);
+      params.set("page", String(page));
+      params.set("page_size", "100");
+      const response = await fetch("/portal/api/operations/library?" + params.toString(), { credentials: "same-origin" });
+      const listing = await response.json();
+      if (!response.ok || !listing.ok) throw new Error("reports");
+      (listing.documents || []).forEach(function (item) { documents.push(item); });
+      pages = Number(listing.pages) || 1;
+      page += 1;
+    } while (page <= pages);
     documents.sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
-    root.innerHTML = documents.length
-      ? documents.map(briefRow).join("")
-      : '<p class="empty">No daily briefs have been issued yet.</p>';
+    return documents;
+  }
+
+  async function renderGovernorateBriefs(governorateId) {
+    const root = $("governorate-briefs");
+    const tabs = $("governorate-report-tabs");
+    if (!root) return;
+    const kind = state.governorateReport || "daily";
+    if ($("governorate-reports-title")) $("governorate-reports-title").textContent = governorateReportName(governorateId) + " reports";
+    if (tabs) {
+      tabs.querySelectorAll("[data-gov-report]").forEach(function (button) {
+        button.classList.toggle("is-active", button.dataset.govReport === kind);
+        button.textContent = governorateTabLabel(governorateId, button.dataset.govReport);
+      });
+    }
+    root.innerHTML = "<p>Loading briefs.</p>";
+    try {
+      const counts = {};
+      const loaded = {};
+      for (const reportKind of ["daily", "weekly", "monthly"]) {
+        loaded[reportKind] = await fetchGovernorateDocuments(governorateId, reportKind);
+        counts[reportKind] = loaded[reportKind].length;
+      }
+      if (state.governorate !== governorateId) return;
+      if (tabs) {
+        tabs.querySelectorAll("[data-gov-report]").forEach(function (button) {
+          button.textContent = governorateTabLabel(governorateId, button.dataset.govReport, counts[button.dataset.govReport]);
+        });
+      }
+      const documents = loaded[kind] || [];
+      const empty = "No " + governorateReportName(governorateId) + " " + kind + " reports have been issued yet.";
+      root.innerHTML = documents.length ? groupedBriefRows(documents) : '<p class="empty">' + escapeHtml(empty) + "</p>";
+      bindBriefMore(root);
+    } catch (err) {
+      root.innerHTML = '<p class="empty">These reports could not be loaded.</p>';
+    }
   }
 
   function openGovernorate(governorateId) {
@@ -2207,6 +2298,7 @@
     if (!canViewArea("syria")) return;
     state.area = "syria";
     state.governorate = governorateId;
+    state.governorateReport = "daily";
     state.countryReport = "";
     writeDeepLink();
     renderPicture();
@@ -2367,6 +2459,12 @@
       if (ticker) ticker.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
+  document.querySelectorAll("#governorate-report-tabs [data-gov-report]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      state.governorateReport = button.dataset.govReport || "daily";
+      if (state.governorate) renderGovernorateBriefs(state.governorate);
+    });
+  });
   document.querySelectorAll("#country-report-tabs .chip").forEach(function (button) {
     button.addEventListener("click", function () {
       if (state.area === "all") return;

@@ -131,8 +131,13 @@
       <section class="governorate-view hidden" id="governorate-view" aria-label="Governorate picture">
         <button class="btn" type="button" id="governorate-back">Back to Syria</button>
         <p class="governorate-centre" id="governorate-centre"></p>
-        <section class="governorate-card">
-          <h2>Daily briefs</h2>
+        <section class="governorate-card" id="governorate-reports">
+          <h2 id="governorate-reports-title">Reports</h2>
+          <nav class="country-report-tabs" id="governorate-report-tabs" aria-label="Governorate reports">
+            <button class="chip" type="button" data-gov-report="daily">Daily</button>
+            <button class="chip" type="button" data-gov-report="weekly">Weekly</button>
+            <button class="chip" type="button" data-gov-report="monthly">Monthly</button>
+          </nav>
           <div id="governorate-briefs" class="briefs-list"></div>
         </section>
         <section class="governorate-card">

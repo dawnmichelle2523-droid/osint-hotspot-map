@@ -785,3 +785,6 @@ html,body.ops-body,body.ops-room{height:auto;min-height:100%}
   .starlink-panel h2{font-size:24px}
   .starlink-answers,.starlink-minis{grid-template-columns:1fr}
 }
+.briefs-month h3{margin:12px 0 4px;font-size:16px;color:#0b3b2d}
+.briefs-month.hidden{display:none}
+#governorate-reports .country-report-tabs,#ops-governorate-reports .country-report-tabs{margin:0 0 8px}
