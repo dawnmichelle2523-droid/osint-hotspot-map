@@ -53,7 +53,16 @@ async function renderPdf(bytes) {
   await renderPdfPages(pdfjsLib, bytes);
 }
 
+function applyViewerBackLink() {
+  const from = new URLSearchParams(location.search).get("from") || "";
+  const back = document.getElementById("viewer-back");
+  if (!back || !/^(dez|syria\/[a-z0-9-]+)$/.test(from)) return;
+  back.href = "/admin/ops#" + from;
+  back.textContent = "Back to governorate";
+}
+
 async function openViewer() {
+  applyViewerBackLink();
   const documentId = documentIdFromPath();
   const status = document.getElementById("viewer-status");
   const response = await api("/portal/api/admin/library/" + encodeURIComponent(documentId));
