@@ -28,6 +28,7 @@
         <button class="tab" type="button" data-view="reports">Reports</button>
         <button class="tab" type="button" data-view="risk">Risk assessments</button>
         <button class="tab" type="button" data-view="clients">Clients</button>
+        <button class="tab" type="button" data-view="compliance">Compliance</button>
         <div class="menu-more">
           <button class="tab" type="button" id="menu-more" aria-expanded="false" aria-controls="menu-more-panel">More</button>
           <div class="menu-more-panel hidden" id="menu-more-panel">
@@ -449,6 +450,10 @@
       </section>
     </section>
 
+    <section class="view" id="view-compliance">
+      <section class="card panel compliance-panel" id="compliance-root"></section>
+    </section>
+
     <section class="view" id="view-commercial">
       <section class="card panel">
         <div class="phead">
@@ -574,12 +579,14 @@
       <button class="tab" type="button" data-view="journey">Journey check</button>
       <button class="tab" type="button" data-view="request">Request assessment</button>
       <button class="tab" type="button" data-view="commercial">Commercial model</button>
+      <button class="tab" type="button" data-view="compliance">Compliance</button>
     </div>
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/static/portal/map-pins.js" defer></script>
   <script src="/static/portal/headlines-band.js" defer></script>
   <script src="/static/portal/starlink.js" defer></script>
+  <script src="/static/portal/compliance.js" defer></script>
   <script src="/static/portal/operations.js" defer></script>
 </body>
 </html>

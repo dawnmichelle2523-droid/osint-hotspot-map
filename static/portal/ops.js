@@ -1092,6 +1092,40 @@
     renderAll();
   });
 
+  function setCompliance(open) {
+    const panel = document.getElementById("ops-compliance");
+    const more = document.getElementById("ops-more-sheet");
+    const moreBtn = document.getElementById("ops-more-btn");
+    if (more) more.classList.add("hidden");
+    if (moreBtn) moreBtn.setAttribute("aria-expanded", "false");
+    if (!panel) return;
+    if (open && window.EmeraldCompliance) window.EmeraldCompliance.render(panel);
+    panel.classList.toggle("hidden", !open);
+    document.body.classList.toggle("compliance-open", open);
+    const desk = document.getElementById("ops-compliance-btn");
+    if (desk) desk.classList.toggle("is-active", open);
+    if (open) renderHomeVisibility();
+    else renderAll();
+  }
+
+  const complianceBtn = document.getElementById("ops-compliance-btn");
+  if (complianceBtn) complianceBtn.addEventListener("click", function () {
+    setCompliance(document.getElementById("ops-compliance").classList.contains("hidden"));
+  });
+  const complianceMore = document.getElementById("ops-compliance-more");
+  if (complianceMore) complianceMore.addEventListener("click", function () { setCompliance(true); });
+  const moreBtn = document.getElementById("ops-more-btn");
+  const moreSheet = document.getElementById("ops-more-sheet");
+  if (moreBtn && moreSheet) {
+    moreBtn.addEventListener("click", function () {
+      const open = moreSheet.classList.toggle("hidden") === false;
+      moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+  document.querySelectorAll("#area-filters .country-chip").forEach(function (chip) {
+    chip.addEventListener("click", function () { setCompliance(false); });
+  });
+
   els.fullscreen.addEventListener("click", () => {
     const root = document.documentElement;
     if (!document.fullscreenElement) root.requestFullscreen && root.requestFullscreen();

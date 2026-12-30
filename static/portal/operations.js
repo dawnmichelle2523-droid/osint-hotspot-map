@@ -164,7 +164,8 @@
     if (name === "country-reports") renderCountryReports();
     if (name === "request") updateRequestFee();
     if (name === "hormuz") renderHormuzMap();
-    const focused = name === "hormuz";
+    if (name === "compliance" && window.EmeraldCompliance) window.EmeraldCompliance.render($("compliance-root"));
+    const focused = name === "hormuz" || name === "compliance";
     const home = name === "picture" && state.area === "all";
     if ($("area-filters")) $("area-filters").classList.toggle("hidden", focused || home);
     syncAreaChips();
