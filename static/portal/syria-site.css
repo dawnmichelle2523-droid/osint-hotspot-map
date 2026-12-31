@@ -2,9 +2,9 @@
 body.syria-site .site-header .logo,
 body.syria-site .site-header .logo-desktop,
 body.syria-site.viewer-page header.topbar .logo {
-  height: 68px;
+  height: 42px;
   width: auto;
-  max-width: 76px;
+  max-width: 180px;
   object-fit: contain;
 }
 body.syria-signin .login-card img.light-logo {
@@ -65,11 +65,11 @@ body.syria-site .syria-powered-by { margin-bottom: 72px; }
 @media (max-width: 860px) {
   body.syria-site .syria-powered-by { margin-bottom: 88px; }
   body.syria-site .site-header .logo-desktop {
-    height: 54px;
-    max-width: 60px;
+    height: 36px;
+    max-width: 160px;
   }
   body.syria-site.viewer-page header.topbar .logo {
-    height: 56px;
-    max-width: 64px;
+    height: 36px;
+    max-width: 160px;
   }
 }

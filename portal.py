@@ -71,16 +71,13 @@ def _syria_brand_markup(markup: str, *, signin: bool = False) -> str:
         'href="/static/apple-touch-icon.png?v=6"',
         'href="/static/portal/brand/syria/apple-touch-icon.png?v=1"',
     )
-    markup = markup.replace(GEORISK_LOGO, SYRIA_LOGO)
-    markup = markup.replace(
-        f'src="{SYRIA_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal"',
-        f'src="{SYRIA_LOGO}" width="322" height="306" alt="Emerald Solutions Syria"',
-    )
-    markup = markup.replace(
-        f'src="{SYRIA_LOGO}" width="360" height="111" alt=""',
-        f'src="{SYRIA_LOGO}" width="322" height="306" alt=""',
-    )
-    markup = markup.replace('width="360" height="111"', 'width="322" height="306"')
+    if signin:
+        markup = markup.replace(GEORISK_LOGO, SYRIA_LOGO)
+        markup = markup.replace(
+            f'src="{SYRIA_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal"',
+            f'src="{SYRIA_LOGO}" width="322" height="306" alt="Emerald Solutions Syria"',
+        )
+        markup = markup.replace('width="360" height="111"', 'width="322" height="306"')
     if "<title>" in markup:
         start = markup.index("<title>")
         end = markup.index("</title>", start)

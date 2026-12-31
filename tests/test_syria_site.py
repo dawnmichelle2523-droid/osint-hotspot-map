@@ -163,7 +163,7 @@ class SyriaSiteTests(unittest.TestCase):
         self.assertEqual(syria.status_code, 200)
         html = syria.get_data(as_text=True)
         self.assertIn('data-site="syria"', html)
-        self.assertIn("emerald-solutions-syria-logo.png", html)
+        self.assertIn("/static/portal/brand/emerald-georiskglobal-light.webp", html)
         self.assertIn("Powered by", html)
         self.assertIn("/static/emerald-georiskglobal-light-horizontal.png", html)
         self.assertIn("Daily briefs", html)
