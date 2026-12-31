@@ -22,9 +22,15 @@ REPORT_TABS = {
     "daily": "daily",
     "weekly": "weekly",
     "monthly": "monthly",
-    "tra": "risk assessment",
-    "risk": "risk assessment",
-    "assessment": "risk assessment",
+}
+THREAT_LEVEL_RATINGS = {
+    "low": "LOW",
+    "medium": "MEDIUM",
+    "moderate": "MEDIUM",
+    "high": "HIGH",
+    "extreme": "EXTREME",
+    "severe": "EXTREME",
+    "critical": "EXTREME",
 }
 
 
@@ -111,6 +117,18 @@ def rewrite_documents(documents: list[dict[str, Any]] | None) -> list[dict[str, 
     return [rewrite_document(item) for item in documents or [] if document_is_middle_east(item)]
 
 
+def rewrite_latest_pdf(area: dict[str, Any] | None) -> dict[str, Any]:
+    scoped = dict(area or {})
+    pdf = dict(scoped.get("latest_pdf") or {})
+    document_id = str(pdf.get("id") or "")
+    if document_id:
+        pdf["open_path"] = f"{ME_SITE_PREFIX}/reports/{document_id}"
+        scoped["latest_pdf"] = pdf
+    elif pdf:
+        scoped["latest_pdf"] = pdf
+    return scoped
+
+
 def filter_live(live: dict[str, Any] | None) -> dict[str, Any]:
     payload = dict(live or {})
     wanted = set(ME_AREA_IDS)
@@ -125,12 +143,47 @@ def filter_live(live: dict[str, Any] | None) -> dict[str, Any]:
     return payload
 
 
+def _rating_word(value: object) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    mapped = THREAT_LEVEL_RATINGS.get(text.lower())
+    if mapped:
+        return mapped
+    upper = text.upper()
+    return upper if upper in {"LOW", "MEDIUM", "HIGH", "EXTREME"} else ""
+
+
+def gulf_threat_levels(area_data: dict[str, Any] | None = None) -> list[dict[str, str]]:
+    """Return Strait of Hormuz and Arabian Gulf threat levels when a source rating exists."""
+    areas = area_data or {}
+    hormuz_rating = _rating_word((areas.get("hormuz") or {}).get("rating"))
+    disruption_level = ""
+    try:
+        import disruption_layer
+
+        payload = disruption_layer.get_disruptions()
+        for item in payload.get("maritime") or []:
+            if str(item.get("id") or "") == "hormuz":
+                disruption_level = _rating_word(item.get("threat_level") or item.get("severity"))
+                break
+    except Exception:
+        disruption_level = ""
+    rating = hormuz_rating or disruption_level
+    if not rating:
+        return []
+    return [
+        {"id": "hormuz", "label": "Strait of Hormuz", "rating": rating},
+        {"id": "arabian-gulf", "label": "Arabian Gulf", "rating": rating},
+    ]
+
+
 def filter_payload(payload: dict[str, Any], tenant: str = "emerald") -> dict[str, Any]:
     """Keep Middle East and Strait of Hormuz picture data. Other countries stay out of /middle-east."""
     scoped = dict(payload)
     area_data = dict(scoped.get("area_data") or {})
     scoped["areas"] = [item for item in (scoped.get("areas") or []) if item.get("id") in ME_AREA_IDS]
-    scoped["area_data"] = {area_id: area_data.get(area_id) or {} for area_id in ME_AREA_IDS}
+    scoped["area_data"] = {area_id: rewrite_latest_pdf(area_data.get(area_id) or {}) for area_id in ME_AREA_IDS}
     scoped["live"] = filter_live(scoped.get("live") or {})
     documents = rewrite_documents(((scoped.get("library") or {}).get("documents") or []))
     scoped["library"] = {
@@ -170,6 +223,7 @@ def filter_payload(payload: dict[str, Any], tenant: str = "emerald") -> dict[str
     viewer["middle_east_only"] = bool(viewer.get("middle_east_only"))
     scoped["viewer"] = viewer
     scoped["site"] = "middle-east"
+    scoped["gulf_threat_levels"] = gulf_threat_levels(scoped.get("area_data") or {})
     return scoped
 
 

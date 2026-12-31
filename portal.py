@@ -71,6 +71,57 @@ ME_POWERED_BY = (
     f'<img class="powered-by-dark" src="{GEORISK_LOGO_DARK}" width="220" height="68" alt="">'
     "</div>"
 )
+OPS_HEADER_LOGOS = (
+    f'<img class="logo logo-desktop" src="{GEORISK_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal">'
+    f'<img class="logo-mark" src="{GEORISK_LOGO}" width="360" height="111" alt="">'
+)
+OPS_VIEWER_LOGO = f'<img class="logo" src="{GEORISK_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal">'
+
+
+def _header_powered_by(kind: str) -> str:
+    css = "syria-header-powered-by" if kind == "syria" else "middle-east-header-powered-by"
+    return (
+        f'<div class="{css}" role="note">'
+        "<span>Powered by</span>"
+        f'<img class="powered-by-ivory" src="{GEORISK_LOGO_IVORY}" width="220" height="68" alt="Emerald GeoRiskGlobal">'
+        f'<img class="powered-by-dark" src="{GEORISK_LOGO_DARK}" width="220" height="68" alt="">'
+        "</div>"
+    )
+
+
+def _site_logo_pair(light: str, dark: str, alt: str, css_class: str, width: int, height: int) -> str:
+    return (
+        f'<img class="{css_class} logo-on-light" src="{light}" width="{width}" height="{height}" alt="{html.escape(alt, quote=True)}">'
+        f'<img class="{css_class} logo-on-dark" src="{dark}" width="{width}" height="{height}" alt="">'
+    )
+
+
+def _header_brand_lockup(kind: str, *, viewer: bool = False) -> str:
+    if kind == "syria":
+        light, dark, alt, width, height = SYRIA_LOGO, SYRIA_LOGO_DARK, "Emerald Solutions Syria", 322, 306
+    else:
+        light, dark, alt, width, height = ME_LOGO, ME_LOGO_DARK, "Emerald Solutions Group", 1707, 460
+    if viewer:
+        logos = _site_logo_pair(light, dark, alt, "logo", width, height)
+    else:
+        logos = (
+            _site_logo_pair(light, dark, alt, "logo logo-desktop", width, height)
+            + _site_logo_pair(light, dark, alt, "logo-mark", width, height)
+        )
+    return f'<div class="site-brand-lockup">{logos}{_header_powered_by(kind)}</div>'
+
+
+def _apply_standalone_header(markup: str, kind: str) -> str:
+    lockup = _header_brand_lockup(kind, viewer=False)
+    viewer_lockup = _header_brand_lockup(kind, viewer=True)
+    desktop = f'<img class="logo logo-desktop" src="{GEORISK_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal">'
+    mark = f'<img class="logo-mark" src="{GEORISK_LOGO}" width="360" height="111" alt="">'
+    if desktop in markup and mark in markup:
+        markup = markup.replace(desktop, "", 1)
+        markup = markup.replace(mark, lockup, 1)
+    elif OPS_VIEWER_LOGO in markup:
+        markup = markup.replace(OPS_VIEWER_LOGO, viewer_lockup, 1)
+    return markup
 
 
 def _syria_brand_markup(markup: str, *, signin: bool = False) -> str:
@@ -90,6 +141,8 @@ def _syria_brand_markup(markup: str, *, signin: bool = False) -> str:
             f'src="{SYRIA_LOGO}" width="322" height="306" alt="Emerald Solutions Syria"',
         )
         markup = markup.replace('width="360" height="111"', 'width="322" height="306"')
+    else:
+        markup = _apply_standalone_header(markup, "syria")
     if "<title>" in markup:
         start = markup.index("<title>")
         end = markup.index("</title>", start)
@@ -127,11 +180,14 @@ def _middle_east_brand_markup(markup: str, *, signin: bool = False) -> str:
         'href="/static/apple-touch-icon.png?v=6"',
         'href="/static/portal/brand/middle-east/apple-touch-icon.png?v=1"',
     )
-    markup = markup.replace(GEORISK_LOGO, ME_LOGO)
-    markup = markup.replace(
-        f'src="{ME_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal"',
-        f'src="{ME_LOGO}" width="1707" height="460" alt="Emerald Solutions Group"',
-    )
+    if signin:
+        markup = markup.replace(GEORISK_LOGO, ME_LOGO)
+        markup = markup.replace(
+            f'src="{ME_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal"',
+            f'src="{ME_LOGO}" width="1707" height="460" alt="Emerald Solutions Group"',
+        )
+    else:
+        markup = _apply_standalone_header(markup, "middle-east")
     if "<title>" in markup:
         start = markup.index("<title>")
         end = markup.index("</title>", start)
@@ -182,6 +238,11 @@ def _html(
         markup = markup.replace('<body class="ops-room">', '<body class="ops-room middle-east-site" data-site="middle-east">', 1)
         markup = markup.replace("Skip to operations room", "Skip to Middle East picture")
         markup = markup.replace(">Countries</button>", ">Middle East</button>", 1)
+        markup = markup.replace(
+            '<button class="chip" type="button" data-country-report="risk assessment">Country Threat and Risk Assessment</button>',
+            "",
+            1,
+        )
     if syria_site and name == "operations-view.html":
         markup = markup.replace('<body class="room-body viewer-page">', '<body class="room-body viewer-page syria-site" data-site="syria">', 1)
         markup = markup.replace('href="/operations"', 'href="/syria"')
@@ -192,8 +253,6 @@ def _html(
         markup = markup.replace('href="/operations"', 'href="/middle-east"')
         markup = markup.replace("Back to operations room", "Back to Middle East")
         markup = markup.replace("Client operations room", "Middle East")
-        markup = markup.replace(GEORISK_LOGO, ME_LOGO)
-        markup = markup.replace('alt="Emerald GeoRiskGlobal"', 'alt="Emerald Solutions Group"')
     user = portal_auth.current_user() or {}
     user_id = html.escape(str(user.get("id") or ""), quote=True)
     if user_id and "<body " in markup:
@@ -603,6 +662,8 @@ def portal_middle_east_report_view(document_id: str) -> Response:
 def portal_middle_east_subpage(rest: str) -> Response:
     if rest.startswith("api/") or rest.startswith("library/") or rest.startswith("reports/"):
         abort(404)
+    if rest.strip("/").lower() in {"tra", "risk", "assessment"}:
+        return redirect("/middle-east")
     return _middle_east_page_or_login(request.path, "operations.html")
 
 
@@ -729,17 +790,40 @@ def operations_library_list() -> Response:
     if error:
         return error
     tenant = (user or {}).get("tenant") or "emerald"
+    region = request.args.get("region")
+    doc_type = request.args.get("doc_type") or request.args.get("type")
+    date_from = request.args.get("from") or request.args.get("date_from") or request.args.get("date")
+    date_to = request.args.get("to") or request.args.get("date_to") or request.args.get("date")
+    query = request.args.get("q")
+    governorate = request.args.get("governorate")
+    include_governorates = _syria_site_request() and not governorate
     documents = portal_ops_room.list_showcase_documents(
         tenant,
-        region=request.args.get("region"),
-        doc_type=request.args.get("doc_type") or request.args.get("type"),
-        date_from=request.args.get("from") or request.args.get("date_from") or request.args.get("date"),
-        date_to=request.args.get("to") or request.args.get("date_to") or request.args.get("date"),
-        query=request.args.get("q"),
+        region=region,
+        doc_type=doc_type,
+        date_from=date_from,
+        date_to=date_to,
+        query=query,
         client=request.args.get("client"),
-        governorate=request.args.get("governorate"),
-        include_governorates=_syria_site_request() and not request.args.get("governorate"),
+        governorate=governorate,
+        include_governorates=include_governorates,
     )
+    wanted_region = document_library.normalize_region(region) if region else None
+    if _syria_site_request() and wanted_region == "Syria" and not governorate:
+        seen = {item.get("id") for item in documents}
+        for item in portal_ops_room.list_showcase_documents(
+            tenant,
+            region="Deir ez-Zor",
+            doc_type=doc_type,
+            date_from=date_from,
+            date_to=date_to,
+            query=query,
+            client=request.args.get("client"),
+            include_governorates=True,
+        ):
+            if item.get("id") not in seen:
+                documents.append(item)
+                seen.add(item.get("id"))
     try:
         scope = portal_ops_home.viewer_scope(user, tenant, request.args.get("client") or "")
     except portal_ops_home.HomeError as exc:

@@ -7,6 +7,51 @@ body.syria-site.viewer-page header.topbar .logo {
   max-width: 180px;
   object-fit: contain;
 }
+body.syria-site.viewer-page header.topbar .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+body.syria-site .logo-on-dark,
+body.syria-site .site-brand-lockup .powered-by-dark { display: none; }
+body.syria-site .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+}
+body.syria-site .syria-header-powered-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #54665e;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+body.syria-site .syria-header-powered-by img {
+  height: 18px;
+  width: auto;
+  max-width: min(128px, 42vw);
+  object-fit: contain;
+}
+body.syria-site .briefs-doc-open {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+body.syria-site .briefs-doc-open strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.syria-site .briefs-doc-date {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 body.syria-signin .login-card img.light-logo {
   width: min(168px, 52%);
   height: auto;
@@ -71,5 +116,17 @@ body.syria-site .syria-powered-by { margin-bottom: 72px; }
   body.syria-site.viewer-page header.topbar .logo {
     height: 36px;
     max-width: 160px;
+  }
+  body.syria-site .briefs-doc-open {
+    flex-wrap: nowrap;
+  }
+  body.syria-site .briefs-doc-open strong {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  body.syria-site .briefs-doc-open .briefs-doc-date {
+    flex: 0 0 auto;
+    padding-left: 0;
+    white-space: nowrap;
   }
 }

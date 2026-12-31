@@ -286,6 +286,24 @@
     return rows;
   }
 
+  function tileRating(area, governorateId, dezRating) {
+    return ratingFor(area, governorateId) || (governorateId === "deir-ez-zor" ? ratingOf(dezRating) : "");
+  }
+
+  function gridHtml(area, options) {
+    const opts = options || {};
+    const pins = opts.pins || [];
+    const events = opts.events || [];
+    const canDez = opts.canDez !== false;
+    return list().filter(function (item) {
+      return item.id !== "deir-ez-zor" || canDez;
+    }).map(function (item) {
+      const rating = tileRating(area, item.id, opts.dezRating);
+      const incidents = listedIncidents(item.id, area, pins, events);
+      return tileHtml(item, rating, tileCount(item.id, incidents), periodFor(area, item.id));
+    }).join("");
+  }
+
   function tileHtml(item, rating, count, period) {
     const tone = outlineStyle(rating);
     const countLine = count == null ? "" : (count === 1 ? "1 incident" : count + " incidents");
@@ -318,5 +336,7 @@
     incidentHtml: incidentHtml,
     countLabel: countLabel,
     tileHtml: tileHtml,
+    tileRating: tileRating,
+    gridHtml: gridHtml,
   };
 })();

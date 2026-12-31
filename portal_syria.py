@@ -109,10 +109,39 @@ def rewrite_documents(documents: list[dict[str, Any]] | None) -> list[dict[str, 
     return [rewrite_document(item) for item in documents or [] if document_is_syria(item)]
 
 
+def rewrite_latest_pdf(area: dict[str, Any] | None) -> dict[str, Any]:
+    scoped = dict(area or {})
+    pdf = dict(scoped.get("latest_pdf") or {})
+    document_id = str(pdf.get("id") or "")
+    if document_id:
+        pdf["open_path"] = f"{SYRIA_SITE_PREFIX}/reports/{document_id}"
+        scoped["latest_pdf"] = pdf
+    elif pdf:
+        scoped["latest_pdf"] = pdf
+    return scoped
+
+
+def _live_item_is_syria(item: dict[str, Any] | None) -> bool:
+    if not item:
+        return False
+    if set(item.get("areas") or []) & set(SYRIA_AREA_IDS):
+        return True
+    governorate = syria_governorates.normalize_governorate(
+        item.get("governorate") or item.get("place") or item.get("location_name") or item.get("location")
+    )
+    if governorate:
+        return True
+    haystack = " ".join(
+        str(item.get(key) or "")
+        for key in ("governorate", "place", "location_name", "location", "label", "title", "country", "area_name")
+    )
+    return bool(syria_governorates.match_governorate_in_text(haystack))
+
+
 def filter_live(live: dict[str, Any] | None) -> dict[str, Any]:
     payload = dict(live or {})
     wanted = set(SYRIA_AREA_IDS)
-    payload["events"] = [item for item in (payload.get("events") or []) if set(item.get("areas") or []) & wanted]
+    payload["events"] = [item for item in (payload.get("events") or []) if _live_item_is_syria(item)]
     payload["operational"] = [
         item for item in (payload.get("operational") or []) if set(item.get("areas") or []) & wanted
     ]
@@ -128,7 +157,7 @@ def filter_payload(payload: dict[str, Any], tenant: str = "emerald") -> dict[str
     scoped = dict(payload)
     area_data = dict(scoped.get("area_data") or {})
     scoped["areas"] = [item for item in (scoped.get("areas") or []) if item.get("id") in SYRIA_AREA_IDS]
-    scoped["area_data"] = {area_id: area_data.get(area_id) or {} for area_id in SYRIA_AREA_IDS}
+    scoped["area_data"] = {area_id: rewrite_latest_pdf(area_data.get(area_id) or {}) for area_id in SYRIA_AREA_IDS}
     scoped["live"] = filter_live(scoped.get("live") or {})
     documents = rewrite_documents(((scoped.get("library") or {}).get("documents") or []))
     scoped["library"] = {

@@ -7,6 +7,80 @@ body.middle-east-site.viewer-page header.topbar .logo {
   max-width: 260px;
   object-fit: contain;
 }
+body.middle-east-site.viewer-page header.topbar .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+body.middle-east-site .logo-on-dark,
+body.middle-east-site .site-brand-lockup .powered-by-dark { display: none; }
+body.middle-east-site .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+}
+body.middle-east-site .middle-east-header-powered-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #54665e;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+body.middle-east-site .middle-east-header-powered-by img {
+  height: 18px;
+  width: auto;
+  max-width: min(128px, 42vw);
+  object-fit: contain;
+}
+body.middle-east-site .section-rings {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  row-gap: 4px;
+}
+body.middle-east-site #country-report-tabs [data-country-report="risk assessment"] {
+  display: none !important;
+}
+body.middle-east-site #country-masthead-rating {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+body.middle-east-site .gulf-threat-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+body.middle-east-site .gulf-threat-name {
+  color: #54665e;
+  font-size: 13px;
+  font-weight: 600;
+}
+body.middle-east-site #ring-country {
+  max-width: 9.5rem;
+  line-height: 1.2;
+  white-space: normal;
+}
+body.middle-east-site .briefs-doc-open {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+body.middle-east-site .briefs-doc-open strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.middle-east-site .briefs-doc-date {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 body.middle-east-signin .login-card img.light-logo {
   width: min(280px, 78%);
   height: auto;
@@ -84,5 +158,17 @@ body.middle-east-site .middle-east-powered-by { margin-bottom: 72px; }
   body.middle-east-site.viewer-page header.topbar .logo {
     height: 36px;
     max-width: 180px;
+  }
+  body.middle-east-site .briefs-doc-open {
+    flex-wrap: nowrap;
+  }
+  body.middle-east-site .briefs-doc-open strong {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  body.middle-east-site .briefs-doc-open .briefs-doc-date {
+    flex: 0 0 auto;
+    padding-left: 0;
+    white-space: nowrap;
   }
 }

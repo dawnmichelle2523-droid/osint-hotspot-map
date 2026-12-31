@@ -251,7 +251,13 @@
     if ($("briefs-back")) $("briefs-back").classList.toggle("hidden", !open);
     if (!open || state.area !== "dez" || state.countryReport === "risk assessment") hideBriefMonthFilter("dez-month-filter");
     if (!open || !middleEastSite()) hideBriefMonthFilter("me-month-filter");
+    if (!open || !syriaSite() || state.countryReport === "risk assessment") hideBriefMonthFilter("syria-month-filter");
     document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
+      if (middleEastSite() && chip.dataset.countryReport === "risk assessment") {
+        chip.hidden = true;
+        return;
+      }
+      chip.hidden = false;
       chip.classList.toggle("is-active", open && chip.dataset.countryReport === state.countryReport);
       chip.textContent = countryReportTabLabel(chip.dataset.countryReport);
     });
@@ -344,7 +350,10 @@
 
   function renderRing() {
     const data = areaData(selectedArea());
-    const rating = normalizeRating(data.rating);
+    const gulfLevels = middleEastSite() ? (((state.payload || {}).gulf_threat_levels) || []) : [];
+    const rating = middleEastSite()
+      ? normalizeRating(gulfLevels.length ? gulfLevels[0].rating : "")
+      : normalizeRating(data.rating);
     const progress = $("ring-progress");
     const circumference = 578;
     const fraction = RING[rating] || 0;
@@ -357,14 +366,18 @@
       outline.style.strokeDashoffset = String(circumference - circumference * fraction);
       outline.style.opacity = rating === "EXTREME" ? "1" : "0";
     }
-    $("ring-level").textContent = ratingLabel(rating);
+    $("ring-level").textContent = middleEastSite() && !gulfLevels.length ? "" : ratingLabel(rating);
     $("ring-level").style.color = "";
     $("ring-level").className = "lvl " + (rating || "NONE") + (rating === "EXTREME" ? " extreme" : "");
     renderCountryMasthead(rating);
     $("ring-score").textContent = "";
     if ($("ring-score-line")) $("ring-score-line").textContent = data.score_note || "";
     if ($("ring-flag")) $("ring-flag").innerHTML = flagMarkup(selectedArea());
-    if ($("ring-country")) $("ring-country").textContent = state.area === "all" ? "Overall risk" : areaDisplayName();
+    if ($("ring-country")) {
+      $("ring-country").textContent = middleEastSite()
+        ? (gulfLevels.length ? "Strait of Hormuz and Arabian Gulf" : "")
+        : (state.area === "all" ? "Overall risk" : areaDisplayName());
+    }
     $("hero-title").textContent = state.area === "all" ? "Overall picture" : ((state.payload.areas || []).find(function (item) { return item.id === selectedArea(); }) || {}).name || "Overall picture";
     if ($("mobile-title")) $("mobile-title").textContent = state.area === "all" ? "Dashboard" : areaDisplayName();
     $("hero-note").textContent = data.trend_label || data.rating_note || "";
@@ -1104,6 +1117,16 @@
     } else {
       flag.hidden = true;
     }
+    if (middleEastSite()) {
+      const levels = ((state.payload || {}).gulf_threat_levels) || [];
+      line.innerHTML = levels.length
+        ? levels.map(function (item) {
+            return '<span class="gulf-threat-level"><span class="gulf-threat-name">' + escapeHtml(item.label) +
+              '</span><span class="risk-level ' + escapeHtml(item.rating) + '">' + escapeHtml(item.rating) + "</span></span>";
+          }).join("")
+        : "";
+      return;
+    }
     line.innerHTML = '<span class="risk-level ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>" + riskGraphHtml(rating);
   }
 
@@ -1420,7 +1443,14 @@
     const changeText = change.marker ? ((changeGlyph(change.marker) + " " + (change.label || "")).trim()) : (change.label || "");
     const reportText = pdf.daily_issued ? "Daily brief issued" : "Daily brief not yet issued";
     const showChange = changeText && changeText !== reportText && changeText !== "Daily brief not yet issued";
-    root.innerHTML = '<span class="freshness-chip rating-chip ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>" +
+    const gulfLevels = middleEastSite() ? (((state.payload || {}).gulf_threat_levels) || []) : [];
+    const ratingChip = middleEastSite()
+      ? gulfLevels.map(function (item) {
+          return '<span class="freshness-chip rating-chip ' + escapeHtml(item.rating) + '">' +
+            escapeHtml(item.label) + " - " + escapeHtml(item.rating) + "</span>";
+        }).join("")
+      : '<span class="freshness-chip rating-chip ' + escapeHtml(rating || "NONE") + '">' + escapeHtml(rating || "Not rated") + "</span>";
+    root.innerHTML = ratingChip +
       (showChange ? '<span class="freshness-chip">' + escapeHtml(changeText) + "</span>" : "") +
       '<span class="freshness-chip">' + escapeHtml(reportText) + "</span>" +
       '<span class="freshness-chip">' + escapeHtml(freshness.desk_verified_label || "Desk verified time not filed") + "</span>" +
@@ -1761,7 +1791,6 @@
       else if (state.countryReport === "daily") path += "/daily";
       else if (state.countryReport === "weekly") path += "/weekly";
       else if (state.countryReport === "monthly") path += "/monthly";
-      else if (state.countryReport === "risk assessment") path += "/tra";
       if (location.pathname !== path) history.replaceState(null, "", path);
       return;
     }
@@ -1809,7 +1838,6 @@
     const parts = middleEastPathParts();
     const key = parts[1] || "";
     if (key === "daily" || key === "weekly" || key === "monthly") return key;
-    if (key === "tra" || key === "risk" || key === "assessment") return "risk assessment";
     return "";
   }
 
@@ -2182,7 +2210,7 @@
       '<a class="briefs-doc-open" href="' + escapeHtml(openPath) + '">' +
         '<span class="briefs-icon" aria-hidden="true">PDF</span>' +
         "<strong>" + escapeHtml(standaloneSite() ? (item.filename || item.title) : item.title) + "</strong>" +
-        "<span>" + escapeHtml(briefDate(item.document_date)) + "</span>" +
+        '<span class="briefs-doc-date">' + escapeHtml(briefDate(item.document_date)) + "</span>" +
       "</a>" +
       '<a class="btn" href="' + escapeHtml(downloadPath) + '">Download</a>' +
       "</article>";
@@ -2229,15 +2257,20 @@
     documents.sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
-    if (middleEastSite()) {
+    if (middleEastSite() || (syriaSite() && kind !== "risk assessment")) {
+      if (!documents.length) {
+        hideBriefMonthFilter(middleEastSite() ? "me-month-filter" : "syria-month-filter");
+        $("country-report-list").innerHTML = '<p class="empty">' + escapeHtml(COUNTRY_REPORT_EMPTY[kind] || "None has been issued yet.") + "</p>";
+        return;
+      }
       renderBriefMonthList(documents, {
-        scope: "middle-east",
+        scope: middleEastSite() ? "middle-east" : "syria",
         kind: kind,
-        selectId: "me-month",
-        filterId: "me-month-filter",
+        selectId: middleEastSite() ? "me-month" : "syria-month",
+        filterId: middleEastSite() ? "me-month-filter" : "syria-month-filter",
         list: $("country-report-list"),
         rowHtml: briefRow,
-        includeUpcoming: true,
+        includeUpcoming: middleEastSite(),
       });
       return;
     }
@@ -2258,6 +2291,7 @@
     }
     hideBriefMonthFilter("dez-month-filter");
     hideBriefMonthFilter("me-month-filter");
+    hideBriefMonthFilter("syria-month-filter");
     $("country-report-list").innerHTML = documents.map(briefRow).join("");
   }
 
@@ -2435,11 +2469,10 @@
     const options = briefMonthOptions(documents, includeUpcoming);
     const saved = rememberedBriefMonth(scope, kind);
     if (saved === "all") return "all";
-    if (saved && options.some(function (item) { return item.key === saved; })) return saved;
+    if (saved && options.some(function (item) { return item.key === saved && item.count > 0; })) return saved;
     const withDocs = options.find(function (item) { return item.key !== "unknown" && item.count > 0; });
     if (withDocs) return withDocs.key;
-    if (includeUpcoming && options.some(function (item) { return item.key === "2027-01"; })) return "2027-01";
-    return options.length ? options[0].key : "all";
+    return "all";
   }
 
   function hideBriefMonthFilter(filterId) {
@@ -2667,13 +2700,12 @@
     if ($("briefs-section") && state.governorate) $("briefs-section").classList.add("hidden");
     if (!api || !grid) return;
     if (onSyria && !state.governorate) {
-      grid.innerHTML = api.list().filter(function (item) {
-        return item.id !== "deir-ez-zor" || canViewArea("dez");
-      }).map(function (item) {
-        const rating = api.ratingFor(areaData("syria"), item.id) || (item.id === "deir-ez-zor" ? storedLevel(areaData("dez").rating) : "");
-        const incidents = governorateListed(item.id);
-        return api.tileHtml(item, rating, api.tileCount(item.id, incidents), api.periodFor(areaData("syria"), item.id));
-      }).join("");
+      grid.innerHTML = api.gridHtml(areaData("syria"), {
+        pins: governoratePins(),
+        events: governorateEvents(),
+        dezRating: storedLevel(areaData("dez").rating),
+        canDez: canViewArea("dez"),
+      });
       grid.querySelectorAll("[data-governorate]").forEach(function (button) {
         button.addEventListener("click", function () { openGovernorate(button.getAttribute("data-governorate")); });
       });
@@ -2773,6 +2805,7 @@
         state.area = "me";
         const tab = middleEastReportTabFromPath();
         if (tab) state.countryReport = tab;
+        if (state.countryReport === "risk assessment") state.countryReport = "";
         const parts = middleEastPathParts();
         if (parts[1] === "map") state.view = "map";
         if (parts[1] === "hormuz") state.view = "hormuz";
@@ -3032,6 +3065,7 @@
       state.area = "me";
       const tab = middleEastReportTabFromPath();
       if (tab) state.countryReport = tab;
+      if (state.countryReport === "risk assessment") state.countryReport = "";
       const parts = middleEastPathParts();
       if (parts[1] === "map") state.view = "map";
       if (parts[1] === "hormuz") state.view = "hormuz";
