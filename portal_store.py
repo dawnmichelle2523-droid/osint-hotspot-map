@@ -472,6 +472,7 @@ def init_db() -> None:
                     role TEXT NOT NULL,
                     display_name TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL,
+                    scope TEXT NOT NULL DEFAULT '',
                     UNIQUE(tenant, email)
                 );
                 CREATE TABLE IF NOT EXISTS reports (
@@ -632,6 +633,8 @@ def init_db() -> None:
             user_columns = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
             if "disabled" not in user_columns:
                 conn.execute("ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")
+            if "scope" not in user_columns:
+                conn.execute("ALTER TABLE users ADD COLUMN scope TEXT NOT NULL DEFAULT ''")
             library_columns = {row[1] for row in conn.execute("PRAGMA table_info(library_documents)").fetchall()}
             if "governorate" not in library_columns:
                 conn.execute("ALTER TABLE library_documents ADD COLUMN governorate TEXT NOT NULL DEFAULT ''")
@@ -657,6 +660,7 @@ def _row_to_user(row: sqlite3.Row | None) -> dict[str, Any] | None:
         "display_name": row["display_name"],
         "created_at": row["created_at"],
         "disabled": bool(row["disabled"]) if "disabled" in row.keys() else False,
+        "scope": str(row["scope"] or "") if "scope" in row.keys() else "",
     }
 
 
@@ -747,6 +751,7 @@ def create_user(
     password_hash: str,
     role: str,
     display_name: str = "",
+    scope: str = "",
 ) -> dict[str, Any]:
     init_db()
     user_id = uuid.uuid4().hex
@@ -756,10 +761,10 @@ def create_user(
         try:
             conn.execute(
                 """
-                INSERT INTO users (id, tenant, email, password_hash, role, display_name, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO users (id, tenant, email, password_hash, role, display_name, created_at, scope)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (user_id, tenant, email.strip().lower(), password_hash, role, display_name, now),
+                (user_id, tenant, email.strip().lower(), password_hash, role, display_name, now, scope or ""),
             )
             conn.commit()
         finally:
@@ -1993,6 +1998,22 @@ def delete_library_upload(upload_id: str, chunk_count: int) -> None:
         finally:
             conn.close()
         persist_snapshot()
+
+
+def set_user_scope(user_id: str, scope: str) -> dict[str, Any] | None:
+    init_db()
+    with _LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                "UPDATE users SET scope = ? WHERE id = ?",
+                (scope or "", user_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        persist_snapshot()
+    return get_user(user_id)
 
 
 def set_user_disabled(user_id: str, disabled: bool) -> dict[str, Any] | None:

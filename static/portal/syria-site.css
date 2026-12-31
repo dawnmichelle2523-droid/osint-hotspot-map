@@ -1,0 +1,75 @@
+/* Standalone Syria site. Operations room and admin ops keep the GeoRiskGlobal mark. */
+body.syria-site .site-header .logo,
+body.syria-site .site-header .logo-desktop,
+body.syria-site.viewer-page header.topbar .logo {
+  height: 68px;
+  width: auto;
+  max-width: 76px;
+  object-fit: contain;
+}
+body.syria-signin .login-card img.light-logo {
+  width: min(168px, 52%);
+  height: auto;
+  aspect-ratio: 322 / 306;
+}
+body.syria-site .country-nav,
+body.syria-site #home-screen,
+body.syria-site #back-to-countries,
+body.syria-site #client-switcher-wrap,
+body.syria-site [data-view="clients"],
+body.syria-site [data-view="hormuz"],
+body.syria-site [data-view="proposals"],
+body.syria-site [data-view="journey"],
+body.syria-site [data-view="request"],
+body.syria-site [data-view="commercial"],
+body.syria-site [data-view="risk"],
+body.syria-site #view-clients,
+body.syria-site #view-hormuz,
+body.syria-site #view-proposals,
+body.syria-site #view-journey,
+body.syria-site #view-request,
+body.syria-site #view-commercial,
+body.syria-site #admin-ops-link {
+  display: none !important;
+}
+body.syria-site .site-menu .tab[data-view="picture"] {
+  /* Syria home is the country picture, not the portfolio grid. */
+}
+body.syria-site #operations-room-link:not([hidden]) {
+  display: inline-flex;
+}
+.syria-powered-by {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  padding: 10px 8px 4px;
+  color: #54665e;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.syria-powered-by img {
+  height: 28px;
+  width: auto;
+  max-width: min(180px, 58vw);
+  object-fit: contain;
+}
+.syria-powered-by .powered-by-dark { display: none; }
+body.syria-signin .syria-powered-by {
+  margin: 8px auto 14px;
+}
+body.syria-signin .syria-powered-by img { height: 24px; }
+body.syria-site .syria-powered-by { margin-bottom: 72px; }
+@media (max-width: 860px) {
+  body.syria-site .syria-powered-by { margin-bottom: 88px; }
+  body.syria-site .site-header .logo-desktop {
+    height: 54px;
+    max-width: 60px;
+  }
+  body.syria-site.viewer-page header.topbar .logo {
+    height: 56px;
+    max-width: 64px;
+  }
+}

@@ -39,6 +39,7 @@ def public_viewer(user: dict[str, Any]) -> dict[str, Any]:
         "display_name": user.get("display_name") or "",
         "disabled": bool(user.get("disabled")),
         "created_at": user.get("created_at") or "",
+        "scope": str(user.get("scope") or ""),
     }
 
 
@@ -64,6 +65,7 @@ def create_viewer(
     display_name: str = "",
     tenant: str = "emerald",
     send_email: bool = False,
+    scope: str = "",
 ) -> dict[str, Any]:
     slug = (tenant or "emerald").strip().lower() or "emerald"
     if portal_config.get_tenant(slug) is None:
@@ -71,6 +73,12 @@ def create_viewer(
     email_key = _email(email)
     if "@" not in email_key:
         raise ViewerError("A valid email is required.")
+    try:
+        import portal_syria
+
+        scope_key = portal_syria.normalize_scope(scope)
+    except ValueError as exc:
+        raise ViewerError(str(exc)) from exc
     existing = portal_store.get_user_by_email(slug, email_key)
     if existing and existing.get("role") != VIEWER_ROLE:
         raise ViewerError("That email already belongs to another account.", 409)
@@ -83,6 +91,7 @@ def create_viewer(
         password_hash=placeholder,
         role=VIEWER_ROLE,
         display_name=(display_name or "Operations viewer").strip() or "Operations viewer",
+        scope=scope_key,
     )
     link = _issue_set_password_link(user["id"])
     emailed = False
@@ -96,6 +105,23 @@ def create_viewer(
         "email_sent": emailed,
         "email_requested": bool(send_email),
     }
+
+
+def set_scope(user_id: str, scope: str) -> dict[str, Any]:
+    user = portal_store.get_user(user_id)
+    if user is None or user.get("role") != VIEWER_ROLE:
+        raise ViewerError("Viewer account not found.", 404)
+    try:
+        import portal_syria
+
+        scope_key = portal_syria.normalize_scope(scope)
+    except ValueError as exc:
+        raise ViewerError(str(exc)) from exc
+    updated = portal_store.set_user_scope(user_id, scope_key)
+    if updated is None:
+        raise ViewerError("Viewer account not found.", 404)
+    updated.pop("password_hash", None)
+    return public_viewer(updated)
 
 
 def set_disabled(user_id: str, disabled: bool) -> dict[str, Any]:

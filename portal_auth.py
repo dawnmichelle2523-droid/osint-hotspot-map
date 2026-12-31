@@ -162,13 +162,17 @@ def is_viewer(user: dict[str, Any] | None) -> bool:
     return bool(user) and user.get("role") == "viewer" and not user.get("disabled")
 
 
+def is_syria_only_viewer(user: dict[str, Any] | None) -> bool:
+    return is_viewer(user) and str(user.get("scope") or "").strip().lower() == "syria"
+
+
 def can_open_operations_room(user: dict[str, Any] | None) -> bool:
-    return is_admin(user) or is_viewer(user)
+    return (is_admin(user) or is_viewer(user)) and not is_syria_only_viewer(user)
 
 
 def can_view_admin_backend(user: dict[str, Any] | None) -> bool:
-    """Administrators and read-only viewers may open back-end pages and GET APIs."""
-    return is_admin(user) or is_viewer(user)
+    """Administrators and full read-only viewers may open back-end pages and GET APIs."""
+    return (is_admin(user) or is_viewer(user)) and not is_syria_only_viewer(user)
 
 
 def require_login(view: Callable) -> Callable:

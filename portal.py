@@ -40,6 +40,7 @@ import portal_records
 import portal_reset
 import portal_service
 import portal_store
+import portal_syria
 import portal_viewers
 
 ROOT = Path(__file__).resolve().parent
@@ -47,15 +48,87 @@ PAGES = ROOT / "static" / "portal"
 portal_bp = Blueprint("portal", __name__)
 
 
-def _html(name: str) -> Response:
+SYRIA_LOGO = "/static/portal/brand/syria/emerald-solutions-syria-logo.png"
+SYRIA_LOGO_DARK = "/static/portal/brand/syria/emerald-solutions-syria-logo-dark.png"
+GEORISK_LOGO = "/static/portal/brand/emerald-georiskglobal-light.webp"
+GEORISK_LOGO_IVORY = "/static/emerald-georiskglobal-light-horizontal.png"
+SYRIA_POWERED_BY = (
+    '<div class="syria-powered-by" role="contentinfo">'
+    "<span>Powered by</span>"
+    f'<img class="powered-by-ivory" src="{GEORISK_LOGO_IVORY}" width="220" height="68" alt="Emerald GeoRiskGlobal">'
+    f'<img class="powered-by-dark" src="{GEORISK_LOGO}" width="220" height="68" alt="">'
+    "</div>"
+)
+
+
+def _syria_brand_markup(markup: str, *, signin: bool = False) -> str:
+    markup = markup.replace('href="/static/favicon.ico?v=6"', 'href="/static/portal/brand/syria/favicon.ico?v=1"')
+    markup = markup.replace(
+        'href="/static/favicon-32x32.png?v=6"',
+        'href="/static/portal/brand/syria/favicon-32x32.png?v=1"',
+    )
+    markup = markup.replace(
+        'href="/static/apple-touch-icon.png?v=6"',
+        'href="/static/portal/brand/syria/apple-touch-icon.png?v=1"',
+    )
+    markup = markup.replace(GEORISK_LOGO, SYRIA_LOGO)
+    markup = markup.replace(
+        f'src="{SYRIA_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal"',
+        f'src="{SYRIA_LOGO}" width="322" height="306" alt="Emerald Solutions Syria"',
+    )
+    markup = markup.replace(
+        f'src="{SYRIA_LOGO}" width="360" height="111" alt=""',
+        f'src="{SYRIA_LOGO}" width="322" height="306" alt=""',
+    )
+    markup = markup.replace('width="360" height="111"', 'width="322" height="306"')
+    if "<title>" in markup:
+        start = markup.index("<title>")
+        end = markup.index("</title>", start)
+        title = "Sign in - Emerald Solutions Syria" if signin else "Syria - Emerald Solutions Syria"
+        markup = markup[:start] + "<title>" + title + "</title>" + markup[end + len("</title>") :]
+    if 'href="/static/portal/ivory.css"' in markup and "syria-site.css" not in markup:
+        markup = markup.replace(
+            'href="/static/portal/ivory.css"',
+            'href="/static/portal/ivory.css">\n  <link rel="stylesheet" href="/static/portal/syria-site.css"',
+            1,
+        )
+    if signin:
+        markup = markup.replace("<body>", '<body class="syria-signin">', 1)
+        markup = markup.replace("CLIENT INTELLIGENCE PORTAL", "EMERALD SOLUTIONS SYRIA")
+        markup = markup.replace(
+            "Published regional briefs and risk assessments for authorised Emerald Solutions recipients.",
+            "Sign in to open the Syria live picture, briefs and risk assessments.",
+        )
+        markup = markup.replace("Enter portal", "Enter Syria site")
+        needle = f'<img class="light-logo" src="{SYRIA_LOGO}" width="322" height="306" alt="Emerald Solutions Syria">'
+        if needle in markup and "syria-powered-by" not in markup:
+            markup = markup.replace(needle, needle + SYRIA_POWERED_BY, 1)
+    elif "syria-powered-by" not in markup:
+        markup = markup.replace("</body>", SYRIA_POWERED_BY + "\n</body>", 1)
+    return markup
+
+
+def _html(name: str, *, syria_site: bool = False, syria_signin: bool = False) -> Response:
     path = PAGES / name
     if not path.is_file():
         abort(404)
     markup = path.read_text(encoding="utf-8")
+    if syria_site or syria_signin:
+        markup = _syria_brand_markup(markup, signin=syria_signin)
+    if syria_site and name == "operations.html":
+        markup = markup.replace('<body class="ops-room">', '<body class="ops-room syria-site" data-site="syria">', 1)
+        markup = markup.replace("Skip to operations room", "Skip to Syria picture")
+    if syria_site and name == "operations-view.html":
+        markup = markup.replace('<body class="room-body viewer-page">', '<body class="room-body viewer-page syria-site" data-site="syria">', 1)
+        markup = markup.replace('href="/operations"', 'href="/syria"')
+        markup = markup.replace("Back to operations room", "Back to Syria")
+        markup = markup.replace("Client operations room", "Syria")
     user = portal_auth.current_user() or {}
     user_id = html.escape(str(user.get("id") or ""), quote=True)
     if user_id and "<body " in markup:
         markup = markup.replace("<body ", '<body data-portal-user="' + user_id + '" ', 1)
+    elif user_id and "<body>" in markup:
+        markup = markup.replace("<body>", '<body data-portal-user="' + user_id + '">', 1)
     response = Response(markup, mimetype="text/html; charset=utf-8")
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -113,7 +186,7 @@ def is_portal_request_path(path: str, host: str | None = None) -> bool:
         return True
     if value.startswith("/portal") or value.startswith("/api/v1/"):
         return True
-    if value in {"/emerald", "/admin", "/operations"} or value.startswith("/emerald/") or value.startswith("/admin/") or value.startswith("/operations/"):
+    if value in {"/emerald", "/admin", "/operations", "/syria"} or value.startswith("/emerald/") or value.startswith("/admin/") or value.startswith("/operations/") or value.startswith("/syria/"):
         return True
     if value.startswith("/static/portal/"):
         return True
@@ -163,7 +236,8 @@ def emerald_alias() -> Response:
 
 @portal_bp.get("/portal/login")
 def portal_login_page() -> Response:
-    return _html("login.html")
+    nxt = request.args.get("next") or ""
+    return _html("login.html", syria_signin=portal_syria.syria_login_next(nxt))
 
 
 @portal_bp.route("/portal/login", methods=["POST"])
@@ -180,6 +254,8 @@ def portal_login() -> Response:
     user = portal_auth.authenticate(email, password, tenant_slug or None)
     if user and user.get("role") == "admin":
         fallback = "/portal/admin"
+    elif user and portal_auth.is_syria_only_viewer(user):
+        fallback = "/syria"
     elif user and user.get("role") == "viewer":
         fallback = "/operations"
     else:
@@ -193,7 +269,10 @@ def portal_login() -> Response:
     portal_auth.login_user(user)
     if user.get("role") == "admin" and nxt in {"/", "/portal", "/portal/emerald"}:
         nxt = "/portal/admin" if not _host_tenant() else nxt
-    if user.get("role") == "viewer":
+    if portal_auth.is_syria_only_viewer(user):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin"):
+            nxt = "/syria"
+    elif user.get("role") == "viewer":
         if nxt in {"/", "/portal", "/portal/emerald"}:
             nxt = "/operations"
     if wants_json:
@@ -287,6 +366,8 @@ def portal_library(tenant_slug: str) -> Response:
     if tenant_slug in {"login", "logout", "admin", "api", "reports", "operations"}:
         abort(404)
     user = portal_auth.current_user()
+    if user and portal_auth.is_syria_only_viewer(user):
+        return redirect("/syria")
     if user and user.get("role") == "viewer":
         return redirect("/operations")
     return _library_response(tenant_slug)
@@ -351,6 +432,21 @@ def _operations_page_or_login(next_path: str, template: str) -> Response:
     return _html(template)
 
 
+def _syria_page_or_login(next_path: str, template: str) -> Response:
+    user = portal_auth.current_user()
+    if user is None:
+        return _login_redirect(next_path)
+    tenant = (user.get("tenant") or "emerald")
+    if not portal_syria.can_open_syria_site(user, tenant):
+        abort(403)
+    return _html(template, syria_site=True)
+
+
+def _syria_site_request() -> bool:
+    path = request.path or ""
+    return path == "/syria" or path.startswith("/syria/")
+
+
 @portal_bp.get("/operations")
 @portal_bp.get("/operations/")
 @portal_bp.get("/portal/operations")
@@ -370,10 +466,33 @@ def portal_operations_report_view(document_id: str) -> Response:
     return _operations_page_or_login(request.path, "operations-view.html")
 
 
+@portal_bp.get("/syria")
+@portal_bp.get("/syria/")
+def portal_syria_home() -> Response:
+    return _syria_page_or_login("/syria", "operations.html")
+
+
+@portal_bp.get("/syria/reports/<document_id>")
+def portal_syria_report_view(document_id: str) -> Response:
+    return _syria_page_or_login(request.path, "operations-view.html")
+
+
+@portal_bp.get("/syria/<path:rest>")
+def portal_syria_subpage(rest: str) -> Response:
+    if rest.startswith("api/") or rest.startswith("library/") or rest.startswith("reports/"):
+        abort(404)
+    return _syria_page_or_login(request.path, "operations.html")
+
+
 def _operations_actor() -> tuple[dict | None, Response | None]:
     user = portal_auth.current_user()
     if user is None:
         return None, (jsonify({"ok": False, "message": "Sign in is required."}), 401)
+    if _syria_site_request():
+        tenant = (user.get("tenant") or "emerald")
+        if not portal_syria.can_open_syria_site(user, tenant):
+            return None, (jsonify({"ok": False, "message": "Syria site access is required."}), 403)
+        return user, None
     if not portal_auth.can_open_operations_room(user):
         return None, (jsonify({"ok": False, "message": "Operations room access is required."}), 403)
     return user, None
@@ -381,6 +500,8 @@ def _operations_actor() -> tuple[dict | None, Response | None]:
 
 @portal_bp.get("/portal/api/operations")
 @portal_bp.get("/operations/api")
+@portal_bp.get("/syria/api")
+@portal_bp.get("/portal/api/syria")
 def operations_room_payload() -> Response:
     user, error = _operations_actor()
     if error:
@@ -405,6 +526,11 @@ def operations_room_payload() -> Response:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
     if scope.get("can_switch"):
         payload["client_switcher"] = portal_clients.directory_payload(tenant)
+    if _syria_site_request():
+        payload = portal_syria.filter_payload(payload, tenant)
+        payload["viewer"] = dict(payload.get("viewer") or {})
+        payload["viewer"]["syria_only"] = portal_auth.is_syria_only_viewer(user)
+        payload["viewer"]["can_open_operations"] = portal_auth.can_open_operations_room(user)
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     total_ms = (time.perf_counter() - started) * 1000
@@ -416,6 +542,7 @@ def operations_room_payload() -> Response:
 
 @portal_bp.get("/portal/api/operations/live")
 @portal_bp.get("/operations/api/live")
+@portal_bp.get("/syria/api/live")
 def operations_live_payload() -> Response:
     """Refresh unverified live events after the stored operations picture has loaded."""
     user, error = _operations_actor()
@@ -435,6 +562,8 @@ def operations_live_payload() -> Response:
         live["events"] = [item for item in (live.get("events") or []) if set(item.get("areas") or []) & set(area_ids)]
         live["operational"] = [item for item in (live.get("operational") or []) if set(item.get("areas") or []) & set(area_ids)]
         live["count"] = len(live["events"])
+    if _syria_site_request():
+        live = portal_syria.filter_live(live)
     response = jsonify({"ok": True, "live": live})
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -455,6 +584,7 @@ def operations_hormuz_map() -> Response:
 
 
 @portal_bp.get("/portal/api/operations/library")
+@portal_bp.get("/syria/api/library")
 def operations_library_list() -> Response:
     user, error = _operations_actor()
     if error:
@@ -469,6 +599,7 @@ def operations_library_list() -> Response:
         query=request.args.get("q"),
         client=request.args.get("client"),
         governorate=request.args.get("governorate"),
+        include_governorates=_syria_site_request() and not request.args.get("governorate"),
     )
     try:
         scope = portal_ops_home.viewer_scope(user, tenant, request.args.get("client") or "")
@@ -477,6 +608,8 @@ def operations_library_list() -> Response:
     if scope.get("client"):
         allowed = {item.get("id") for item in portal_clients.documents_for_client(tenant, scope["client"])}
         documents = [item for item in documents if item.get("id") in allowed]
+    if _syria_site_request():
+        documents = portal_syria.rewrite_documents(documents)
     month = (request.args.get("month") or "").strip()
     if month:
         documents = [item for item in documents if str(item.get("document_date") or "").startswith(month[:7])]
@@ -506,6 +639,7 @@ def operations_library_list() -> Response:
 
 
 @portal_bp.get("/portal/api/operations/clients")
+@portal_bp.get("/syria/api/clients")
 def operations_client_directory() -> Response:
     user, error = _operations_actor()
     if error:
@@ -518,12 +652,16 @@ def operations_client_directory() -> Response:
     payload = portal_clients.directory_payload(tenant)
     if scope.get("client"):
         payload = {"ok": True, "clients": [scope["client"]], "weekly_recipients": []}
+    if _syria_site_request():
+        payload = dict(payload)
+        payload["clients"] = [item for item in (payload.get("clients") or []) if portal_syria.client_covers_syria(item)]
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response
 
 
 @portal_bp.get("/portal/api/operations/clients/<slug>")
+@portal_bp.get("/syria/api/clients/<slug>")
 def operations_client_section(slug: str) -> Response:
     user, error = _operations_actor()
     if error:
@@ -535,6 +673,12 @@ def operations_client_section(slug: str) -> Response:
             return jsonify({"ok": False, "message": "This client section is not available for this account."}), 403
         payload = portal_clients.client_section(tenant, slug)
         payload["proposals"] = portal_proposals.proposals_for_client(tenant, slug)
+        if _syria_site_request():
+            client = portal_clients.get_client(tenant, slug)
+            if not portal_syria.client_covers_syria(client):
+                return jsonify({"ok": False, "message": "This client section is not available on the Syria site."}), 403
+            documents = portal_syria.rewrite_documents(payload.get("documents") or [])
+            payload["documents"] = documents
     except portal_ops_home.HomeError as exc:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
     except portal_clients.ClientError as exc:
@@ -657,6 +801,8 @@ def api_save_proposal() -> Response:
 
 @portal_bp.get("/portal/api/operations/library/<document_id>")
 @portal_bp.get("/operations/library/<document_id>")
+@portal_bp.get("/syria/api/library/<document_id>")
+@portal_bp.get("/syria/library/<document_id>")
 def operations_library_document(document_id: str) -> Response:
     user, error = _operations_actor()
     if error:
@@ -673,13 +819,20 @@ def operations_library_document(document_id: str) -> Response:
         allowed = {item.get("id") for item in portal_clients.documents_for_client(tenant, scope["client"])}
         if document_id not in allowed:
             return jsonify({"ok": False, "message": "Document not found."}), 404
-    response = jsonify({"ok": True, "document": portal_ops_room.showcase_document(document)})
+    showcase = portal_ops_room.showcase_document(document)
+    if _syria_site_request():
+        if not portal_syria.document_is_syria(showcase):
+            return jsonify({"ok": False, "message": "Document not found."}), 404
+        showcase = portal_syria.rewrite_document(showcase)
+    response = jsonify({"ok": True, "document": showcase})
     response.headers["Cache-Control"] = "no-store"
     return response
 
 
 @portal_bp.get("/portal/api/operations/library/<document_id>/file")
 @portal_bp.get("/operations/library/<document_id>/file")
+@portal_bp.get("/syria/api/library/<document_id>/file")
+@portal_bp.get("/syria/library/<document_id>/file")
 def operations_library_file(document_id: str) -> Response:
     user, error = _operations_actor()
     if error:
@@ -696,6 +849,8 @@ def operations_library_file(document_id: str) -> Response:
         allowed = {item.get("id") for item in portal_clients.documents_for_client(tenant, scope["client"])}
         if document_id not in allowed:
             return jsonify({"ok": False, "message": "Document not found."}), 404
+    if _syria_site_request() and not portal_syria.document_is_syria(document):
+        return jsonify({"ok": False, "message": "Document not found."}), 404
     return _library_file_response_for_operations(document_id)
 
 
@@ -866,6 +1021,7 @@ def api_create_viewer() -> Response:
             display_name=str(payload.get("display_name") or payload.get("name") or ""),
             tenant=str(payload.get("tenant") or "emerald"),
             send_email=send_email,
+            scope=str(payload.get("scope") or payload.get("access") or ""),
         )
     except portal_viewers.ViewerError as exc:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
@@ -893,6 +1049,21 @@ def api_enable_viewer(user_id: str) -> Response:
         return error
     try:
         viewer = portal_viewers.set_disabled(user_id, False)
+    except portal_viewers.ViewerError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify({"ok": True, "viewer": viewer})
+
+
+@portal_bp.post("/api/v1/viewers/<user_id>/scope")
+@portal_bp.put("/api/v1/viewers/<user_id>/scope")
+@portal_bp.post("/portal/api/admin/viewers/<user_id>/scope")
+def api_set_viewer_scope(user_id: str) -> Response:
+    actor, error = _viewer_admin_or_key()
+    if error:
+        return error
+    payload = request.get_json(silent=True) or {}
+    try:
+        viewer = portal_viewers.set_scope(user_id, str(payload.get("scope") or payload.get("access") or ""))
     except portal_viewers.ViewerError as exc:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
     return jsonify({"ok": True, "viewer": viewer})
