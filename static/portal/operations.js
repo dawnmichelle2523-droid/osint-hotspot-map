@@ -74,16 +74,27 @@
   function syriaSite() {
     return !!(document.body && (document.body.classList.contains("syria-site") || document.body.getAttribute("data-site") === "syria" || location.pathname === "/syria" || location.pathname.indexOf("/syria/") === 0));
   }
+  function middleEastSite() {
+    return !!(document.body && (document.body.classList.contains("middle-east-site") || document.body.getAttribute("data-site") === "middle-east" || location.pathname === "/middle-east" || location.pathname.indexOf("/middle-east/") === 0));
+  }
+  function standaloneSite() {
+    return syriaSite() || middleEastSite();
+  }
   function operationsApiRoot() {
+    if (middleEastSite()) return "/middle-east/api";
     return syriaSite() ? "/syria/api" : "/portal/api/operations";
   }
   function operationsApiUrl(path) {
     return operationsApiRoot() + path;
   }
   function siteHomePath() {
+    if (middleEastSite()) return "/middle-east";
     return syriaSite() ? "/syria" : "/operations";
   }
   function syriaPathParts() {
+    return location.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+  }
+  function middleEastPathParts() {
     return location.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
   }
   function escapeHtml(value) {
@@ -140,7 +151,7 @@
     return [state.area];
   }
   function isHomeScreen() {
-    if (syriaSite()) return false;
+    if (standaloneSite()) return false;
     return state.view === "picture" && state.area === "all";
   }
   function areaData(id) {
@@ -239,6 +250,7 @@
     if ($("briefs-panel")) $("briefs-panel").classList.toggle("hidden", !open);
     if ($("briefs-back")) $("briefs-back").classList.toggle("hidden", !open);
     if (!open || state.area !== "dez" || state.countryReport === "risk assessment") hideBriefMonthFilter("dez-month-filter");
+    if (!open || !middleEastSite()) hideBriefMonthFilter("me-month-filter");
     document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
       chip.classList.toggle("is-active", open && chip.dataset.countryReport === state.countryReport);
       chip.textContent = countryReportTabLabel(chip.dataset.countryReport);
@@ -806,7 +818,7 @@
     state.hormuzAbort = new AbortController();
     let response;
     try {
-      response = await fetch(syriaSite() ? "/syria/api/hormuz" : "/portal/api/operations/hormuz", { credentials: "same-origin", signal: state.hormuzAbort.signal });
+      response = await fetch(middleEastSite() ? "/middle-east/api/hormuz" : (syriaSite() ? "/syria/api/hormuz" : "/portal/api/operations/hormuz"), { credentials: "same-origin", signal: state.hormuzAbort.signal });
     } catch (err) {
       if (err && err.name === "AbortError") return;
       if ($("hormuz-detail")) $("hormuz-detail").textContent = "The Strait of Hormuz map could not be loaded.";
@@ -1742,6 +1754,17 @@
       if (location.pathname !== path) history.replaceState(null, "", path);
       return;
     }
+    if (middleEastSite()) {
+      let path = "/middle-east";
+      if (state.view === "map") path += "/map";
+      else if (state.view === "hormuz") path += "/hormuz";
+      else if (state.countryReport === "daily") path += "/daily";
+      else if (state.countryReport === "weekly") path += "/weekly";
+      else if (state.countryReport === "monthly") path += "/monthly";
+      else if (state.countryReport === "risk assessment") path += "/tra";
+      if (location.pathname !== path) history.replaceState(null, "", path);
+      return;
+    }
     const hash = state.area && state.area !== "all"
       ? "#" + state.area + (state.governorate ? "/" + state.governorate : (state.section && state.section !== "overview" ? "/" + state.section : ""))
       : "";
@@ -1751,6 +1774,7 @@
 
   function readDeepLink() {
     if (syriaSite()) return "syria";
+    if (middleEastSite()) return "me";
     const params = new URLSearchParams(location.search);
     const fromQuery = params.get("area") || "";
     const parts = (location.hash || "").replace(/^#/, "").split("/");
@@ -1780,8 +1804,18 @@
     return "";
   }
 
+  function middleEastReportTabFromPath() {
+    if (!middleEastSite()) return "";
+    const parts = middleEastPathParts();
+    const key = parts[1] || "";
+    if (key === "daily" || key === "weekly" || key === "monthly") return key;
+    if (key === "tra" || key === "risk" || key === "assessment") return "risk assessment";
+    return "";
+  }
+
   function selectArea(areaId) {
     if (syriaSite()) areaId = "syria";
+    if (middleEastSite()) areaId = areaId === "hormuz" ? "hormuz" : "me";
     if (areaId === "hormuz") {
       state.area = "hormuz";
       writeDeepLink();
@@ -1826,8 +1860,10 @@
     if ($("briefs-section")) $("briefs-section").classList.toggle("hidden", home || state.area === "all" || state.area === "hormuz" || state.view === "hormuz" || !!state.governorate);
     renderGovernorates();
     if ($("demo-row")) $("demo-row").hidden = home || !!state.governorate;
-    if ($("syria-site-link")) $("syria-site-link").classList.toggle("hidden", syriaSite() || state.area !== "syria");
-    if ($("syria-site-country-link")) $("syria-site-country-link").classList.toggle("hidden", syriaSite() || state.area !== "syria");
+    if ($("syria-site-link")) $("syria-site-link").classList.toggle("hidden", standaloneSite() || state.area !== "syria");
+    if ($("syria-site-country-link")) $("syria-site-country-link").classList.toggle("hidden", standaloneSite() || state.area !== "syria");
+    if ($("middle-east-site-link")) $("middle-east-site-link").classList.toggle("hidden", standaloneSite() || state.area !== "me");
+    if ($("middle-east-site-country-link")) $("middle-east-site-country-link").classList.toggle("hidden", standaloneSite() || state.area !== "me");
     if (syriaSite()) {
       if ($("home-screen")) $("home-screen").hidden = true;
       if ($("country-screen")) $("country-screen").hidden = false;
@@ -1835,6 +1871,15 @@
       if ($("mobile-title")) $("mobile-title").textContent = "Syria";
       document.querySelectorAll('.tab[data-view="picture"], .bottom-tab[data-view="picture"]').forEach(function (button) {
         button.textContent = "Syria";
+      });
+    }
+    if (middleEastSite()) {
+      if ($("home-screen")) $("home-screen").hidden = true;
+      if ($("country-screen")) $("country-screen").hidden = false;
+      if ($("area-filters")) $("area-filters").classList.add("hidden");
+      if ($("mobile-title")) $("mobile-title").textContent = "Middle East";
+      document.querySelectorAll('.tab[data-view="picture"], .bottom-tab[data-view="picture"]').forEach(function (button) {
+        button.textContent = "Middle East";
       });
     }
     paintCountryChips();
@@ -1877,8 +1922,10 @@
   }
 
   function coverCard(item, clientName) {
-    const brand = syriaSite() ? "/static/portal/brand/syria/emerald-solutions-syria-logo.png" : "/static/emerald-georiskglobal-light-horizontal.png";
-    const brandAlt = syriaSite() ? "Emerald Solutions Syria" : "Emerald GeoRiskGlobal";
+    const brand = middleEastSite()
+      ? "/static/portal/brand/middle-east/esg-logo-light.png"
+      : (syriaSite() ? "/static/portal/brand/syria/emerald-solutions-syria-logo.png" : "/static/emerald-georiskglobal-light-horizontal.png");
+    const brandAlt = middleEastSite() ? "Emerald Solutions Group" : (syriaSite() ? "Emerald Solutions Syria" : "Emerald GeoRiskGlobal");
     return '<article class="report-cover"><div class="cover-top"><img src="' + brand + '" alt="' + brandAlt + '">' +
       (clientName ? '<span class="wordmark">' + escapeHtml(clientName) + "</span>" : "") +
       "</div><h3>" + escapeHtml(item.title) + "</h3><p>" + escapeHtml(item.region) + " · " +
@@ -1998,7 +2045,7 @@
     $("client-section").innerHTML = '<p class="meta">Loading…</p>';
     let response;
     try {
-      response = await fetch((syriaSite() ? "/syria/api/clients/" : "/portal/api/operations/clients/") + encodeURIComponent(slug), {
+      response = await fetch(operationsApiRoot() + "/clients/" + encodeURIComponent(slug), {
         credentials: "same-origin", signal: state.clientAbort.signal,
       });
     } catch (err) {
@@ -2055,7 +2102,7 @@
     if ($("report-month") && $("report-month").value) params.set("month", $("report-month").value);
     if ($("report-from").value) params.set("from", $("report-from").value);
     if ($("report-to").value) params.set("to", $("report-to").value);
-    const response = await fetch((syriaSite() ? "/syria/api/library?" : "/portal/api/operations/library?") + params.toString(), { credentials: "same-origin" });
+    const response = await fetch(operationsApiRoot() + "/library?" + params.toString(), { credentials: "same-origin" });
     const listing = await response.json();
     if (!response.ok || !listing.ok) return;
     const pageItems = listing.documents || [];
@@ -2134,7 +2181,7 @@
     return '<article class="briefs-doc">' +
       '<a class="briefs-doc-open" href="' + escapeHtml(openPath) + '">' +
         '<span class="briefs-icon" aria-hidden="true">PDF</span>' +
-        "<strong>" + escapeHtml(syriaSite() ? (item.filename || item.title) : item.title) + "</strong>" +
+        "<strong>" + escapeHtml(standaloneSite() ? (item.filename || item.title) : item.title) + "</strong>" +
         "<span>" + escapeHtml(briefDate(item.document_date)) + "</span>" +
       "</a>" +
       '<a class="btn" href="' + escapeHtml(downloadPath) + '">Download</a>' +
@@ -2159,7 +2206,7 @@
         if (state.area === "dez") params.set("governorate", "deir-ez-zor");
         params.set("page", String(page));
         params.set("page_size", "100");
-        const response = await fetch((syriaSite() ? "/syria/api/library?" : "/portal/api/operations/library?") + params.toString(), {
+        const response = await fetch(operationsApiRoot() + "/library?" + params.toString(), {
           credentials: "same-origin", signal: state.reportAbort.signal,
         });
         if (seq !== state.reportSeq || (state.countryReport || "daily") !== kind || (state.area === "dez" ? "Deir ez-Zor" : areaDisplayName()) !== country) return;
@@ -2182,6 +2229,18 @@
     documents.sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
+    if (middleEastSite()) {
+      renderBriefMonthList(documents, {
+        scope: "middle-east",
+        kind: kind,
+        selectId: "me-month",
+        filterId: "me-month-filter",
+        list: $("country-report-list"),
+        rowHtml: briefRow,
+        includeUpcoming: true,
+      });
+      return;
+    }
     if (!documents.length) {
       $("country-report-list").innerHTML = '<p class="empty">' + escapeHtml(COUNTRY_REPORT_EMPTY[kind] || "None has been issued yet.") + "</p>";
       return;
@@ -2198,6 +2257,7 @@
       return;
     }
     hideBriefMonthFilter("dez-month-filter");
+    hideBriefMonthFilter("me-month-filter");
     $("country-report-list").innerHTML = documents.map(briefRow).join("");
   }
 
@@ -2294,17 +2354,57 @@
     return /^\d{4}-\d{2}$/.test(key) ? key : "unknown";
   }
 
-  function briefMonthOptions(documents) {
+  function shiftMonthKey(key, delta) {
+    const match = /^(\d{4})-(\d{2})$/.exec(String(key || ""));
+    if (!match) return "";
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1 + Number(delta || 0), 1));
+    return date.getUTCFullYear() + "-" + String(date.getUTCMonth() + 1).padStart(2, "0");
+  }
+
+  function currentMonthKey() {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London",
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(new Date());
+    const year = (parts.find(function (part) { return part.type === "year"; }) || {}).value;
+    const month = (parts.find(function (part) { return part.type === "month"; }) || {}).value;
+    return year && month ? year + "-" + month : "";
+  }
+
+  function upcomingMonthKeys() {
+    const current = currentMonthKey();
+    const keys = [];
+    if (current) {
+      keys.push(shiftMonthKey(current, 1));
+      keys.push(current);
+    }
+    if (keys.indexOf("2027-01") < 0) keys.push("2027-01");
+    return keys.filter(Boolean);
+  }
+
+  function briefMonthOptions(documents, includeUpcoming) {
     const counts = {};
     documents.forEach(function (item) {
       const key = briefMonthKey(item);
       counts[key] = (counts[key] || 0) + 1;
     });
+    if (includeUpcoming) {
+      upcomingMonthKeys().forEach(function (key) {
+        if (counts[key] == null) counts[key] = 0;
+      });
+    }
     const keys = Object.keys(counts).filter(function (key) { return key !== "unknown"; }).sort().reverse();
     if (counts.unknown) keys.push("unknown");
     return keys.map(function (key) {
-      return { key: key, label: monthHeading(key) + " (" + counts[key] + ")" };
+      return { key: key, count: counts[key] || 0, label: monthHeading(key) + " (" + (counts[key] || 0) + ")" };
     });
+  }
+
+  function emptyMonthNote(monthKey, kind) {
+    const label = monthHeading(monthKey);
+    if (kind === "risk assessment") return label + " assessments will appear here once issued.";
+    return label + " briefs will appear here once issued.";
   }
 
   function briefStoreKey(scope, kind) {
@@ -2331,11 +2431,14 @@
     catch (err) {}
   }
 
-  function chosenBriefMonth(documents, scope, kind) {
-    const options = briefMonthOptions(documents);
+  function chosenBriefMonth(documents, scope, kind, includeUpcoming) {
+    const options = briefMonthOptions(documents, includeUpcoming);
     const saved = rememberedBriefMonth(scope, kind);
     if (saved === "all") return "all";
     if (saved && options.some(function (item) { return item.key === saved; })) return saved;
+    const withDocs = options.find(function (item) { return item.key !== "unknown" && item.count > 0; });
+    if (withDocs) return withDocs.key;
+    if (includeUpcoming && options.some(function (item) { return item.key === "2027-01"; })) return "2027-01";
     return options.length ? options[0].key : "all";
   }
 
@@ -2343,11 +2446,29 @@
     if ($(filterId)) $(filterId).classList.add("hidden");
   }
 
+  function paintBriefMonthDocuments(documents, month, config) {
+    if (month === "all") {
+      const options = briefMonthOptions(documents, config.includeUpcoming);
+      config.list.innerHTML = options.map(function (option) {
+        const rows = documents.filter(function (item) { return briefMonthKey(item) === option.key; });
+        const body = rows.length
+          ? rows.map(config.rowHtml).join("")
+          : '<p class="empty">' + escapeHtml(emptyMonthNote(option.key, config.kind)) + "</p>";
+        return '<section class="briefs-month"><h3>' + escapeHtml(monthHeading(option.key)) + "</h3>" + body + "</section>";
+      }).join("") || '<p class="empty">No reports in this month.</p>';
+      return;
+    }
+    const visible = documents.filter(function (item) { return briefMonthKey(item) === month; });
+    config.list.innerHTML = visible.length
+      ? visible.map(config.rowHtml).join("")
+      : '<p class="empty">' + escapeHtml(emptyMonthNote(month, config.kind)) + "</p>";
+  }
+
   function renderBriefMonthList(documents, config) {
     const filter = $(config.filterId);
     const select = $(config.selectId);
-    const options = briefMonthOptions(documents);
-    const month = chosenBriefMonth(documents, config.scope, config.kind);
+    const options = briefMonthOptions(documents, config.includeUpcoming);
+    const month = chosenBriefMonth(documents, config.scope, config.kind, config.includeUpcoming);
     rememberBriefMonth(config.scope, config.kind, month);
     rememberBriefTab(config.scope, config.kind);
     if (filter && select && options.length) {
@@ -2358,14 +2479,12 @@
         }).join("");
       select.onchange = function () {
         rememberBriefMonth(config.scope, config.kind, select.value || "all");
-        const visible = select.value === "all" ? documents : documents.filter(function (item) { return briefMonthKey(item) === select.value; });
-        config.list.innerHTML = visible.map(config.rowHtml).join("");
+        paintBriefMonthDocuments(documents, select.value || "all", config);
       };
     } else if (filter) {
       filter.classList.add("hidden");
     }
-    const visible = month === "all" ? documents : documents.filter(function (item) { return briefMonthKey(item) === month; });
-    config.list.innerHTML = visible.length ? visible.map(config.rowHtml).join("") : '<p class="empty">No reports in this month.</p>';
+    paintBriefMonthDocuments(documents, month, config);
   }
 
   function portalUserKey() {
@@ -2374,7 +2493,7 @@
 
   function opsCacheKey() {
     const user = portalUserKey();
-    return user ? "emerald-ops-cache:" + user + (syriaSite() ? ":syria" : "") : "";
+    return user ? "emerald-ops-cache:" + user + (middleEastSite() ? ":middle-east" : (syriaSite() ? ":syria" : "")) : "";
   }
 
   function clearPortalCaches() {
@@ -2439,7 +2558,7 @@
       params.set("governorate", governorateId);
       params.set("page", String(page));
       params.set("page_size", "100");
-      const response = await fetch((syriaSite() ? "/syria/api/library?" : "/portal/api/operations/library?") + params.toString(), { credentials: "same-origin" });
+      const response = await fetch(operationsApiRoot() + "/library?" + params.toString(), { credentials: "same-origin" });
       const listing = await response.json();
       if (!response.ok || !listing.ok) throw new Error("reports");
       (listing.documents || []).forEach(function (item) { documents.push(item); });
@@ -2591,7 +2710,7 @@
   async function loadLive() {
     const client = new URLSearchParams(location.search).get("client");
     try {
-      const response = await fetch((syriaSite() ? "/syria/api/live" : "/portal/api/operations/live") + (client ? ("?client=" + encodeURIComponent(client)) : ""), { credentials: "same-origin" });
+      const response = await fetch(operationsApiRoot() + "/live" + (client ? ("?client=" + encodeURIComponent(client)) : ""), { credentials: "same-origin" });
       if (!response.ok || !state.payload) return;
       const body = await response.json();
       if (!body || !body.live) return;
@@ -2612,7 +2731,7 @@
     let response;
     try {
       const client = new URLSearchParams(location.search).get("client");
-      response = await fetch((syriaSite() ? "/syria/api" : "/portal/api/operations") + (client ? ("?client=" + encodeURIComponent(client)) : ""), { credentials: "same-origin", signal: state.loadAbort.signal });
+      response = await fetch(operationsApiRoot() + (client ? ("?client=" + encodeURIComponent(client)) : ""), { credentials: "same-origin", signal: state.loadAbort.signal });
     } catch (err) {
       state.loadInFlight = false;
       if (err && err.name === "AbortError") return;
@@ -2650,6 +2769,13 @@
         const parts = syriaPathParts();
         if (parts[1] === "map") state.view = "map";
         if (parts[1] === "compliance") state.view = "compliance";
+      } else if (middleEastSite()) {
+        state.area = "me";
+        const tab = middleEastReportTabFromPath();
+        if (tab) state.countryReport = tab;
+        const parts = middleEastPathParts();
+        if (parts[1] === "map") state.view = "map";
+        if (parts[1] === "hormuz") state.view = "hormuz";
       } else if (state.area !== "all" && !canViewArea(state.area)) {
         state.area = canViewArea("dez") && !canViewArea("syria") ? "dez" : "all";
         state.governorate = "";
@@ -2662,6 +2788,7 @@
     }
     renderPicture();
     if (syriaSite() && (state.view === "map" || state.view === "compliance")) showView(state.view);
+    if (middleEastSite() && (state.view === "map" || state.view === "hormuz")) showView(state.view);
     if (state.view === "reports") renderReports();
     if (state.view === "risk") renderRisk();
     if (state.view === "country-reports") renderCountryReports();
@@ -2689,7 +2816,7 @@
       }
       if (button.dataset.view) {
         showView(button.dataset.view);
-        if (syriaSite()) writeDeepLink();
+        if (standaloneSite()) writeDeepLink();
       }
     });
   });
@@ -2818,8 +2945,10 @@
   }
   fetch("/portal/api/bootstrap", { credentials: "same-origin" }).then(function (response) { return response.json(); }).then(function (payload) {
     const syriaOnly = !!(payload.user && payload.user.role === "viewer" && payload.user.scope === "syria");
-    if (!syriaSite() && payload.user && (payload.user.role === "admin" || payload.user.role === "viewer") && !syriaOnly) $("admin-ops-link").hidden = false;
-    if (syriaSite() && $("operations-room-link") && payload.user && !syriaOnly && (payload.user.role === "admin" || payload.user.role === "viewer")) {
+    const middleEastOnly = !!(payload.user && payload.user.role === "viewer" && payload.user.scope === "me");
+    const scopedOnly = syriaOnly || middleEastOnly;
+    if (!standaloneSite() && payload.user && (payload.user.role === "admin" || payload.user.role === "viewer") && !scopedOnly) $("admin-ops-link").hidden = false;
+    if (standaloneSite() && $("operations-room-link") && payload.user && !scopedOnly && (payload.user.role === "admin" || payload.user.role === "viewer")) {
       $("operations-room-link").hidden = false;
     }
   }).catch(function () {});
@@ -2837,6 +2966,11 @@
     }
     if (syriaSite()) {
       selectArea("syria");
+      showView("picture");
+      return;
+    }
+    if (middleEastSite()) {
+      selectArea("me");
       showView("picture");
       return;
     }
@@ -2858,6 +2992,8 @@
     state.governorate = readGovernorateLink();
     if (syriaSite()) {
       state.area = "syria";
+    } else if (middleEastSite()) {
+      state.area = "me";
     } else if (state.area !== "all" && state.payload && !canViewArea(state.area)) {
       state.area = "all";
       state.governorate = "";
@@ -2885,8 +3021,25 @@
     state.governorate = readGovernorateLink();
     if (state.governorate) state.governorateReport = rememberedBriefTab("syria/" + state.governorate) || "daily";
     if (state.area === "dez" && !state.governorate) state.countryReport = rememberedBriefTab("dez") || "";
+    if (syriaSite()) {
+      state.area = "syria";
+      const tab = syriaReportTabFromPath();
+      if (tab) state.countryReport = tab;
+      const parts = syriaPathParts();
+      if (parts[1] === "map") state.view = "map";
+      if (parts[1] === "compliance") state.view = "compliance";
+    } else if (middleEastSite()) {
+      state.area = "me";
+      const tab = middleEastReportTabFromPath();
+      if (tab) state.countryReport = tab;
+      const parts = middleEastPathParts();
+      if (parts[1] === "map") state.view = "map";
+      if (parts[1] === "hormuz") state.view = "hormuz";
+    }
     state.deepLinkApplied = true;
     renderPicture();
+    if (syriaSite() && (state.view === "map" || state.view === "compliance")) showView(state.view);
+    if (middleEastSite() && (state.view === "map" || state.view === "hormuz")) showView(state.view);
     syncCountryReportTabs();
   }
   load();

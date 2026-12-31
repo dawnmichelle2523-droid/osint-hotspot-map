@@ -10,17 +10,29 @@ function documentIdFromPath() {
   return parts[parts.length - 1] || "";
 }
 
+function standaloneApiRoot() {
+  if (location.pathname.indexOf("/middle-east") === 0) return "/middle-east/api/library/";
+  if (location.pathname.indexOf("/syria") === 0) return "/syria/api/library/";
+  return "/portal/api/operations/library/";
+}
+
+function standaloneHomePath() {
+  if (location.pathname.indexOf("/middle-east") === 0) return "/middle-east";
+  if (location.pathname.indexOf("/syria") === 0) return "/syria";
+  return "/operations";
+}
+
 async function api(path, options) {
   const response = await fetch(path, Object.assign({ credentials: "same-origin" }, options || {}));
   if (response.status === 401) {
-    location.href = "/portal/login?next=" + encodeURIComponent(location.pathname || (location.pathname.indexOf("/syria") === 0 ? "/syria" : "/operations"));
+    location.href = "/portal/login?next=" + encodeURIComponent(location.pathname || standaloneHomePath());
     throw new Error("Sign in is required.");
   }
   return response;
 }
 
 async function fetchDocumentBytes(documentId, sizeBytes) {
-  const path = (location.pathname.indexOf("/syria") === 0 ? "/syria/api/library/" : "/portal/api/operations/library/") + encodeURIComponent(documentId) + "/file";
+  const path = standaloneApiRoot() + encodeURIComponent(documentId) + "/file";
   if (!sizeBytes || sizeBytes <= RANGE_BYTES) {
     const response = await api(path);
     if (!response.ok) throw new Error("The document could not be opened.");
@@ -57,6 +69,10 @@ function applyViewerBackLink() {
     back.href = from.indexOf("syria/") === 0 ? "/syria/" + from.split("/")[1] : "/syria";
     return;
   }
+  if (location.pathname.indexOf("/middle-east") === 0) {
+    back.href = "/middle-east";
+    return;
+  }
   back.href = "/operations#" + from;
 }
 
@@ -65,7 +81,7 @@ async function boot() {
   const documentId = documentIdFromPath();
   const status = document.getElementById("viewer-status");
   try {
-    const detail = await api((location.pathname.indexOf("/syria") === 0 ? "/syria/api/library/" : "/portal/api/operations/library/") + encodeURIComponent(documentId));
+    const detail = await api(standaloneApiRoot() + encodeURIComponent(documentId));
     const payload = await detail.json();
     const item = payload.document;
     if (!detail.ok || !item) throw new Error("That report is not available in the operations room.");

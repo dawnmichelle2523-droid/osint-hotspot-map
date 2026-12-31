@@ -1,0 +1,88 @@
+/* Standalone Middle East site. Operations room and Syria keep their own marks. */
+body.middle-east-site .site-header .logo,
+body.middle-east-site .site-header .logo-desktop,
+body.middle-east-site.viewer-page header.topbar .logo {
+  height: 46px;
+  width: auto;
+  max-width: 260px;
+  object-fit: contain;
+}
+body.middle-east-signin .login-card img.light-logo {
+  width: min(280px, 78%);
+  height: auto;
+}
+body.middle-east-site .country-nav,
+body.middle-east-site #home-screen,
+body.middle-east-site #back-to-countries,
+body.middle-east-site #client-switcher-wrap,
+body.middle-east-site [data-view="clients"],
+body.middle-east-site [data-view="proposals"],
+body.middle-east-site [data-view="journey"],
+body.middle-east-site [data-view="request"],
+body.middle-east-site [data-view="commercial"],
+body.middle-east-site [data-view="risk"],
+body.middle-east-site [data-view="reports"],
+body.middle-east-site [data-view="compliance"],
+body.middle-east-site #view-clients,
+body.middle-east-site #view-proposals,
+body.middle-east-site #view-journey,
+body.middle-east-site #view-request,
+body.middle-east-site #view-commercial,
+body.middle-east-site #view-reports,
+body.middle-east-site #view-risk,
+body.middle-east-site #view-compliance,
+body.middle-east-site #admin-ops-link,
+body.middle-east-site #governorates-section,
+body.middle-east-site #governorate-view,
+body.middle-east-site #syria-site-link,
+body.middle-east-site #syria-site-country-link {
+  display: none !important;
+}
+body.middle-east-site .middle-east-hormuz-tab {
+  display: inline-flex !important;
+}
+body.middle-east-site .site-menu .tab[data-view="hormuz"],
+body.middle-east-site .more-sheet .tab[data-view="hormuz"] {
+  display: inline-flex;
+}
+body.middle-east-site #operations-room-link:not([hidden]) {
+  display: inline-flex;
+}
+body.middle-east-site:has(#country-screen.is-briefs) #demo-row {
+  display: none !important;
+}
+.middle-east-powered-by {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  padding: 10px 8px 4px;
+  color: #54665e;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.middle-east-powered-by img {
+  height: 28px;
+  width: auto;
+  max-width: min(180px, 58vw);
+  object-fit: contain;
+}
+.middle-east-powered-by .powered-by-dark { display: none; }
+body.middle-east-signin .middle-east-powered-by {
+  margin: 8px auto 14px;
+}
+body.middle-east-signin .middle-east-powered-by img { height: 24px; }
+body.middle-east-site .middle-east-powered-by { margin-bottom: 72px; }
+@media (max-width: 860px) {
+  body.middle-east-site .middle-east-powered-by { margin-bottom: 88px; }
+  body.middle-east-site .site-header .logo-desktop {
+    height: 36px;
+    max-width: 180px;
+  }
+  body.middle-east-site.viewer-page header.topbar .logo {
+    height: 36px;
+    max-width: 180px;
+  }
+}
