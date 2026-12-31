@@ -30,6 +30,7 @@
         <button class="tab" type="button" data-view="risk">Risk assessments</button>
         <button class="tab" type="button" data-view="clients">Clients</button>
         <button class="tab" type="button" data-view="compliance">Compliance</button>
+        <a class="tab syria-site-tab hidden" id="syria-site-link" href="/syria">Syria site</a>
         <div class="menu-more">
           <button class="tab" type="button" id="menu-more" aria-expanded="false" aria-controls="menu-more-panel">More</button>
           <div class="menu-more-panel hidden" id="menu-more-panel">
@@ -52,6 +53,7 @@
             <span class="pill status"><span class="dot"></span><span id="status-pill">Ratings from today's briefs</span></span>
             <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
             <a class="btn ghost" id="admin-ops-link" href="/admin" hidden>Operator view</a>
+            <a class="btn ghost" id="operations-room-link" href="/operations" hidden>Operations room</a>
             <a class="btn ghost" href="/portal/logout">Sign out</a>
           </div>
         </details>
@@ -161,6 +163,7 @@
       </section>
       <div class="country-toolbar">
         <button class="btn" type="button" id="back-to-countries">Back to all countries</button>
+        <a class="btn hidden" id="syria-site-country-link" href="/syria">Open Syria site</a>
         <div class="freshness-row" id="country-freshness"></div>
         <a class="btn primary hidden" id="country-pdf-btn" href="#">Open latest PDF</a>
         <button class="btn starlink-btn" type="button" id="starlink-btn" aria-label="Starlink rules"><img class="starlink-logo" src="/static/portal/brand/starlink-logo.png" width="612" height="101" alt=""><span>Rules</span></button>

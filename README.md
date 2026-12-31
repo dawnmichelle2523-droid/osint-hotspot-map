@@ -51,6 +51,28 @@ The same variables are read on process start, so a Vercel deploy can create the 
 
 The portal sign-in page links to **Forgot or set password**. A request for the administrator login email sends a one-time link to `PORTAL_ADMIN_RECOVERY_EMAIL`. The login email itself stays `PORTAL_ADMIN_EMAIL`. If the recovery address is unset, administrator reset is unavailable. The link is built from `PORTAL_EMERALD_ORIGIN` (default `https://emerald-georisk.com`) and opens `/portal/reset-password`, where the administrator chooses a password of at least 12 characters.
 
+### Syria site
+
+`/syria` is a standalone Syria-only site. It uses the same operations-room snapshot, desk snapshot, and private library as `/operations`. Uploads to `POST /api/v1/ops-room` or `POST /api/v1/ops-snapshot` appear in both places. The Syria site has its own home, briefs, governorate pages, live map, Starlink panel, Compliance tab, and headline ticker. It does not show the country tile grid or other countries.
+
+Emerald staff and Syria clients sign in with the existing operations-room accounts. Unauthenticated visitors are sent to the existing sign-in page and return to `/syria` afterwards. Existing administrator and full viewer accounts can open `/syria` automatically. A viewer linked to a client whose areas do not include Syria cannot open `/syria`.
+
+Give a viewer Syria-only access when creating the account, or afterwards:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/viewers \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"syria-viewer@example.com","display_name":"Syria viewer","scope":"syria"}'
+
+curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"scope":"syria"}'
+```
+
+A Syria-only viewer can open `/syria` and Syria documents. The same account is refused on `/operations`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
+
 ### Client operations room
 
 `/operations` is the read-only client operations room. A viewer account lands here after sign-in. Dawn can open it too. The room shows the live map, daily picture, report library, weekly risk assessment, journey check and a request panel. It does not send email, publish to the client library, or create subscribers.

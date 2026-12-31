@@ -13,14 +13,14 @@ function documentIdFromPath() {
 async function api(path, options) {
   const response = await fetch(path, Object.assign({ credentials: "same-origin" }, options || {}));
   if (response.status === 401) {
-    location.href = "/portal/login?next=" + encodeURIComponent(location.pathname || "/operations");
+    location.href = "/portal/login?next=" + encodeURIComponent(location.pathname || (location.pathname.indexOf("/syria") === 0 ? "/syria" : "/operations"));
     throw new Error("Sign in is required.");
   }
   return response;
 }
 
 async function fetchDocumentBytes(documentId, sizeBytes) {
-  const path = "/portal/api/operations/library/" + encodeURIComponent(documentId) + "/file";
+  const path = (location.pathname.indexOf("/syria") === 0 ? "/syria/api/library/" : "/portal/api/operations/library/") + encodeURIComponent(documentId) + "/file";
   if (!sizeBytes || sizeBytes <= RANGE_BYTES) {
     const response = await api(path);
     if (!response.ok) throw new Error("The document could not be opened.");
@@ -53,6 +53,10 @@ function applyViewerBackLink() {
   const from = new URLSearchParams(location.search).get("from") || "";
   const back = document.getElementById("viewer-back");
   if (!back || !/^(dez|syria\/[a-z0-9-]+)$/.test(from)) return;
+  if (location.pathname.indexOf("/syria") === 0) {
+    back.href = from.indexOf("syria/") === 0 ? "/syria/" + from.split("/")[1] : "/syria";
+    return;
+  }
   back.href = "/operations#" + from;
 }
 
@@ -61,7 +65,7 @@ async function boot() {
   const documentId = documentIdFromPath();
   const status = document.getElementById("viewer-status");
   try {
-    const detail = await api("/portal/api/operations/library/" + encodeURIComponent(documentId));
+    const detail = await api((location.pathname.indexOf("/syria") === 0 ? "/syria/api/library/" : "/portal/api/operations/library/") + encodeURIComponent(documentId));
     const payload = await detail.json();
     const item = payload.document;
     if (!detail.ok || !item) throw new Error("That report is not available in the operations room.");
