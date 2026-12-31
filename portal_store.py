@@ -616,6 +616,28 @@ def init_db() -> None:
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (tenant, user_id)
                 );
+                CREATE TABLE IF NOT EXISTS governorate_ratings (
+                    tenant TEXT NOT NULL,
+                    governorate TEXT NOT NULL,
+                    rating TEXT NOT NULL,
+                    previous TEXT NOT NULL DEFAULT '',
+                    reference TEXT NOT NULL DEFAULT '',
+                    effective_date TEXT NOT NULL DEFAULT '',
+                    source TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (tenant, governorate)
+                );
+                CREATE TABLE IF NOT EXISTS governorate_rating_history (
+                    id TEXT PRIMARY KEY,
+                    tenant TEXT NOT NULL,
+                    governorate TEXT NOT NULL,
+                    previous TEXT NOT NULL DEFAULT '',
+                    rating TEXT NOT NULL,
+                    reference TEXT NOT NULL DEFAULT '',
+                    effective_date TEXT NOT NULL DEFAULT '',
+                    source TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
                 """
             )
             columns = {row[1] for row in conn.execute("PRAGMA table_info(reports)").fetchall()}

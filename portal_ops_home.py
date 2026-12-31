@@ -15,6 +15,7 @@ from typing import Any
 import portal_clients
 import portal_ops
 import portal_ops_room
+import portal_ratings
 import portal_store
 
 RATING_ORDER = ("EXTREME", "HIGH", "MEDIUM", "LOW")
@@ -737,11 +738,17 @@ def enrich_dashboard(payload: dict[str, Any], tenant: str) -> dict[str, Any]:
                 current[key] = extra.get(key)
         if extra.get("governorates"):
             current["governorates"] = extra.get("governorates")
+        if area_id == "syria":
+            if extra.get("ratings"):
+                current["ratings"] = extra.get("ratings")
+            if extra.get("places"):
+                current["places"] = extra.get("places")
         if area_id in {"syria", "dez"} and "pins" in extra:
             current["governorate_pins"] = extra.get("pins") or []
         if extra.get("rating"):
             current["rating"] = portal_ops_room.map_rating(current.get("rating") or extra.get("rating"))
         areas[area_id] = current
+    areas = portal_ratings.apply_areas(areas, tenant)
     documents = ((room.get("library") or {}).get("documents") or [])
     live = payload.get("live") or room.get("live") or {}
     areas = attach_area_features(

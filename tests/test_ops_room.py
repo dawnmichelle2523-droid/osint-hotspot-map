@@ -1825,6 +1825,22 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
             headers=API_HEADERS,
         )
         self.assertEqual(stored.status_code, 200, stored.get_data(as_text=True))
+        approved = self.client.post(
+            "/api/v1/ops-room/governorate-ratings",
+            data=json.dumps(
+                {
+                    "reference": "ESS-TRA-SYR-001 Rev 3.1",
+                    "effective_date": "2026-12-20",
+                    "ratings": [
+                        {"governorate": "al-hasakah", "rating": "HIGH"},
+                        {"governorate": "damascus", "rating": "MEDIUM"},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(approved.status_code, 200, approved.get_data(as_text=True))
         payload = self.client.get("/portal/api/operations").get_json()
         self.assertEqual(payload["area_data"]["syria"]["governorates"]["al-hasakah"]["rating"], "HIGH")
         self.assertEqual(payload["area_data"]["syria"]["governorates"]["al-hasakah"]["incident_count"], 2)
@@ -1846,6 +1862,22 @@ if (blank.includes('Incident type')) throw new Error('empty key showed a type he
             headers=API_HEADERS,
         )
         self.assertEqual(places.status_code, 200, places.get_data(as_text=True))
+        approved_places = self.client.post(
+            "/api/v1/ops-room/governorate-ratings",
+            data=json.dumps(
+                {
+                    "reference": "ESS-TRA-SYR-001 Rev 3.1",
+                    "effective_date": "2026-12-20",
+                    "ratings": [
+                        {"governorate": "homs", "rating": "MEDIUM"},
+                        {"governorate": "as-suwayda", "rating": "EXTREME"},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(approved_places.status_code, 200, approved_places.get_data(as_text=True))
         picked = self.client.get("/portal/api/operations").get_json()["area_data"]["syria"]["governorates"]
         self.assertEqual(picked["homs"]["rating"], "MEDIUM")
         self.assertEqual(picked["homs"]["incident_count"], 4)

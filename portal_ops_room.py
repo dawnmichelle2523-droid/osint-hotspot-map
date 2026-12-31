@@ -15,6 +15,7 @@ from typing import Any
 import portal_config
 import portal_library as document_library
 import portal_ops
+import portal_ratings
 import portal_records
 import portal_store
 import syria_governorates
@@ -929,7 +930,10 @@ def merge_content(current: dict[str, Any] | None, payload: dict[str, Any]) -> di
             if area_id == "syria" and "governorates" in posted:
                 combined["governorates"] = _merge_governorate_maps(previous.get("governorates"), posted.get("governorates"))
             cleaned = _clean_area(area_id, combined)
-            content.setdefault("areas", {})[area_id] = _carry_area_extras(previous, posted, cleaned)
+            carried = _carry_area_extras(previous, posted, cleaned)
+            if area_id == "syria":
+                portal_ratings.keep_stored_ratings(carried, previous)
+            content.setdefault("areas", {})[area_id] = carried
     assessments = payload.get("assessments")
     if isinstance(assessments, dict):
         stored = dict(content.get("assessments") or {})
@@ -971,7 +975,9 @@ def ingest_content(payload: dict[str, Any], tenant: str = "emerald") -> dict[str
     if portal_config.get_tenant(slug) is None:
         raise OpsRoomError("Unknown tenant.")
     current = portal_store.get_ops_room_content(slug) or ensure_seeded(slug)
+    portal_ratings.ensure_baseline(slug)
     content = merge_content(current, payload)
+    content = portal_ratings.sync_stored_content(slug, content)
     portal_store.save_ops_room_content(slug, content)
     return content
 
@@ -1313,6 +1319,7 @@ def client_area_picture(tenant: str, area_ids: list[str] | None = None) -> dict[
     snapshot = portal_store.get_ops_snapshot(slug)
     merged = _overlay_snapshot(content, snapshot)
     areas = _ensure_room_areas(merged.get("areas") if isinstance(merged.get("areas"), dict) else {})
+    areas = portal_ratings.apply_areas(areas, slug)
     wanted = [area_id for area_id in (area_ids or []) if area_id]
     return {area_id: areas.get(area_id) or {} for area_id in wanted}
 
@@ -1324,6 +1331,7 @@ def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> di
     merged = _overlay_snapshot(content, snapshot)
     live = _sanitize_live(portal_ops.stored_live_reported_events(limit=80))
     areas = _ensure_room_areas(merged.get("areas") if isinstance(merged.get("areas"), dict) else {})
+    areas = portal_ratings.apply_areas(areas, slug)
     merged["areas"] = areas
     for area_id, area in areas.items():
         if not isinstance(area, dict):
