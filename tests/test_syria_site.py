@@ -166,6 +166,7 @@ class SyriaSiteTests(unittest.TestCase):
         self.assertIn("/static/portal/brand/emerald-georiskglobal-light.webp", html)
         self.assertIn("Powered by", html)
         self.assertIn("/static/emerald-georiskglobal-light-horizontal.png", html)
+        self.assertIn("/static/emerald-georiskglobal-dark-horizontal.png", html)
         self.assertIn("Daily briefs", html)
         self.assertIn("Country Threat and Risk Assessment", html)
         self.assertIn("Governorates", html)

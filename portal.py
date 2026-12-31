@@ -52,11 +52,12 @@ SYRIA_LOGO = "/static/portal/brand/syria/emerald-solutions-syria-logo.png"
 SYRIA_LOGO_DARK = "/static/portal/brand/syria/emerald-solutions-syria-logo-dark.png"
 GEORISK_LOGO = "/static/portal/brand/emerald-georiskglobal-light.webp"
 GEORISK_LOGO_IVORY = "/static/emerald-georiskglobal-light-horizontal.png"
+GEORISK_LOGO_DARK = "/static/emerald-georiskglobal-dark-horizontal.png"
 SYRIA_POWERED_BY = (
     '<div class="syria-powered-by" role="contentinfo">'
     "<span>Powered by</span>"
     f'<img class="powered-by-ivory" src="{GEORISK_LOGO_IVORY}" width="220" height="68" alt="Emerald GeoRiskGlobal">'
-    f'<img class="powered-by-dark" src="{GEORISK_LOGO}" width="220" height="68" alt="">'
+    f'<img class="powered-by-dark" src="{GEORISK_LOGO_DARK}" width="220" height="68" alt="">'
     "</div>"
 )
 

@@ -1877,7 +1877,7 @@
   }
 
   function coverCard(item, clientName) {
-    const brand = syriaSite() ? "/static/portal/brand/syria/emerald-solutions-syria-logo.png" : "/static/emerald-georiskglobal-dark-horizontal.png";
+    const brand = syriaSite() ? "/static/portal/brand/syria/emerald-solutions-syria-logo.png" : "/static/emerald-georiskglobal-light-horizontal.png";
     const brandAlt = syriaSite() ? "Emerald Solutions Syria" : "Emerald GeoRiskGlobal";
     return '<article class="report-cover"><div class="cover-top"><img src="' + brand + '" alt="' + brandAlt + '">' +
       (clientName ? '<span class="wordmark">' + escapeHtml(clientName) + "</span>" : "") +
