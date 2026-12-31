@@ -73,6 +73,28 @@ curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
 
 A Syria-only viewer can open `/syria` and Syria documents. The same account is refused on `/operations`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
 
+### Middle East site
+
+`/middle-east` is a standalone Middle East site. It uses the same operations-room snapshot, desk snapshot, and private library as `/operations`. Uploads to `POST /api/v1/ops-room`, `POST /api/v1/ops-snapshot`, or the private library with `region=Middle East` appear in both places. The Middle East site shows the Middle East picture, Daily, Weekly, Monthly and Country Threat and Risk Assessment tabs, the Middle East headline ticker, the dark live map of security incidents, and the Strait of Hormuz live map. Briefs are grouped by month, including January 2027, and new documents land in the month of their document date. It does not show the country tile grid or other countries.
+
+Emerald staff and Middle East clients sign in with the existing operations-room accounts. Unauthenticated visitors are sent to the existing sign-in page and return to `/middle-east` afterwards. Existing administrator and full viewer accounts can open `/middle-east` automatically. A viewer linked to a client whose areas do not include Middle East cannot open `/middle-east`.
+
+Give a viewer Middle East-only access when creating the account, or afterwards:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/viewers \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"middle-east-viewer@example.com","display_name":"Middle East viewer","scope":"me"}'
+
+curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"scope":"me"}'
+```
+
+A Middle East-only viewer can open `/middle-east` and Middle East documents. The same account is refused on `/operations`, `/syria`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
+
 ### Client operations room
 
 `/operations` is the read-only client operations room. A viewer account lands here after sign-in. Dawn can open it too. The room shows the live map, daily picture, report library, weekly risk assessment, journey check and a request panel. It does not send email, publish to the client library, or create subscribers.

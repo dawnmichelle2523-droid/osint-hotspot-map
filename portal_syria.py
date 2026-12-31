@@ -29,12 +29,9 @@ REPORT_TABS = {
 
 
 def normalize_scope(value: object) -> str:
-    text = str(value or "").strip().lower()
-    if text in {"", "operations", "all", "full", "portfolio"}:
-        return ""
-    if text in {SYRIA_SCOPE, "syria-only", "syria_only"}:
-        return SYRIA_SCOPE
-    raise ValueError("Viewer scope must be syria or left empty for the full operations room.")
+    import portal_middle_east
+
+    return portal_middle_east.normalize_scope(value)
 
 
 def user_scope(user: dict[str, Any] | None) -> str:
@@ -71,6 +68,8 @@ def can_open_syria_site(user: dict[str, Any] | None, tenant: str = "emerald") ->
     if portal_auth.is_admin(user):
         return True
     if not portal_auth.is_viewer(user):
+        return False
+    if portal_auth.is_middle_east_only_viewer(user):
         return False
     client = linked_client(user, tenant)
     if is_syria_only_viewer(user):

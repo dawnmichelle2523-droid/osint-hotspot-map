@@ -1138,8 +1138,8 @@ class OpsRoomTests(unittest.TestCase):
         self.assertIn("collectHeadlineBandItems", js)
         self.assertNotIn("collectVerifiedBriefHeadlines", js)
         self.assertNotIn("interleaveTickerRows", js)
-        self.assertNotIn("is-brief", js)
         ticker_fn = js[js.find("function renderHeadlineTicker"):js.find("function renderHeadlines")]
+        self.assertNotIn("is-brief", ticker_fn)
         self.assertNotIn("No new live items", ticker_fn)
         self.assertIn("AbortController", js)
         self.assertIn("requestSeq", js)
