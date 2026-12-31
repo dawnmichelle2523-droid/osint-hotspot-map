@@ -35,6 +35,7 @@ import portal_ops
 import portal_clients
 import portal_ops_home
 import portal_ops_room
+import portal_ratings
 import portal_proposals
 import portal_records
 import portal_reset
@@ -752,6 +753,48 @@ def api_ops_room_ingest() -> Response:
     except portal_ops_room.OpsRoomError as exc:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
     return jsonify({"ok": True, "tenant": tenant, "updated_at": stored.get("updated_at"), "content": stored})
+
+
+@portal_bp.get("/api/v1/ops-room/governorate-ratings")
+@portal_bp.get("/portal/api/admin/governorate-ratings")
+def api_governorate_ratings() -> Response:
+    actor, error = _api_key_or_admin_or_viewer()
+    if error:
+        return error
+    tenant = (request.args.get("tenant") or (actor or {}).get("tenant") or "emerald").strip().lower()
+    if portal_config.get_tenant(tenant) is None:
+        return jsonify({"ok": False, "message": "Unknown tenant."}), 400
+    try:
+        payload = {
+            "ok": True,
+            "tenant": tenant,
+            "ratings": portal_ratings.current(tenant),
+            "history": portal_ratings.history(tenant, request.args.get("governorate") or ""),
+        }
+    except portal_ratings.RatingError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@portal_bp.post("/api/v1/ops-room/governorate-ratings")
+@portal_bp.put("/api/v1/ops-room/governorate-ratings")
+def api_approve_governorate_ratings() -> Response:
+    denied = _ops_write_actor()
+    if denied:
+        return denied
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"ok": False, "message": "The rating body must be a JSON object."}), 400
+    tenant = (payload.get("tenant") or request.args.get("tenant") or "emerald").strip().lower()
+    if portal_config.get_tenant(tenant) is None:
+        return jsonify({"ok": False, "message": "Unknown tenant."}), 400
+    try:
+        stored = portal_ratings.approve(payload, tenant)
+    except portal_ratings.RatingError as exc:
+        return jsonify({"ok": False, "message": str(exc)}), exc.status
+    return jsonify(stored)
 
 
 def _ops_write_actor() -> Response | None:

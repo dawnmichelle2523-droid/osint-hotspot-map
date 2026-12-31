@@ -121,6 +121,17 @@ curl -X POST https://emerald-georisk.com/api/v1/ops-room \
 
 `mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored room content. Partial updates may include `as_of`, `callout`, `areas`, `assessments`, `schedule`, `alerts`, `reports` or `flash_alerts`. Where a later `/api/v1/ops-snapshot` is newer than the stored room content, the room uses the newer snapshot fields.
 
+Syria governorate ratings change only through an approved assessment revision. Desk snapshots, daily briefs, and ordinary `/api/v1/ops-room` merges can still update incidents, counts and notes, but they cannot raise or lower a governorate rating. File a raise or a lowering with the same API key:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/ops-room/governorate-ratings \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"governorate":"Aleppo","rating":"HIGH","reference":"ESS-TRA-SYR-001 Rev 3.2","effective_date":"2026-12-31"}'
+```
+
+`GET /api/v1/ops-room/governorate-ratings` returns the current approved rating for each governorate, including the assessment reference and date.
+
 The first screen of `/operations` and `/admin/ops` shows a compact executive strip and the country rings. Each tile draws its map silhouette from the vendored boundary files, not from report PDFs, so every area has a map even when no daily brief is filed. Open a country with its ring, or with a deep link such as `/operations#syria` or `/admin/ops#iraq`. Each country view holds the brief subsections, map, journey and site check, flash alerts and reports. Inside a country, the sticky subsection rings keep each item within three taps.
 
 Where the library has no daily brief for an area, the tile shows **Daily brief not yet issued**. If a weekly, monthly, risk assessment or situation report exists, the tile offers that latest report instead. A client home puts the latest daily briefs for that client's areas, plus the client's tagged forecast, in front, each as a one-tap PDF, with the matching country views one tap away.

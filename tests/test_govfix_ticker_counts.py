@@ -134,6 +134,22 @@ class GovfixTickerCountTests(unittest.TestCase):
                 },
             }
         )
+        approved = self.client.post(
+            "/api/v1/ops-room/governorate-ratings",
+            data=json.dumps(
+                {
+                    "reference": "ESS-TRA-SYR-001 Rev 3.0",
+                    "effective_date": "2026-12-21",
+                    "ratings": [
+                        {"governorate": "aleppo", "rating": "MEDIUM"},
+                        {"governorate": "homs", "rating": "HIGH"},
+                    ],
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(approved.status_code, 200, approved.get_data(as_text=True))
         before = self.client.get("/portal/api/operations").get_json()["area_data"]["syria"]
         self._merge(
             {
