@@ -1126,7 +1126,8 @@
     const list = document.getElementById("ops-briefs-list");
     if (back) back.classList.toggle("hidden", !open);
     if (list) list.classList.toggle("hidden", !open);
-    if (!open || state.area !== "dez" || state.countryReport === "risk assessment") opsHideBriefMonthFilter("ops-dez-month-filter");
+    if (!open || state.area !== "syria") opsHideBriefMonthFilter("ops-country-month-filter");
+    if (!open || state.area !== "dez") opsHideBriefMonthFilter("ops-dez-month-filter");
     if (!open || !list) return;
     if (!state.briefDocs) {
       list.innerHTML = "<p>Loading briefs.</p>";
@@ -1163,16 +1164,18 @@
     }).sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
-    if (state.area === "dez" && kind !== "risk assessment" && docs.length) {
+    if (state.area === "syria" || state.area === "dez") {
       opsRenderBriefMonthList(docs, {
-        scope: "dez",
+        scope: state.area === "dez" ? "dez" : "syria",
         kind: kind,
-        selectId: "ops-dez-month",
-        filterId: "ops-dez-month-filter",
+        selectId: state.area === "dez" ? "ops-dez-month" : "ops-country-month",
+        filterId: state.area === "dez" ? "ops-dez-month-filter" : "ops-country-month-filter",
         list: list,
+        includeUpcoming: true,
       });
       return;
     }
+    opsHideBriefMonthFilter("ops-country-month-filter");
     opsHideBriefMonthFilter("ops-dez-month-filter");
     list.innerHTML = docs.length
       ? docs.map(opsBriefRow).join("")
@@ -1194,7 +1197,13 @@
       "</article>";
   }
 
+  function opsBriefMonthsApi() {
+    return window.EmeraldBriefMonths || null;
+  }
+
   function opsMonthHeading(value) {
+    const api = opsBriefMonthsApi();
+    if (api) return api.monthHeading(value);
     const match = /^(\d{4})-(\d{2})$/.exec(String(value || "").slice(0, 7));
     if (!match) return "Date not stated";
     const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -1202,11 +1211,15 @@
   }
 
   function opsBriefMonthKey(item) {
+    const api = opsBriefMonthsApi();
+    if (api) return api.monthKeyFromItem(item);
     const key = String((item && item.document_date) || "").slice(0, 7);
     return /^\d{4}-\d{2}$/.test(key) ? key : "unknown";
   }
 
-  function opsBriefMonthOptions(documents) {
+  function opsBriefMonthOptions(documents, includeUpcoming) {
+    const api = opsBriefMonthsApi();
+    if (api) return api.monthOptions(documents, { includeUpcoming: !!includeUpcoming });
     const counts = {};
     documents.forEach(function (item) {
       const key = opsBriefMonthKey(item);
@@ -1215,8 +1228,16 @@
     const keys = Object.keys(counts).filter(function (key) { return key !== "unknown"; }).sort().reverse();
     if (counts.unknown) keys.push("unknown");
     return keys.map(function (key) {
-      return { key: key, label: opsMonthHeading(key) + " (" + counts[key] + ")" };
+      return { key: key, count: counts[key], label: opsMonthHeading(key) + " (" + counts[key] + ")" };
     });
+  }
+
+  function opsEmptyMonthNote(monthKey, kind) {
+    const api = opsBriefMonthsApi();
+    if (api) return api.emptyMonthNote(monthKey, kind);
+    const label = opsMonthHeading(monthKey);
+    if (kind === "risk assessment") return label + " assessments will appear here once issued.";
+    return label + " briefs will appear here once issued.";
   }
 
   function opsRememberedBriefMonth(scope, kind) {
@@ -1239,11 +1260,15 @@
     catch (err) {}
   }
 
-  function opsChosenBriefMonth(documents, scope, kind) {
-    const options = opsBriefMonthOptions(documents);
+  function opsChosenBriefMonth(documents, scope, kind, includeUpcoming) {
+    const options = opsBriefMonthOptions(documents, includeUpcoming);
     const saved = opsRememberedBriefMonth(scope, kind);
     if (saved === "all") return "all";
     if (saved && options.some(function (item) { return item.key === saved; })) return saved;
+    const api = opsBriefMonthsApi();
+    if (api) return api.defaultMonth(options);
+    const withDocs = options.find(function (item) { return item.key !== "unknown" && item.count > 0; });
+    if (withDocs) return withDocs.key;
     return options.length ? options[0].key : "all";
   }
 
@@ -1252,11 +1277,29 @@
     if (filter) filter.classList.add("hidden");
   }
 
+  function opsPaintBriefMonthDocuments(documents, month, config) {
+    if (month === "all") {
+      const options = opsBriefMonthOptions(documents, config.includeUpcoming);
+      config.list.innerHTML = options.map(function (option) {
+        const rows = documents.filter(function (item) { return opsBriefMonthKey(item) === option.key; });
+        const body = rows.length
+          ? rows.map(opsBriefRow).join("")
+          : "<p>" + escapeHtml(opsEmptyMonthNote(option.key, config.kind)) + "</p>";
+        return '<section class="briefs-month"><h3>' + escapeHtml(opsMonthHeading(option.key)) + "</h3>" + body + "</section>";
+      }).join("") || "<p>No reports in this month.</p>";
+      return;
+    }
+    const visible = documents.filter(function (item) { return opsBriefMonthKey(item) === month; });
+    config.list.innerHTML = visible.length
+      ? visible.map(opsBriefRow).join("")
+      : "<p>" + escapeHtml(opsEmptyMonthNote(month, config.kind)) + "</p>";
+  }
+
   function opsRenderBriefMonthList(documents, config) {
     const filter = document.getElementById(config.filterId);
     const select = document.getElementById(config.selectId);
-    const options = opsBriefMonthOptions(documents);
-    const month = opsChosenBriefMonth(documents, config.scope, config.kind);
+    const options = opsBriefMonthOptions(documents, config.includeUpcoming);
+    const month = opsChosenBriefMonth(documents, config.scope, config.kind, config.includeUpcoming);
     opsRememberBriefMonth(config.scope, config.kind, month);
     opsRememberBriefTab(config.scope, config.kind);
     if (filter && select && options.length) {
@@ -1267,14 +1310,12 @@
         }).join("");
       select.onchange = function () {
         opsRememberBriefMonth(config.scope, config.kind, select.value || "all");
-        const visible = select.value === "all" ? documents : documents.filter(function (item) { return opsBriefMonthKey(item) === select.value; });
-        config.list.innerHTML = visible.map(opsBriefRow).join("");
+        opsPaintBriefMonthDocuments(documents, select.value || "all", config);
       };
     } else if (filter) {
       filter.classList.add("hidden");
     }
-    const visible = month === "all" ? documents : documents.filter(function (item) { return opsBriefMonthKey(item) === month; });
-    config.list.innerHTML = visible.length ? visible.map(opsBriefRow).join("") : "<p>No reports in this month.</p>";
+    opsPaintBriefMonthDocuments(documents, month, config);
   }
 
   function opsGovernoratePins() {
@@ -1382,17 +1423,13 @@
         });
       }
       const docs = byKind[kind] || [];
-      if (!docs.length) {
-        opsHideBriefMonthFilter("ops-governorate-month-filter");
-        briefRoot.innerHTML = "<p>No " + name + " " + kind + " reports have been issued yet.</p>";
-        return;
-      }
       opsRenderBriefMonthList(docs, {
         scope: "syria/" + governorateId,
         kind: kind,
         selectId: "ops-governorate-month",
         filterId: "ops-governorate-month-filter",
         list: briefRoot,
+        includeUpcoming: true,
       });
     }
     const cached = state.govDocs && state.govDocs[governorateId];
