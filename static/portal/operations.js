@@ -222,7 +222,8 @@
     if ($("country-screen")) $("country-screen").classList.toggle("is-briefs", open);
     if ($("briefs-panel")) $("briefs-panel").classList.toggle("hidden", !open);
     if ($("briefs-back")) $("briefs-back").classList.toggle("hidden", !open);
-    if (!open || state.area !== "dez" || state.countryReport === "risk assessment") hideBriefMonthFilter("dez-month-filter");
+    if (!open || state.area !== "syria") hideBriefMonthFilter("country-month-filter");
+    if (!open || state.area !== "dez") hideBriefMonthFilter("dez-month-filter");
     document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
       chip.classList.toggle("is-active", open && chip.dataset.countryReport === state.countryReport);
       chip.textContent = countryReportTabLabel(chip.dataset.countryReport);
@@ -2111,6 +2112,8 @@
         const listing = await response.json();
         if (seq !== state.reportSeq || (state.countryReport || "daily") !== kind || (state.area === "dez" ? "Deir ez-Zor" : areaDisplayName()) !== country) return;
         if (!response.ok || !listing.ok) {
+          hideBriefMonthFilter("country-month-filter");
+          hideBriefMonthFilter("dez-month-filter");
           $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
           return;
         }
@@ -2120,6 +2123,8 @@
       } while (page <= pages);
     } catch (err) {
       if (err && err.name === "AbortError") return;
+      hideBriefMonthFilter("country-month-filter");
+      hideBriefMonthFilter("dez-month-filter");
       $("country-report-list").innerHTML = '<p class="empty">These reports could not be loaded.</p>';
       return;
     }
@@ -2127,22 +2132,24 @@
     documents.sort(function (a, b) {
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
+    if (state.area === "syria" || state.area === "dez") {
+      renderBriefMonthList(documents, {
+        scope: state.area === "dez" ? "dez" : "syria",
+        kind: kind,
+        selectId: state.area === "dez" ? "dez-month" : "country-month",
+        filterId: state.area === "dez" ? "dez-month-filter" : "country-month-filter",
+        list: $("country-report-list"),
+        rowHtml: briefRow,
+        includeUpcoming: true,
+      });
+      return;
+    }
+    hideBriefMonthFilter("country-month-filter");
+    hideBriefMonthFilter("dez-month-filter");
     if (!documents.length) {
       $("country-report-list").innerHTML = '<p class="empty">' + escapeHtml(COUNTRY_REPORT_EMPTY[kind] || "None has been issued yet.") + "</p>";
       return;
     }
-    if (state.area === "dez" && kind !== "risk assessment") {
-      renderBriefMonthList(documents, {
-        scope: "dez",
-        kind: kind,
-        selectId: "dez-month",
-        filterId: "dez-month-filter",
-        list: $("country-report-list"),
-        rowHtml: briefRow,
-      });
-      return;
-    }
-    hideBriefMonthFilter("dez-month-filter");
     $("country-report-list").innerHTML = documents.map(briefRow).join("");
   }
 
@@ -2226,7 +2233,13 @@
     return count == null ? label : label + " - " + count;
   }
 
+  function briefMonthsApi() {
+    return window.EmeraldBriefMonths || null;
+  }
+
   function monthHeading(value) {
+    const api = briefMonthsApi();
+    if (api) return api.monthHeading(value);
     const text = String(value || "").slice(0, 7);
     const match = /^(\d{4})-(\d{2})$/.exec(text);
     if (!match) return "Date not stated";
@@ -2235,11 +2248,15 @@
   }
 
   function briefMonthKey(item) {
+    const api = briefMonthsApi();
+    if (api) return api.monthKeyFromItem(item);
     const key = String((item && item.document_date) || "").slice(0, 7);
     return /^\d{4}-\d{2}$/.test(key) ? key : "unknown";
   }
 
-  function briefMonthOptions(documents) {
+  function briefMonthOptions(documents, includeUpcoming) {
+    const api = briefMonthsApi();
+    if (api) return api.monthOptions(documents, { includeUpcoming: !!includeUpcoming });
     const counts = {};
     documents.forEach(function (item) {
       const key = briefMonthKey(item);
@@ -2248,8 +2265,16 @@
     const keys = Object.keys(counts).filter(function (key) { return key !== "unknown"; }).sort().reverse();
     if (counts.unknown) keys.push("unknown");
     return keys.map(function (key) {
-      return { key: key, label: monthHeading(key) + " (" + counts[key] + ")" };
+      return { key: key, count: counts[key], label: monthHeading(key) + " (" + counts[key] + ")" };
     });
+  }
+
+  function emptyMonthNote(monthKey, kind) {
+    const api = briefMonthsApi();
+    if (api) return api.emptyMonthNote(monthKey, kind);
+    const label = monthHeading(monthKey);
+    if (kind === "risk assessment") return label + " assessments will appear here once issued.";
+    return label + " briefs will appear here once issued.";
   }
 
   function briefStoreKey(scope, kind) {
@@ -2276,11 +2301,15 @@
     catch (err) {}
   }
 
-  function chosenBriefMonth(documents, scope, kind) {
-    const options = briefMonthOptions(documents);
+  function chosenBriefMonth(documents, scope, kind, includeUpcoming) {
+    const options = briefMonthOptions(documents, includeUpcoming);
     const saved = rememberedBriefMonth(scope, kind);
     if (saved === "all") return "all";
     if (saved && options.some(function (item) { return item.key === saved; })) return saved;
+    const api = briefMonthsApi();
+    if (api) return api.defaultMonth(options);
+    const withDocs = options.find(function (item) { return item.key !== "unknown" && item.count > 0; });
+    if (withDocs) return withDocs.key;
     return options.length ? options[0].key : "all";
   }
 
@@ -2288,11 +2317,29 @@
     if ($(filterId)) $(filterId).classList.add("hidden");
   }
 
+  function paintBriefMonthDocuments(documents, month, config) {
+    if (month === "all") {
+      const options = briefMonthOptions(documents, config.includeUpcoming);
+      config.list.innerHTML = options.map(function (option) {
+        const rows = documents.filter(function (item) { return briefMonthKey(item) === option.key; });
+        const body = rows.length
+          ? rows.map(config.rowHtml).join("")
+          : '<p class="empty">' + escapeHtml(emptyMonthNote(option.key, config.kind)) + "</p>";
+        return '<section class="briefs-month"><h3>' + escapeHtml(monthHeading(option.key)) + "</h3>" + body + "</section>";
+      }).join("") || '<p class="empty">No reports in this month.</p>';
+      return;
+    }
+    const visible = documents.filter(function (item) { return briefMonthKey(item) === month; });
+    config.list.innerHTML = visible.length
+      ? visible.map(config.rowHtml).join("")
+      : '<p class="empty">' + escapeHtml(emptyMonthNote(month, config.kind)) + "</p>";
+  }
+
   function renderBriefMonthList(documents, config) {
     const filter = $(config.filterId);
     const select = $(config.selectId);
-    const options = briefMonthOptions(documents);
-    const month = chosenBriefMonth(documents, config.scope, config.kind);
+    const options = briefMonthOptions(documents, config.includeUpcoming);
+    const month = chosenBriefMonth(documents, config.scope, config.kind, config.includeUpcoming);
     rememberBriefMonth(config.scope, config.kind, month);
     rememberBriefTab(config.scope, config.kind);
     if (filter && select && options.length) {
@@ -2303,14 +2350,12 @@
         }).join("");
       select.onchange = function () {
         rememberBriefMonth(config.scope, config.kind, select.value || "all");
-        const visible = select.value === "all" ? documents : documents.filter(function (item) { return briefMonthKey(item) === select.value; });
-        config.list.innerHTML = visible.map(config.rowHtml).join("");
+        paintBriefMonthDocuments(documents, select.value || "all", config);
       };
     } else if (filter) {
       filter.classList.add("hidden");
     }
-    const visible = month === "all" ? documents : documents.filter(function (item) { return briefMonthKey(item) === month; });
-    config.list.innerHTML = visible.length ? visible.map(config.rowHtml).join("") : '<p class="empty">No reports in this month.</p>';
+    paintBriefMonthDocuments(documents, month, config);
   }
 
   function portalUserKey() {
@@ -2428,12 +2473,6 @@
         });
       }
       const documents = loaded[kind] || [];
-      const empty = "No " + governorateReportName(governorateId) + " " + kind + " reports have been issued yet.";
-      if (!documents.length) {
-        hideBriefMonthFilter("governorate-month-filter");
-        root.innerHTML = '<p class="empty">' + escapeHtml(empty) + "</p>";
-        return;
-      }
       renderBriefMonthList(documents, {
         scope: "syria/" + governorateId,
         kind: kind,
@@ -2441,6 +2480,7 @@
         filterId: "governorate-month-filter",
         list: root,
         rowHtml: briefRow,
+        includeUpcoming: true,
       });
     }
     const cached = (state.govDocs && state.govDocs[governorateId]) || readGovDocsCache(governorateId);
