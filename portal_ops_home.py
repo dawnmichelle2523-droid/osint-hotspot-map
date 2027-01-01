@@ -46,6 +46,15 @@ AREA_REPORT_ALIASES = {
     "lebanon": ("lebanon", "lbn"),
     "uganda": ("uganda", "uga", "ug"),
     "kenya": ("kenya", "kenyan", "ke"),
+    "ethiopia": ("ethiopia", "et", "ethiopian", "eth"),
+    "cameroon": ("cameroon", "cm", "cameroonian", "cameroun", "cmr"),
+    "cotedivoire": ("cotedivoire", "ivory coast", "ci", "ivorian", "civ"),
+    "senegal": ("senegal", "sn", "senegalese", "sénégal", "sen"),
+    "madagascar": ("madagascar", "mg", "malagasy", "mdg"),
+    "egypt": ("egypt", "eg", "egyptian", "egy"),
+    "nigeria": ("nigeria", "ng", "nigerian", "nga"),
+    "benin": ("benin", "bj", "beninese", "bénin", "ben"),
+    "rwanda": ("rwanda", "rw", "rwandan", "rwandese", "rwa"),
     "hormuz": ("strait of hormuz", "hormuz", "persian gulf", "gulf of oman"),
 }
 

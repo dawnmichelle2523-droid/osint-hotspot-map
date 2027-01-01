@@ -30,6 +30,15 @@ AREAS = {
     "cuba": {"countries": ["CUB"], "focus": ["CUB"], "pad": 0.8},
     "lebanon": {"countries": ["LBN"], "focus": ["LBN"], "pad": 0.35},
     "uganda": {"countries": ["UGA"], "focus": ["UGA"], "pad": 1.1},
+    "ethiopia": {'countries': ['ETH'], 'focus': ['ETH'], 'pad': 1.1},
+    "cameroon": {'countries': ['CMR'], 'focus': ['CMR'], 'pad': 1.1},
+    "cotedivoire": {'countries': ['CIV'], 'focus': ['CIV'], 'pad': 1.1},
+    "senegal": {'countries': ['SEN'], 'focus': ['SEN'], 'pad': 1.1},
+    "madagascar": {'countries': ['MDG'], 'focus': ['MDG'], 'pad': 1.1},
+    "egypt": {'countries': ['EGY'], 'focus': ['EGY'], 'pad': 1.1},
+    "nigeria": {'countries': ['NGA'], 'focus': ['NGA'], 'pad': 1.1},
+    "benin": {'countries': ['BEN'], 'focus': ['BEN'], 'pad': 1.1},
+    "rwanda": {'countries': ['RWA'], 'focus': ['RWA'], 'pad': 0.35},
     "hormuz": {
         "countries": ["IRN", "OMN", "ARE"],
         "focus": ["IRN", "OMN", "ARE"],
@@ -39,6 +48,14 @@ AREAS = {
 }
 
 NEIGHBOURS = {
+    "ETH": ['ERI', 'DJI', 'SOM', 'KEN', 'SSD', 'SDN'],
+    "CMR": ['NGA', 'TCD', 'CAF', 'COG', 'GAB', 'GNQ'],
+    "SEN": ['MRT', 'MLI', 'GIN', 'GNB', 'GMB'],
+    "MDG": [],
+    "EGY": ['LBY', 'SDN', 'ISR', 'PSE', 'SAU', 'JOR'],
+    "NGA": ['BEN', 'NER', 'TCD', 'CMR'],
+    "BEN": ['TGO', 'BFA', 'NER', 'NGA'],
+    "RWA": ['UGA', 'TZA', 'BDI', 'COD'],
     "SYR": ["TUR", "IRQ", "JOR", "LBN", "ISR"],
     "IRQ": ["SYR", "TUR", "IRN", "KWT", "SAU", "JOR"],
     "SDN": ["SSD", "EGY", "TCD", "ETH", "ERI", "LBY", "CAF"],

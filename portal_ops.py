@@ -34,6 +34,15 @@ AREAS: tuple[tuple[str, str], ...] = (
     ("lebanon", "Lebanon"),
     ("uganda", "Uganda"),
     ("kenya", "Kenya"),
+    ("ethiopia", "Ethiopia"),
+    ("cameroon", "Cameroon"),
+    ("cotedivoire", "Ivory Coast"),
+    ("senegal", "Senegal"),
+    ("madagascar", "Madagascar"),
+    ("egypt", "Egypt"),
+    ("nigeria", "Nigeria"),
+    ("benin", "Benin"),
+    ("rwanda", "Rwanda"),
     ("hormuz", "Strait of Hormuz"),
 )
 AREA_IDS = tuple(item[0] for item in AREAS)
@@ -60,6 +69,42 @@ AREA_ALIASES = {
     "kenya": "kenya",
     "kenyan": "kenya",
     "ke": "kenya",
+    "ethiopia": "ethiopia",
+    "et": "ethiopia",
+    "ethiopian": "ethiopia",
+    "cameroon": "cameroon",
+    "cm": "cameroon",
+    "cameroonian": "cameroon",
+    "cameroun": "cameroon",
+    "cotedivoire": "cotedivoire",
+    "ivory coast": "cotedivoire",
+    "ci": "cotedivoire",
+    "côte d'ivoire": "cotedivoire",
+    "côte d’ivoire": "cotedivoire",
+    "cote d'ivoire": "cotedivoire",
+    "cote divoire": "cotedivoire",
+    "ivorian": "cotedivoire",
+    "senegal": "senegal",
+    "sn": "senegal",
+    "senegalese": "senegal",
+    "sénégal": "senegal",
+    "madagascar": "madagascar",
+    "mg": "madagascar",
+    "malagasy": "madagascar",
+    "egypt": "egypt",
+    "eg": "egypt",
+    "egyptian": "egypt",
+    "nigeria": "nigeria",
+    "ng": "nigeria",
+    "nigerian": "nigeria",
+    "benin": "benin",
+    "bj": "benin",
+    "beninese": "benin",
+    "bénin": "benin",
+    "rwanda": "rwanda",
+    "rw": "rwanda",
+    "rwandan": "rwanda",
+    "rwandese": "rwanda",
     "hormuz": "hormuz",
     "strait of hormuz": "hormuz",
     "strait of hormuz / gulf": "hormuz",
@@ -70,6 +115,15 @@ AREA_ALIASES = {
 DEFAULT_AREA_RATINGS = {
     "uganda": "MEDIUM",
     "kenya": "HIGH",
+    "ethiopia": "HIGH",
+    "cameroon": "HIGH",
+    "cotedivoire": "MEDIUM",
+    "senegal": "LOW",
+    "madagascar": "MEDIUM",
+    "egypt": "MEDIUM",
+    "nigeria": "HIGH",
+    "benin": "MEDIUM",
+    "rwanda": "LOW",
 }
 
 
@@ -760,6 +814,33 @@ GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
         "samburu", "laikipia", "bungoma", "machakos", "elwak", "liboi",
         "hulugho", "north rift", "boni",
     )),
+    ("ethiopia", (
+        "ethiopia", "ethiopian", "addis ababa", "tigray", "mekelle", "amhara", "oromia", "bahir dar", "gondar", "metema",
+    )),
+    ("cameroon", (
+        "cameroon", "cameroonian", "cameroun", "yaoundé", "yaounde", "douala", "bamenda", "buea", "maroua", "garoua", "limbé",
+    )),
+    ("cotedivoire", (
+        "ivory coast", "côte d'ivoire", "côte d’ivoire", "cote d'ivoire", "cote d’ivoire", "cote divoire", "ivorian", "abidjan", "yamoussoukro", "bouaké", "bouake", "korhogo", "ferkessédougou",
+    )),
+    ("senegal", (
+        "senegal", "senegalese", "sénégal", "dakar", "thiès", "thies", "ziguinchor", "casamance", "saint-louis senegal", "kaolack",
+    )),
+    ("madagascar", (
+        "madagascar", "malagasy", "antananarivo", "toamasina", "mahajanga", "antsirabe", "toliara", "taolagnaro",
+    )),
+    ("egypt", (
+        "egypt", "egyptian", "cairo", "alexandria", "giza", "luxor", "aswan", "north sinai", "south sinai", "sinai", "sharm el-sheikh", "hurghada", "suez",
+    )),
+    ("nigeria", (
+        "nigeria", "nigerian", "lagos", "abuja", "kano", "maiduguri", "borno", "zamfara", "katsina", "kaduna", "sokoto", "benin city", "port harcourt", "ibadan",
+    )),
+    ("benin", (
+        "benin", "beninese", "bénin", "cotonou", "parakou", "kandi", "porto-novo", "natitingou", "alibori",
+    )),
+    ("rwanda", (
+        "rwanda", "rwandan", "rwandese", "kigali", "rubavu", "gisenyi", "rusizi", "ruhengeri", "musanze", "huye", "nyaruguru",
+    )),
     ("hormuz", (
         "hormuz", "strait of hormuz", "persian gulf", "arabian gulf", "gulf of oman",
     )),
@@ -771,7 +852,7 @@ GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
 )
 SOMALIA_TOKENS = ("somalia", "somali", "mogadishu", "hargeisa", "puntland", "kismayo")
-PRIMARY_AREA_ORDER = ("dez", "cuba", "lebanon", "uganda", "kenya", "iraq", "sudan", "mali", "saudi", "syria", "hormuz", "me")
+PRIMARY_AREA_ORDER = ("dez", "cuba", "lebanon", "uganda", "kenya", "iraq", "sudan", "mali", "saudi", "syria", "hormuz", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "me")
 LIVE_CACHE_TTL = 15.0
 _LIVE_LOCK = threading.Lock()
 _LIVE_CACHE: dict[str, Any] = {"at": 0.0, "limit": 0, "payload": None}
@@ -823,6 +904,21 @@ def _match_geography(haystack: str) -> list[str]:
             continue
         if any(_has_phrase(haystack, phrase) for phrase in phrases):
             areas.append(area_id)
+    # Avoid confusing Nigeria's Benin City, Niger River and Niger Delta with neighbouring countries.
+    if "benin" in areas:
+        reduced = haystack
+        for token in ("benin city", "bight of benin"):
+            reduced = reduced.replace(token, " ")
+        if not any(_has_phrase(reduced, phrase) for phrase in places["benin"]):
+            areas = [a for a in areas if a != "benin"]
+            if "benin city" in haystack and "nigeria" not in areas:
+                areas.append("nigeria")
+    if "cotedivoire" in areas and "mali" in areas:
+        # Each Ivorian live item appears on one page only. Cross-border items that
+        # also name Mali remain on the existing joint Mali and Côte d'Ivoire page.
+        cross_border = any(_has_phrase(haystack, token) for token in ("mali", "malian", "bamako", "sikasso", "zegoua", "zégoua"))
+        drop = "cotedivoire" if cross_border else "mali"
+        areas = [a for a in areas if a != drop]
     if "kenya" in areas:
         kenya_named = _has_phrase(haystack, "kenya") or _has_phrase(haystack, "kenyan")
         neighbour = any(_has_phrase(haystack, token) for token in ("somalia", "somali", "ethiopia", "ethiopian", "uganda", "ugandan"))
@@ -891,7 +987,12 @@ def _country_fallback_areas(event: dict[str, Any]) -> list[str]:
     if country in {"saudi arabia", "saudi", "saudi & yemen", "saudi and yemen"}:
         areas.extend(["saudi", "me"])
     if country in MALI_COUNTRIES:
-        areas.append("mali")
+        if country == "mali":
+            areas.append("mali")
+        elif any(_has_phrase(haystack, token) for token in ("mali", "malian", "bamako", "sikasso")):
+            areas.append("mali")
+        else:
+            areas.append("cotedivoire")
     if country == "cuba":
         areas.append("cuba")
     if country == "lebanon":
@@ -900,6 +1001,22 @@ def _country_fallback_areas(event: dict[str, Any]) -> list[str]:
         areas.append("uganda")
     if country in {"kenya", "ke", "kenyan"}:
         areas.append("kenya")
+    if country in {'et', 'ethiopia', 'eth', 'ethiopian'}:
+        areas.append("ethiopia")
+    if country in {'cmr', 'cameroun', 'cameroonian', 'cm', 'cameroon'}:
+        areas.append("cameroon")
+    if country in {'sénégal', 'senegal', 'sn', 'senegalese', 'sen'}:
+        areas.append("senegal")
+    if country in {'mdg', 'mg', 'madagascar', 'malagasy'}:
+        areas.append("madagascar")
+    if country in {'egy', 'egyptian', 'egypt', 'eg'}:
+        areas.append("egypt")
+    if country in {'nigerian', 'ng', 'nga', 'nigeria'}:
+        areas.append("nigeria")
+    if country in {'benin', 'bj', 'bénin', 'beninese', 'ben'}:
+        areas.append("benin")
+    if country in {'rwa', 'rwandese', 'rw', 'rwandan', 'rwanda'}:
+        areas.append("rwanda")
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
     return _unique_areas(areas)
@@ -1068,6 +1185,27 @@ def kenya_live_precision(event: dict[str, Any]) -> str:
     return labelled
 
 
+NEW_COUNTRY_BOUNDS = {
+    "ethiopia": (3.2, 15.1, 32.8, 48.2),
+    "cameroon": (1.5, 13.3, 8.3, 16.4),
+    "cotedivoire": (4.1, 11.0, -8.8, -2.3),
+    "senegal": (12.1, 16.9, -17.8, -11.1),
+    "madagascar": (-25.8, -11.7, 43.0, 50.7),
+    "egypt": (21.8, 31.9, 24.5, 37.1),
+    "nigeria": (4.0, 14.1, 2.5, 14.9),
+    "benin": (6.0, 12.6, 0.6, 4.0),
+    "rwanda": (-3.1, -0.9, 28.6, 31.1),
+}
+
+
+def new_country_coordinates_ok(area_id: str, point: tuple[float, float] | None) -> bool:
+    if point is None or area_id not in NEW_COUNTRY_BOUNDS:
+        return True
+    south, north, west, east = NEW_COUNTRY_BOUNDS[area_id]
+    lat, lng = point
+    return south <= lat <= north and west <= lng <= east
+
+
 def _feature_point(feature: dict[str, Any]) -> tuple[float, float] | None:
     geometry = feature.get("geometry") or {}
     coords = geometry.get("coordinates")
@@ -1196,6 +1334,12 @@ def _build_live_reported_events(limit: int = 40, payload: dict[str, Any] | None 
             areas = [area_id for area_id in areas if area_id != "uganda"]
         if "kenya" in areas and not _kenya_coordinates_ok(point) and not _keep_area_despite_coordinates(props, "kenya"):
             areas = [area_id for area_id in areas if area_id != "kenya"]
+        areas = [
+            area_id for area_id in areas
+            if area_id not in NEW_COUNTRY_BOUNDS
+            or new_country_coordinates_ok(area_id, point)
+            or _keep_area_despite_coordinates(props, area_id)
+        ]
         if not areas:
             continue
         title = _text(props.get("title") or props.get("summary"), 240)
