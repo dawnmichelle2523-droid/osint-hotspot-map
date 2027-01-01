@@ -973,6 +973,7 @@
     fit();
     setTimeout(fit, 80);
     setTimeout(fit, 320);
+    if (window.EmeraldIraqLayers) window.EmeraldIraqLayers.sync(map, id, iraqSite() || state.area === "iraq");
   }
   function fillCategories() {
     const select = $("map-category");

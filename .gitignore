@@ -11,7 +11,9 @@ news_stream_cache.json
 data_snapshot_cache.json
 country_assets_cache.json
 country_calendar_cache.json
-data/
+data/*
+!data/iraq-layers/
+!data/iraq-layers/**
 checkins.db
 checkins.db-wal
 checkins.db-shm
