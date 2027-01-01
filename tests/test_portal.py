@@ -87,6 +87,7 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         html = page.get_data(as_text=True)
         self.assertIn("Coming soon - 2027", html)
+        self.assertIn("Risk Intelligence", html)
         self.assertIn("Staff and client sign-in", html)
         self.assertNotIn("/portal/login?next=", page.headers.get("Location", ""))
 

@@ -17,10 +17,10 @@ import portal_auth
 
 PUBLIC_DIR_PREFIX = "/static/public/"
 PUBLIC_PATHS = {"/", "/sitemap.xml"}
-COMING_SOON_TITLE = "Emerald GeoRiskGlobal - Coming soon"
+COMING_SOON_TITLE = "Emerald Solutions Group - Emerald GeoRiskGlobal Risk Intelligence - Coming soon"
 COMING_SOON_DESCRIPTION = (
-    "Emerald GeoRiskGlobal is Emerald Solutions Group's risk intelligence platform. "
-    "Coming soon in 2027."
+    "Risk intelligence with a real human analyst behind every brief. "
+    "Emerald GeoRiskGlobal is coming soon in 2027."
 )
 SHARE_IMAGE = "https://emerald-georisk.com/static/public/share.png"
 
@@ -95,7 +95,7 @@ def render_public_page(
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://emerald-georisk.com/">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Emerald GeoRiskGlobal">
+  <meta property="og:site_name" content="Emerald Solutions Group">
   <meta property="og:title" content="{safe_title}">
   <meta property="og:description" content="{safe_description}">
   <meta property="og:url" content="https://emerald-georisk.com/">
@@ -104,9 +104,9 @@ def render_public_page(
   <meta name="twitter:title" content="{safe_title}">
   <meta name="twitter:description" content="{safe_description}">
   <meta name="twitter:image" content="{SHARE_IMAGE}">
-  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
-  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
-  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
+  <link rel="icon" href="/static/public/brand/favicon.ico?v=1" sizes="any">
+  <link rel="icon" type="image/png" href="/static/public/brand/favicon-32x32.png?v=1">
+  <link rel="apple-touch-icon" href="/static/public/brand/apple-touch-icon.png?v=1">
   <link rel="preload" href="/static/portal/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/portal/fonts/playfair-display-latin-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/public/public.css">
@@ -114,15 +114,25 @@ def render_public_page(
 <body class="public-site">
   <a class="public-skip" href="#public-main">Skip to content</a>
   <header class="public-header">
-    <img class="public-logo" src="/static/portal/brand/emerald-georiskglobal-light.webp" width="360" height="111" alt="Emerald GeoRiskGlobal">
-    <p class="public-company">Emerald Solutions Group</p>
+    <div class="public-brand">
+      <img class="public-logo" src="/static/public/brand/esg-logo-light.png" width="1707" height="460" alt="Emerald Solutions Group">
+      <div class="public-powered">
+        <span>Powered by</span>
+        <img src="/static/emerald-georiskglobal-light-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">
+      </div>
+    </div>
   </header>
   <main id="public-main" class="public-main">
     {body}
   </main>
   <footer class="public-footer">
-    <img class="public-logo-dark" src="/static/emerald-georiskglobal-dark-horizontal.png" width="360" height="111" alt="Emerald GeoRiskGlobal">
-    <p>Emerald Solutions Group</p>
+    <div class="public-brand">
+      <img class="public-logo-dark" src="/static/public/brand/esg-logo-dark.png" width="1707" height="460" alt="Emerald Solutions Group">
+      <div class="public-powered">
+        <span>Powered by</span>
+        <img src="/static/emerald-georiskglobal-dark-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">
+      </div>
+    </div>
     <p><a href="mailto:riskdesk@emerald-georisk.com">riskdesk@emerald-georisk.com</a></p>
     <p>{_bridge_markup(user)}</p>
   </footer>
@@ -140,8 +150,9 @@ def coming_soon_body() -> str:
     <section class="public-hero">
       <div class="public-hero-copy">
         <p class="public-kicker">Coming soon - 2027</p>
-        <h1>Emerald GeoRiskGlobal</h1>
-        <p class="public-lead">Emerald GeoRiskGlobal is Emerald Solutions Group's own risk intelligence platform. The team has been working behind the scenes, and the platform is coming soon in 2027.</p>
+        <h1>Risk Intelligence</h1>
+        <p class="public-strap">Risk intelligence with a real human analyst behind every brief</p>
+        <p class="public-lead">Emerald GeoRiskGlobal is Emerald Solutions Group's own Risk Intelligence platform. The team has been working behind the scenes, and the platform is coming soon in 2027.</p>
         <p>It is being prepared for daily, weekly and monthly security briefs, country threat and risk assessments, a live incident map, and journey and crisis management support, aligned with ISO 31000 and ISO 31030.</p>
         <p class="public-actions">
           <a class="public-button" href="mailto:riskdesk@emerald-georisk.com?subject=Emerald%20GeoRiskGlobal%20-%20Register%20interest">Register interest</a>
@@ -164,6 +175,10 @@ def coming_soon_body() -> str:
           <circle cx="176" cy="188" r="2.5" fill="#C6A15B"></circle>
         </svg>
       </div>
+    </section>
+    <section class="public-analyst" aria-label="Human analysts">
+      <h2>A real human analyst</h2>
+      <p>Every brief and every threat and risk assessment is researched, written and checked by experienced, qualified security risk analysts. They are SRMC-qualified, they work to ISO 31000 and ISO 31030, and they know the ground. Technology is used to speed the work. It does not replace the analyst.</p>
     </section>
     <section class="public-notes" aria-label="Platform notes">
       <article>
