@@ -1,0 +1,28 @@
+.israel-area-label{
+  background:rgba(7,20,15,.88);
+  border:1px solid #F5F7F5;
+  color:#F5F7F5;
+  font:650 12px Inter, "Noto Sans", sans-serif;
+  padding:2px 6px;
+  border-radius:2px;
+  box-shadow:none;
+}
+.israel-area-label.extreme{
+  background:#000;
+  border-color:#F5F7F5;
+  color:#F5F7F5;
+  font-size:13px;
+  font-weight:700;
+}
+.leaflet-tooltip-pane .israel-area-label::before{display:none}
+.gauge .gauge-flag{
+  width:28px;
+  height:20px;
+  object-fit:cover;
+  border:1px solid rgba(243,247,245,.35);
+  border-radius:2px;
+  background:#07140F;
+}
+.gauge.has-flag{grid-template-columns:28px 46px 1fr}
+.gauge .rating{display:inline-block;width:auto}
+.leaflet-container{background:#07140F}

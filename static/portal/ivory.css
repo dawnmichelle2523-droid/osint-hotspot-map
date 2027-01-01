@@ -551,6 +551,12 @@ body.ops-body,body.ops-room{
 .ops-shell[data-country="kenya"] #ops-map{height:68vh!important;min-height:560px!important}
 #country-screen .mapframe{height:520px;min-height:420px;flex:none}
 #country-screen.is-section-focus[data-focus="map"] .mapframe{height:62vh;min-height:420px}
+#country-screen[data-area="israel"] .mapframe,
+#country-screen.is-section-focus[data-focus="map"][data-area="israel"] .mapframe{height:860px;min-height:760px}
+@media (max-width:860px){
+  #country-screen[data-area="israel"] .mapframe,
+  #country-screen.is-section-focus[data-focus="map"][data-area="israel"] .mapframe{height:640px;min-height:560px}
+}
 .tint-numbers,.panel-risk.tint-numbers,.vitals.tint-numbers{
   background:#0b3b2d;color:#f6f3ec;border-color:#0b3b2d;
 }
@@ -847,4 +853,7 @@ html,body.ops-body,body.ops-room{height:auto;min-height:100%}
 .ops-shell[data-country="rwanda"] #ops-map,
 .ops-shell[data-country="ukraine"] #ops-map,
 .ops-shell[data-country="iran"] #ops-map,
-.ops-shell[data-country="israel"] #ops-map{height:68vh!important;min-height:560px!important}
+.ops-shell[data-country="israel"] #ops-map{height:860px!important;min-height:760px!important}
+@media (max-width:860px){
+  .ops-shell[data-country="israel"] #ops-map{height:640px!important;min-height:560px!important}
+}

@@ -23,7 +23,7 @@
     rwanda: [[-3.0, 28.7], [-1.0, 31.0]],
     ukraine: [[44.2, 22.1], [52.4, 40.3]],
     iran: [[25.1, 44.1], [39.7, 63.3]],
-    israel: [[29.5, 34.25], [33.3, 35.85]],
+    israel: [[29.48, 34.18], [33.34, 35.92]],
   };
   const RATING_SCORE = {
     low: 18,
@@ -180,6 +180,11 @@
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
 
+  function mapFitOptions(area) {
+    if (area === "israel") return { padding: [8, 8], maxZoom: 8 };
+    return { padding: [18, 18], maxZoom: area === "all" ? 5 : 8 };
+  }
+
   function areaIds() {
     if (state.area === "all") return ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "ukraine", "iran", "israel"];
     return [state.area];
@@ -227,8 +232,12 @@
       const level = canonicalRating(area.rating || rating);
       const score = ratingScore(area.rating || rating);
       const labelColour = RING_TEXT[level] || "#F4FFF9";
+      const code = TILE_FLAGS[id];
+      const flag = code
+        ? '<img class="gauge-flag" src="/static/portal/flags/' + code + '.webp" alt="">'
+        : "";
       return (
-        '<article class="gauge' + (level === "EXTREME" ? " extreme" : "") + '">' + gaugeSvg(score, level || rating) +
+        '<article class="gauge' + (level === "EXTREME" ? " extreme" : "") + (flag ? " has-flag" : "") + '">' + flag + gaugeSvg(score, level || rating) +
         '<div><p class="area">' + escapeHtml(area.name || id) + '</p>' +
         '<p class="rating ' + escapeHtml(level) + '" style="color:' + labelColour + '">' + escapeHtml(level || rating) + "</p></div></article>"
       );
@@ -537,10 +546,14 @@
     state.map = L.map("ops-map", { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
+      keepBuffer: 6,
+      updateWhenIdle: false,
       attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(state.map);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16,
+      keepBuffer: 6,
+      updateWhenIdle: false,
       attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(state.map);
     state.verifiedLayer = L.layerGroup().addTo(state.map);
@@ -549,9 +562,10 @@
     const node = document.getElementById("ops-map");
     const refresh = function () {
       if (!state.map || !node || !node.offsetHeight) return;
-      state.map.invalidateSize();
+      state.map.invalidateSize({ pan: false });
       const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
-      state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      state.map.fitBounds(bounds, mapFitOptions(state.area));
+      state.map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
     };
     if (node && typeof ResizeObserver !== "undefined") new ResizeObserver(refresh).observe(node);
     window.addEventListener("resize", refresh);
@@ -622,10 +636,16 @@
     els.caption.textContent = "Verified desk pins and unverified reported events. Live reported events in view: " + liveCount + ". Positions are approximate.";
     const fit = () => {
       if (!state.map) return;
-      state.map.invalidateSize();
-      state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      state.map.invalidateSize({ pan: false });
+      state.map.fitBounds(bounds, mapFitOptions(state.area));
+      state.map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
     };
     fit();
+    window.EmeraldIsraelRatings = function () { return areaData("israel").ratings || []; };
+    if (window.EmeraldIsraelLayers) window.EmeraldIsraelLayers.sync(state.map, state.area === "israel");
+    if (state.area === "israel" && els.caption) {
+      els.caption.textContent = "Verified desk pins and unverified reported events. Live reported events in view: " + liveCount + ". Positions are approximate. Gaza and West Bank boundaries from geoBoundaries CC BY 4.0.";
+    }
     setTimeout(fit, 80);
     setTimeout(fit, 300);
     setTimeout(fit, 700);
@@ -1010,17 +1030,20 @@
     renderFlashAndJourney();
     if (state.map) {
       setTimeout(function () {
-        state.map.invalidateSize();
+        state.map.invalidateSize({ pan: false });
         const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
-        state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+        state.map.fitBounds(bounds, mapFitOptions(state.area));
+        state.map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
       }, 80);
     }
     const mapPanel = document.getElementById("section-map");
     if (focus === "map" && state.map) {
       setTimeout(function () {
-        state.map.invalidateSize();
+        state.map.invalidateSize({ pan: false });
         const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
-        state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: 8 });
+        state.map.fitBounds(bounds, mapFitOptions(state.area));
+        state.map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
+        if (window.EmeraldIsraelLayers) window.EmeraldIsraelLayers.sync(state.map, state.area === "israel");
       }, 40);
     }
     if (mapPanel && focus === "map") mapPanel.scrollIntoView({ block: "start" });
