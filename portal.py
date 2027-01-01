@@ -674,7 +674,8 @@ def is_portal_request_path(path: str, host: str | None = None) -> bool:
     if value.startswith("/portal") or value.startswith("/api/v1/"):
         return True
     if (
-        value in {"/emerald", "/admin", "/operations", "/syria", "/middle-east", "/ksa", "/saudi-arabia", "/iraq", "/republic-of-iraq", "/sudan", "/republic-of-sudan", "/kenya", "/republic-of-kenya"}
+        value in {"/emerald", "/admin", "/operations", "/syria", "/middle-east", "/ksa", "/saudi-arabia", "/iraq", "/republic-of-iraq", "/sudan", "/republic-of-sudan", "/kenya", "/republic-of-kenya", "/geopolitical-news"}
+        or value.startswith("/geopolitical-news/")
         or value.startswith("/emerald/")
         or value.startswith("/admin/")
         or value.startswith("/operations/")
@@ -1075,6 +1076,120 @@ def _kenya_page_or_login(next_path: str, template: str) -> Response:
 def _kenya_site_request() -> bool:
     path = request.path or ""
     return path == "/kenya" or path.startswith("/kenya/")
+
+
+def _geopolitical_site() -> str:
+    tenant = _host_tenant()
+    if tenant and tenant.get("slug") == "emerald":
+        return "emerald"
+    return "georisk"
+
+
+def _geopolitical_actor() -> tuple[dict | None, Response | None]:
+    user = portal_auth.current_user()
+    if user is not None and (portal_auth.is_admin(user) or portal_auth.is_viewer(user)):
+        return user, None
+    if _geopolitical_site() == "georisk":
+        import preview_lock
+
+        if preview_lock.lock_enabled() and preview_lock._authorized():
+            return {"id": "preview", "role": "viewer", "tenant": "emerald"}, None
+    if request.path.startswith("/geopolitical-news/api/") or request.path.endswith("/file"):
+        return None, (jsonify({"ok": False, "message": "Sign in is required."}), 401)
+    nxt = request.path or "/geopolitical-news"
+    if request.query_string:
+        nxt += "?" + request.query_string.decode("utf-8", "replace")
+    if _geopolitical_site() == "georisk":
+        import preview_lock
+
+        if preview_lock.lock_enabled():
+            return None, redirect("/login?next=" + quote(nxt, safe="/?=&"))
+    return None, _login_redirect(nxt)
+
+
+def _geopolitical_tenants(user: dict | None) -> list[str]:
+    tenants = ["emerald", "georiskglobal"]
+    slug = str((user or {}).get("tenant") or "").strip().lower()
+    if slug and slug not in tenants:
+        tenants.append(slug)
+    return tenants
+
+
+@portal_bp.get("/geopolitical-news")
+@portal_bp.get("/geopolitical-news/")
+def geopolitical_news_page() -> Response:
+    _user, error = _geopolitical_actor()
+    if error:
+        return error
+    path = PAGES / "geopolitical-news.html"
+    # The page lives with the other static files, not in the portal template folder.
+    static_path = Path(__file__).resolve().parent / "static" / "geopolitical-news.html"
+    markup = static_path.read_text(encoding="utf-8") if static_path.is_file() else path.read_text(encoding="utf-8")
+    markup = markup.replace('data-site="SITE_KIND"', 'data-site="' + _geopolitical_site() + '"', 1)
+    response = Response(markup, mimetype="text/html; charset=utf-8")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    return response
+
+
+@portal_bp.get("/geopolitical-news/api/headlines")
+def geopolitical_news_headlines() -> Response:
+    _user, error = _geopolitical_actor()
+    if error:
+        return error
+    import geopolitical_news
+
+    payload = geopolitical_news.headline_payload(
+        request.args.get("region") or "",
+        request.args.get("country") or "",
+    )
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    return response
+
+
+@portal_bp.get("/geopolitical-news/api/reports")
+def geopolitical_news_reports() -> Response:
+    user, error = _geopolitical_actor()
+    if error:
+        return error
+    import geopolitical_news
+
+    documents = []
+    seen = set()
+    for tenant in _geopolitical_tenants(user):
+        for item in geopolitical_news.list_reports(
+            tenant,
+            doc_type=request.args.get("type") or request.args.get("doc_type") or "",
+            month=request.args.get("month") or "",
+        ):
+            if item.get("id") in seen:
+                continue
+            seen.add(item.get("id"))
+            documents.append(item)
+    documents.sort(key=lambda item: str(item.get("document_date") or ""), reverse=True)
+    response = jsonify({"ok": True, "documents": documents, "count": len(documents), "empty": not documents})
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    return response
+
+
+@portal_bp.get("/geopolitical-news/library/<document_id>/file")
+def geopolitical_news_file(document_id: str) -> Response:
+    user, error = _geopolitical_actor()
+    if error:
+        return error
+    import geopolitical_news
+
+    document = None
+    for tenant in _geopolitical_tenants(user):
+        document = geopolitical_news.report_document(document_id, tenant)
+        if document is not None:
+            break
+    if document is None:
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    return _library_file_response_for_operations(document_id)
 
 
 @portal_bp.get("/operations")
