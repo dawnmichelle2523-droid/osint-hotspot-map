@@ -21,6 +21,7 @@ IRAQ_SITE_PREFIX = "/iraq"
 IRAQ_REGION_NAMES = ("Iraq",)
 REPORT_TABS = {
     "daily": "daily",
+    "flash": "flash",
     "weekly": "weekly",
     "monthly": "monthly",
     "tra": "risk assessment",

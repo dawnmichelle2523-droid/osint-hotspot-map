@@ -29,6 +29,7 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 DOC_TYPE_LABELS = {
     "daily": "Daily brief",
+    "flash": "Flash report",
     "weekly": "Weekly brief",
     "monthly": "Monthly brief",
     "risk assessment": "Risk assessment",
@@ -41,6 +42,9 @@ DOC_TYPE_LABELS = {
 DOC_TYPE_ALIASES = {
     "daily": "daily",
     "daily brief": "daily",
+    "flash": "flash",
+    "flash report": "flash",
+    "flash reports": "flash",
     "weekly": "weekly",
     "weekly brief": "weekly",
     "monthly": "monthly",
@@ -209,7 +213,7 @@ def parse_metadata(raw: dict[str, Any] | None, *, tenant: str) -> dict[str, Any]
         raise LibraryError("A known region is required.")
     doc_type = normalize_doc_type(payload.get("doc_type") or payload.get("type") or payload.get("document_type"))
     if not doc_type:
-        raise LibraryError("Document type must be daily, weekly, monthly, risk assessment, forecast, proposal, rfq, or other.")
+        raise LibraryError("Document type must be daily, flash, weekly, monthly, risk assessment, forecast, situation report, proposal, rfq, or other.")
     document_date = normalize_date(payload.get("document_date") or payload.get("date") or payload.get("report_date"))
     if not document_date:
         raise LibraryError("Document date must be YYYY-MM-DD.")

@@ -20,6 +20,7 @@ SYRIA_AREA_IDS = ("syria", "dez")
 SYRIA_SITE_PREFIX = "/syria"
 REPORT_TABS = {
     "daily": "daily",
+    "flash": "flash",
     "weekly": "weekly",
     "monthly": "monthly",
     "tra": "risk assessment",

@@ -20,6 +20,7 @@ ME_SITE_PREFIX = "/middle-east"
 ME_REGION_NAMES = ("Middle East",)
 REPORT_TABS = {
     "daily": "daily",
+    "flash": "flash",
     "weekly": "weekly",
     "monthly": "monthly",
 }

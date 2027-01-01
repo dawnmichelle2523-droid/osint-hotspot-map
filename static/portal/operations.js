@@ -59,16 +59,19 @@
   ];
   const COUNTRY_REPORT_LABELS = {
     daily: "Daily briefs",
+    flash: "Flash Reports",
     weekly: "Weekly briefs",
     monthly: "Monthly briefs",
     "risk assessment": "Country Threat and Risk Assessment",
   };
   const COUNTRY_REPORT_EMPTY = {
     daily: "No daily briefs have been issued yet.",
+    flash: "No flash reports issued",
     weekly: "No weekly briefs have been issued yet.",
     monthly: "No monthly briefs have been issued yet.",
     "risk assessment": "No country threat and risk assessment has been issued yet.",
   };
+  const FLASH_EMPTY_NOTE = "Flash reports are issued when an incident meets a defined trigger.";
 
   function $(id) { return document.getElementById(id); }
   function syriaSite() {
@@ -281,13 +284,14 @@
     if ($("country-screen")) $("country-screen").classList.toggle("is-briefs", open);
     if ($("briefs-panel")) $("briefs-panel").classList.toggle("hidden", !open);
     if ($("briefs-back")) $("briefs-back").classList.toggle("hidden", !open);
-    if (!open || state.area !== "dez" || state.countryReport === "risk assessment") hideBriefMonthFilter("dez-month-filter");
-    if (!open || !middleEastSite()) hideBriefMonthFilter("me-month-filter");
-    if (!open || !syriaSite() || state.countryReport === "risk assessment") hideBriefMonthFilter("syria-month-filter");
-    if (!open || !ksaSite() || state.countryReport === "risk assessment") hideBriefMonthFilter("ksa-month-filter");
-    if (!open || !iraqSite() || state.countryReport === "risk assessment") hideBriefMonthFilter("iraq-month-filter");
-    if (!open || !sudanSite() || state.countryReport === "risk assessment") hideBriefMonthFilter("sudan-month-filter");
-    if (!open || !kenyaSite() || state.countryReport === "risk assessment") hideBriefMonthFilter("kenya-month-filter");
+    if (!open || state.area !== "dez" || state.countryReport === "risk assessment" || state.countryReport === "flash") hideBriefMonthFilter("dez-month-filter");
+    if (!open || !middleEastSite() || state.countryReport === "flash") hideBriefMonthFilter("me-month-filter");
+    if (!open || !syriaSite() || state.countryReport === "risk assessment" || state.countryReport === "flash") hideBriefMonthFilter("syria-month-filter");
+    if (!open || !ksaSite() || state.countryReport === "risk assessment" || state.countryReport === "flash") hideBriefMonthFilter("ksa-month-filter");
+    if (!open || !iraqSite() || state.countryReport === "risk assessment" || state.countryReport === "flash") hideBriefMonthFilter("iraq-month-filter");
+    if (!open || !sudanSite() || state.countryReport === "risk assessment" || state.countryReport === "flash") hideBriefMonthFilter("sudan-month-filter");
+    if (!open || !kenyaSite() || state.countryReport === "risk assessment" || state.countryReport === "flash") hideBriefMonthFilter("kenya-month-filter");
+    if (!open || state.countryReport !== "flash") hideBriefMonthFilter("flash-month-filter");
     document.querySelectorAll("#country-report-tabs .chip").forEach(function (chip) {
       if (middleEastSite() && chip.dataset.countryReport === "risk assessment") {
         chip.hidden = true;
@@ -303,12 +307,14 @@
   function countryReportTabLabel(kind) {
     if (state.area === "dez") {
       if (kind === "risk assessment") return "Deir ez-Zor Threat and Risk Assessment";
+      if (kind === "flash") return "Deir ez-Zor Flash Reports";
       if (kind === "weekly") return "Deir ez-Zor Weekly";
       if (kind === "monthly") return "Deir ez-Zor Monthly";
       return "Deir ez-Zor Daily";
     }
     const name = areaDisplayName();
     if (kind === "risk assessment") return name + " Country Threat and Risk Assessment";
+    if (kind === "flash") return name + " Flash Reports";
     if (kind === "weekly") return name + " Weekly Brief";
     if (kind === "monthly") return name + " Monthly Brief";
     return name + " Daily Brief";
@@ -1815,6 +1821,7 @@
       else if (state.view === "map") path += "/map";
       else if (state.view === "compliance") path += "/compliance";
       else if (state.countryReport === "daily") path += "/daily";
+      else if (state.countryReport === "flash") path += "/flash";
       else if (state.countryReport === "weekly") path += "/weekly";
       else if (state.countryReport === "monthly") path += "/monthly";
       else if (state.countryReport === "risk assessment") path += "/tra";
@@ -1826,6 +1833,7 @@
       if (state.view === "map") path += "/map";
       else if (state.view === "hormuz") path += "/hormuz";
       else if (state.countryReport === "daily") path += "/daily";
+      else if (state.countryReport === "flash") path += "/flash";
       else if (state.countryReport === "weekly") path += "/weekly";
       else if (state.countryReport === "monthly") path += "/monthly";
       if (location.pathname !== path) history.replaceState(null, "", path);
@@ -1837,6 +1845,7 @@
       else if (state.view === "map") path += "/map";
       else if (state.view === "compliance") path += "/compliance";
       else if (state.countryReport === "daily") path += "/daily";
+      else if (state.countryReport === "flash") path += "/flash";
       else if (state.countryReport === "weekly") path += "/weekly";
       else if (state.countryReport === "monthly") path += "/monthly";
       else if (state.countryReport === "risk assessment") path += "/tra";
@@ -1849,6 +1858,7 @@
       else if (state.view === "map") path += "/map";
       else if (state.view === "compliance") path += "/compliance";
       else if (state.countryReport === "daily") path += "/daily";
+      else if (state.countryReport === "flash") path += "/flash";
       else if (state.countryReport === "weekly") path += "/weekly";
       else if (state.countryReport === "monthly") path += "/monthly";
       else if (state.countryReport === "risk assessment") path += "/tra";
@@ -1861,6 +1871,7 @@
       else if (state.view === "map") path += "/map";
       else if (state.view === "compliance") path += "/compliance";
       else if (state.countryReport === "daily") path += "/daily";
+      else if (state.countryReport === "flash") path += "/flash";
       else if (state.countryReport === "weekly") path += "/weekly";
       else if (state.countryReport === "monthly") path += "/monthly";
       else if (state.countryReport === "risk assessment") path += "/tra";
@@ -1873,6 +1884,7 @@
       else if (state.view === "map") path += "/map";
       else if (state.view === "compliance") path += "/compliance";
       else if (state.countryReport === "daily") path += "/daily";
+      else if (state.countryReport === "flash") path += "/flash";
       else if (state.countryReport === "weekly") path += "/weekly";
       else if (state.countryReport === "monthly") path += "/monthly";
       else if (state.countryReport === "risk assessment") path += "/tra";
@@ -1933,7 +1945,7 @@
     if (!syriaSite()) return "";
     const parts = syriaPathParts();
     const key = parts[1] || "";
-    if (key === "daily" || key === "weekly" || key === "monthly") return key;
+    if (key === "daily" || key === "flash" || key === "weekly" || key === "monthly") return key;
     if (key === "tra" || key === "risk" || key === "assessment") return "risk assessment";
     return "";
   }
@@ -1942,7 +1954,7 @@
     if (!middleEastSite()) return "";
     const parts = middleEastPathParts();
     const key = parts[1] || "";
-    if (key === "daily" || key === "weekly" || key === "monthly") return key;
+    if (key === "daily" || key === "flash" || key === "weekly" || key === "monthly") return key;
     return "";
   }
 
@@ -1950,7 +1962,7 @@
     if (!ksaSite()) return "";
     const parts = ksaPathParts();
     const key = parts[1] || "";
-    if (key === "daily" || key === "weekly" || key === "monthly") return key;
+    if (key === "daily" || key === "flash" || key === "weekly" || key === "monthly") return key;
     if (key === "tra" || key === "risk" || key === "assessment") return "risk assessment";
     return "";
   }
@@ -1959,7 +1971,7 @@
     if (!iraqSite()) return "";
     const parts = iraqPathParts();
     const key = parts[1] || "";
-    if (key === "daily" || key === "weekly" || key === "monthly") return key;
+    if (key === "daily" || key === "flash" || key === "weekly" || key === "monthly") return key;
     if (key === "tra" || key === "risk" || key === "assessment") return "risk assessment";
     return "";
   }
@@ -1968,7 +1980,7 @@
     if (!sudanSite()) return "";
     const parts = sudanPathParts();
     const key = parts[1] || "";
-    if (key === "daily" || key === "weekly" || key === "monthly") return key;
+    if (key === "daily" || key === "flash" || key === "weekly" || key === "monthly") return key;
     if (key === "tra" || key === "risk" || key === "assessment") return "risk assessment";
     return "";
   }
@@ -1977,7 +1989,7 @@
     if (!kenyaSite()) return "";
     const parts = kenyaPathParts();
     const key = parts[1] || "";
-    if (key === "daily" || key === "weekly" || key === "monthly") return key;
+    if (key === "daily" || key === "flash" || key === "weekly" || key === "monthly") return key;
     if (key === "tra" || key === "risk" || key === "assessment") return "risk assessment";
     return "";
   }
@@ -2397,6 +2409,65 @@
       "</article>";
   }
 
+  function flashEmptyMarkup() {
+    return '<div class="empty flash-empty"><strong>No flash reports issued</strong><span>' + escapeHtml(FLASH_EMPTY_NOTE) + "</span></div>";
+  }
+
+  function flashIssueZone() {
+    if (iraqSite() || state.area === "iraq") return { timeZone: "Asia/Baghdad", label: "Baghdad" };
+    if (ksaSite() || state.area === "saudi") return { timeZone: "Asia/Riyadh", label: "Riyadh" };
+    if (middleEastSite() || state.area === "me") return { timeZone: "Asia/Riyadh", label: "Riyadh" };
+    if (sudanSite() || state.area === "sudan") return { timeZone: "Africa/Khartoum", label: "Khartoum" };
+    if (kenyaSite() || state.area === "kenya") return { timeZone: "Africa/Nairobi", label: "Nairobi" };
+    if (state.area === "uganda") return { timeZone: "Africa/Kampala", label: "Kampala" };
+    if (state.area === "lebanon") return { timeZone: "Asia/Beirut", label: "Beirut" };
+    if (state.area === "cuba") return { timeZone: "America/Havana", label: "Havana" };
+    if (state.area === "mali") return { timeZone: "Africa/Bamako", label: "Bamako" };
+    return { timeZone: "Asia/Damascus", label: "Damascus" };
+  }
+
+  function flashIssueTime(item) {
+    const zone = flashIssueZone();
+    const raw = String((item && (item.created_at || item.updated_at)) || "");
+    const date = raw ? new Date(raw) : null;
+    if (!date || isNaN(date.getTime())) return briefDate(item && item.document_date);
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone.timeZone,
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+    const value = function (type) {
+      return ((parts.find(function (part) { return part.type === type; }) || {}).value) || "";
+    };
+    return value("day") + " " + value("month") + " " + value("year") + ", " + value("hour") + ":" + value("minute") + " " + zone.label;
+  }
+
+  function flashAlertBadge() {
+    return '<span class="flash-alert-badge" aria-hidden="true"><svg viewBox="0 0 16 16" width="18" height="18" focusable="false"><circle cx="8" cy="8" r="7" fill="#FF0000"></circle><path d="M8 4.1v4.8" stroke="#fff" stroke-width="1.7" stroke-linecap="round"></path><circle cx="8" cy="11.3" r="0.9" fill="#fff"></circle></svg></span>';
+  }
+
+  function flashRow(item) {
+    let openPath = item.open_path || "";
+    const from = briefReturnFrom();
+    if (from && openPath) openPath += (openPath.indexOf("?") >= 0 ? "&" : "?") + "from=" + encodeURIComponent(from);
+    const downloadPath = item.download_path || openPath;
+    return '<article class="briefs-doc flash-doc">' +
+      '<a class="briefs-doc-open" href="' + escapeHtml(openPath) + '">' +
+        flashAlertBadge() +
+        '<span class="flash-doc-copy">' +
+          "<strong>" + escapeHtml(item.filename || item.title) + "</strong>" +
+          '<span class="flash-headline">' + escapeHtml(item.title || "") + "</span>" +
+          '<span class="briefs-doc-date">Issued - ' + escapeHtml(flashIssueTime(item)) + "</span>" +
+        "</span>" +
+      "</a>" +
+      '<a class="btn" href="' + escapeHtml(downloadPath) + '">Download</a>' +
+      "</article>";
+  }
+
   async function renderCountryReports() {
     const country = state.area === "dez" ? "Deir ez-Zor" : areaDisplayName();
     const kind = state.countryReport || "daily";
@@ -2436,8 +2507,36 @@
     }
     if (seq !== state.reportSeq || (state.countryReport || "daily") !== kind) return;
     documents.sort(function (a, b) {
+      if (kind === "flash") {
+        const byIssued = String(b.created_at || b.updated_at || "").localeCompare(String(a.created_at || a.updated_at || ""));
+        if (byIssued) return byIssued;
+      }
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
+    if (kind === "flash") {
+      hideBriefMonthFilter("dez-month-filter");
+      hideBriefMonthFilter("me-month-filter");
+      hideBriefMonthFilter("syria-month-filter");
+      hideBriefMonthFilter("ksa-month-filter");
+      hideBriefMonthFilter("iraq-month-filter");
+      hideBriefMonthFilter("sudan-month-filter");
+      hideBriefMonthFilter("kenya-month-filter");
+      if (!documents.length) {
+        hideBriefMonthFilter("flash-month-filter");
+        $("country-report-list").innerHTML = flashEmptyMarkup();
+        return;
+      }
+      renderBriefMonthList(documents, {
+        scope: (standaloneSite() ? (middleEastSite() ? "middle-east" : (kenyaSite() ? "kenya" : (sudanSite() ? "sudan" : (iraqSite() ? "iraq" : (ksaSite() ? "ksa" : "syria"))))) : (state.area || "country")) + "-flash",
+        kind: kind,
+        selectId: "flash-month",
+        filterId: "flash-month-filter",
+        list: $("country-report-list"),
+        rowHtml: flashRow,
+        includeUpcoming: middleEastSite(),
+      });
+      return;
+    }
     if (middleEastSite() || ksaSite() || iraqSite() || sudanSite() || kenyaSite() || (syriaSite() && kind !== "risk assessment")) {
       if (!documents.length) {
         hideBriefMonthFilter(middleEastSite() ? "me-month-filter" : (kenyaSite() ? "kenya-month-filter" : (sudanSite() ? "sudan-month-filter" : (iraqSite() ? "iraq-month-filter" : (ksaSite() ? "ksa-month-filter" : "syria-month-filter")))));
@@ -2461,6 +2560,7 @@
       return;
     }
     if (!documents.length) {
+      hideBriefMonthFilter("flash-month-filter");
       $("country-report-list").innerHTML = '<p class="empty">' + escapeHtml(COUNTRY_REPORT_EMPTY[kind] || "None has been issued yet.") + "</p>";
       return;
     }
@@ -2478,6 +2578,7 @@
     hideBriefMonthFilter("dez-month-filter");
     hideBriefMonthFilter("me-month-filter");
     hideBriefMonthFilter("syria-month-filter");
+    hideBriefMonthFilter("flash-month-filter");
     $("country-report-list").innerHTML = documents.map(briefRow).join("");
   }
 
@@ -2637,6 +2738,7 @@
   function emptyMonthNote(monthKey, kind) {
     const label = monthHeading(monthKey);
     if (kind === "risk assessment") return label + " assessments will appear here once issued.";
+    if (kind === "flash") return label + " flash reports will appear here once issued.";
     return label + " briefs will appear here once issued.";
   }
 

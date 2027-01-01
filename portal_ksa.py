@@ -22,6 +22,7 @@ KSA_SITE_PREFIX = "/ksa"
 KSA_REGION_NAMES = ("Saudi Arabia",)
 REPORT_TABS = {
     "daily": "daily",
+    "flash": "flash",
     "weekly": "weekly",
     "monthly": "monthly",
     "tra": "risk assessment",
