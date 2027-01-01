@@ -43,6 +43,7 @@ import portal_service
 import portal_store
 import portal_iraq
 import portal_sudan
+import portal_kenya
 import portal_ksa
 import portal_middle_east
 import portal_syria
@@ -95,6 +96,13 @@ SUDAN_POWERED_BY = (
     f'<img class="powered-by-dark" src="{GEORISK_LOGO_DARK}" width="220" height="68" alt="">'
     "</div>"
 )
+KENYA_POWERED_BY = (
+    '<div class="kenya-powered-by" role="contentinfo">'
+    "<span>Powered by</span>"
+    f'<img class="powered-by-ivory" src="{GEORISK_LOGO_IVORY}" width="220" height="68" alt="Emerald GeoRiskGlobal">'
+    f'<img class="powered-by-dark" src="{GEORISK_LOGO_DARK}" width="220" height="68" alt="">'
+    "</div>"
+)
 OPS_HEADER_LOGOS = (
     f'<img class="logo logo-desktop" src="{GEORISK_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal">'
     f'<img class="logo-mark" src="{GEORISK_LOGO}" width="360" height="111" alt="">'
@@ -109,6 +117,7 @@ def _header_powered_by(kind: str) -> str:
         "ksa": "ksa-header-powered-by",
         "iraq": "iraq-header-powered-by",
         "sudan": "sudan-header-powered-by",
+        "kenya": "kenya-header-powered-by",
     }.get(kind, "middle-east-header-powered-by")
     return (
         f'<div class="{css}" role="note">'
@@ -353,6 +362,57 @@ def _sudan_brand_markup(markup: str, *, signin: bool = False) -> str:
     return markup
 
 
+def _kenya_brand_markup(markup: str, *, signin: bool = False) -> str:
+    markup = markup.replace('href="/static/favicon.ico?v=6"', 'href="/static/portal/brand/middle-east/favicon.ico?v=1"')
+    markup = markup.replace(
+        'href="/static/favicon-32x32.png?v=6"',
+        'href="/static/portal/brand/middle-east/favicon-32x32.png?v=1"',
+    )
+    markup = markup.replace(
+        'href="/static/apple-touch-icon.png?v=6"',
+        'href="/static/portal/brand/middle-east/apple-touch-icon.png?v=1"',
+    )
+    if signin:
+        markup = markup.replace(GEORISK_LOGO, ME_LOGO)
+        markup = markup.replace(
+            f'src="{ME_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal"',
+            f'src="{ME_LOGO}" width="1707" height="460" alt="Emerald Solutions Group"',
+        )
+    else:
+        markup = _apply_standalone_header(markup, "kenya")
+    if "<title>" in markup:
+        start = markup.index("<title>")
+        end = markup.index("</title>", start)
+        title = "Sign in - Emerald Solutions Group" if signin else "Kenya - Emerald Solutions Group"
+        markup = markup[:start] + "<title>" + title + "</title>" + markup[end + len("</title>") :]
+    if 'href="/static/portal/ivory.css"' in markup and "kenya-site.css" not in markup:
+        markup = markup.replace(
+            'href="/static/portal/ivory.css"',
+            'href="/static/portal/ivory.css">\n  <link rel="stylesheet" href="/static/portal/kenya-site.css"',
+            1,
+        )
+    if "kenya-counties.js" not in markup:
+        markup = markup.replace(
+            '<script src="/static/portal/syria-governorates.js"></script>',
+            '<script src="/static/portal/syria-governorates.js"></script>\n  <script src="/static/portal/kenya-counties.js"></script>',
+            1,
+        )
+    if signin:
+        markup = markup.replace("<body>", '<body class="kenya-signin">', 1)
+        markup = markup.replace("CLIENT INTELLIGENCE PORTAL", "EMERALD SOLUTIONS GROUP")
+        markup = markup.replace(
+            "Published regional briefs and risk assessments for authorised Emerald Solutions recipients.",
+            "Sign in to open the Kenya live picture, briefs and risk assessments.",
+        )
+        markup = markup.replace("Enter portal", "Enter Kenya site")
+        needle = f'<img class="light-logo" src="{ME_LOGO}" width="1707" height="460" alt="Emerald Solutions Group">'
+        if needle in markup and "kenya-powered-by" not in markup:
+            markup = markup.replace(needle, needle + KENYA_POWERED_BY, 1)
+    elif "kenya-powered-by" not in markup:
+        markup = markup.replace("</body>", KENYA_POWERED_BY + "\n</body>", 1)
+    return markup
+
+
 def _middle_east_brand_markup(markup: str, *, signin: bool = False) -> str:
     markup = markup.replace('href="/static/favicon.ico?v=6"', 'href="/static/portal/brand/middle-east/favicon.ico?v=1"')
     markup = markup.replace(
@@ -411,6 +471,8 @@ def _html(
     iraq_signin: bool = False,
     sudan_site: bool = False,
     sudan_signin: bool = False,
+    kenya_site: bool = False,
+    kenya_signin: bool = False,
 ) -> Response:
     path = PAGES / name
     if not path.is_file():
@@ -426,6 +488,8 @@ def _html(
         markup = _iraq_brand_markup(markup, signin=iraq_signin)
     if sudan_site or sudan_signin:
         markup = _sudan_brand_markup(markup, signin=sudan_signin)
+    if kenya_site or kenya_signin:
+        markup = _kenya_brand_markup(markup, signin=kenya_signin)
     if syria_site and name == "operations.html":
         markup = markup.replace('<body class="ops-room">', '<body class="ops-room syria-site" data-site="syria">', 1)
         markup = markup.replace("Skip to operations room", "Skip to Syria picture")
@@ -521,6 +585,31 @@ def _html(
         markup = markup.replace('href="/operations"', 'href="/sudan"')
         markup = markup.replace("Back to operations room", "Back to Sudan")
         markup = markup.replace("Client operations room", "Sudan")
+    if kenya_site and name == "operations.html":
+        markup = markup.replace('<body class="ops-room">', '<body class="ops-room kenya-site" data-site="kenya">', 1)
+        markup = markup.replace("Skip to operations room", "Skip to Kenya picture")
+        markup = markup.replace(">Countries</button>", ">Kenya</button>", 1)
+        markup = markup.replace(">Daily briefs</button>", ">Kenya Daily Brief</button>", 1)
+        markup = markup.replace(">Weekly briefs</button>", ">Kenya Weekly Brief</button>", 1)
+        markup = markup.replace(">Monthly briefs</button>", ">Kenya Monthly Brief</button>", 1)
+        markup = markup.replace(
+            ">Country Threat and Risk Assessment</button>",
+            ">Kenya Country Threat and Risk Assessment</button>",
+            1,
+        )
+        markup = markup.replace(">Governorates</h2>", ">Counties</h2>", 1)
+        markup = markup.replace('aria-label="Governorates"', 'aria-label="Counties"', 1)
+        markup = markup.replace(">Back to Syria</button>", ">Back to Kenya</button>")
+        markup = markup.replace(
+            '<button class="chip" type="button" data-gov-report="monthly">Monthly</button>',
+            '<button class="chip" type="button" data-gov-report="monthly">Monthly</button>\n            <button class="chip" type="button" data-gov-report="risk assessment" id="governorate-tra-tab">Country Threat and Risk Assessment</button>',
+            1,
+        )
+    if kenya_site and name == "operations-view.html":
+        markup = markup.replace('<body class="room-body viewer-page">', '<body class="room-body viewer-page kenya-site" data-site="kenya">', 1)
+        markup = markup.replace('href="/operations"', 'href="/kenya"')
+        markup = markup.replace("Back to operations room", "Back to Kenya")
+        markup = markup.replace("Client operations room", "Kenya")
     user = portal_auth.current_user() or {}
     user_id = html.escape(str(user.get("id") or ""), quote=True)
     if user_id and "<body " in markup:
@@ -585,7 +674,7 @@ def is_portal_request_path(path: str, host: str | None = None) -> bool:
     if value.startswith("/portal") or value.startswith("/api/v1/"):
         return True
     if (
-        value in {"/emerald", "/admin", "/operations", "/syria", "/middle-east", "/ksa", "/saudi-arabia", "/iraq", "/republic-of-iraq", "/sudan", "/republic-of-sudan"}
+        value in {"/emerald", "/admin", "/operations", "/syria", "/middle-east", "/ksa", "/saudi-arabia", "/iraq", "/republic-of-iraq", "/sudan", "/republic-of-sudan", "/kenya", "/republic-of-kenya"}
         or value.startswith("/emerald/")
         or value.startswith("/admin/")
         or value.startswith("/operations/")
@@ -597,6 +686,8 @@ def is_portal_request_path(path: str, host: str | None = None) -> bool:
         or value.startswith("/republic-of-iraq/")
         or value.startswith("/sudan/")
         or value.startswith("/republic-of-sudan/")
+        or value.startswith("/kenya/")
+        or value.startswith("/republic-of-kenya/")
     ):
         return True
     if value.startswith("/static/portal/"):
@@ -655,6 +746,7 @@ def portal_login_page() -> Response:
         ksa_signin=portal_ksa.ksa_login_next(nxt),
         iraq_signin=portal_iraq.iraq_login_next(nxt),
         sudan_signin=portal_sudan.sudan_login_next(nxt),
+        kenya_signin=portal_kenya.kenya_login_next(nxt),
     )
 
 
@@ -682,6 +774,8 @@ def portal_login() -> Response:
         fallback = "/iraq"
     elif user and portal_auth.is_sudan_only_viewer(user):
         fallback = "/sudan"
+    elif user and portal_auth.is_kenya_only_viewer(user):
+        fallback = "/kenya"
     elif user and user.get("role") == "viewer":
         fallback = "/operations"
     else:
@@ -696,26 +790,31 @@ def portal_login() -> Response:
     if user.get("role") == "admin" and nxt in {"/", "/portal", "/portal/emerald"}:
         nxt = "/portal/admin" if not _host_tenant() else nxt
     if portal_auth.is_syria_only_viewer(user):
-        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/sudan") or nxt.startswith("/republic-of-sudan"):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/sudan") or nxt.startswith("/republic-of-sudan") or nxt.startswith("/kenya") or nxt.startswith("/republic-of-kenya"):
             nxt = "/syria"
     elif portal_auth.is_middle_east_only_viewer(user):
-        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/sudan") or nxt.startswith("/republic-of-sudan"):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/sudan") or nxt.startswith("/republic-of-sudan") or nxt.startswith("/kenya") or nxt.startswith("/republic-of-kenya"):
             nxt = "/middle-east"
     elif portal_auth.is_ksa_only_viewer(user):
-        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/sudan") or nxt.startswith("/republic-of-sudan"):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/sudan") or nxt.startswith("/republic-of-sudan") or nxt.startswith("/kenya") or nxt.startswith("/republic-of-kenya"):
             nxt = "/ksa" if not nxt.startswith("/saudi-arabia") else portal_ksa.saudi_arabia_alias_target(nxt)
         elif nxt.startswith("/saudi-arabia"):
             nxt = portal_ksa.saudi_arabia_alias_target(nxt)
     elif portal_auth.is_iraq_only_viewer(user):
-        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/sudan") or nxt.startswith("/republic-of-sudan"):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/sudan") or nxt.startswith("/republic-of-sudan") or nxt.startswith("/kenya") or nxt.startswith("/republic-of-kenya"):
             nxt = "/iraq" if not nxt.startswith("/republic-of-iraq") else portal_iraq.republic_of_iraq_alias_target(nxt)
         elif nxt.startswith("/republic-of-iraq"):
             nxt = portal_iraq.republic_of_iraq_alias_target(nxt)
     elif portal_auth.is_sudan_only_viewer(user):
-        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/republic-of-sudan"):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/republic-of-sudan") or nxt.startswith("/kenya") or nxt.startswith("/republic-of-kenya"):
             nxt = "/sudan" if not nxt.startswith("/republic-of-sudan") else portal_sudan.republic_of_sudan_alias_target(nxt)
         elif nxt.startswith("/republic-of-sudan"):
             nxt = portal_sudan.republic_of_sudan_alias_target(nxt)
+    elif portal_auth.is_kenya_only_viewer(user):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq") or nxt.startswith("/sudan") or nxt.startswith("/republic-of-sudan") or nxt.startswith("/republic-of-kenya"):
+            nxt = "/kenya" if not nxt.startswith("/republic-of-kenya") else portal_kenya.republic_of_kenya_alias_target(nxt)
+        elif nxt.startswith("/republic-of-kenya"):
+            nxt = portal_kenya.republic_of_kenya_alias_target(nxt)
     elif user.get("role") == "viewer":
         if nxt in {"/", "/portal", "/portal/emerald"}:
             nxt = "/operations"
@@ -820,6 +919,8 @@ def portal_library(tenant_slug: str) -> Response:
         return redirect("/iraq")
     if user and portal_auth.is_sudan_only_viewer(user):
         return redirect("/sudan")
+    if user and portal_auth.is_kenya_only_viewer(user):
+        return redirect("/kenya")
     if user and user.get("role") == "viewer":
         return redirect("/operations")
     return _library_response(tenant_slug)
@@ -957,6 +1058,21 @@ def _sudan_page_or_login(next_path: str, template: str) -> Response:
 def _sudan_site_request() -> bool:
     path = request.path or ""
     return path == "/sudan" or path.startswith("/sudan/")
+
+
+def _kenya_page_or_login(next_path: str, template: str) -> Response:
+    user = portal_auth.current_user()
+    if user is None:
+        return _login_redirect(next_path)
+    tenant = (user.get("tenant") or "emerald")
+    if not portal_kenya.can_open_kenya_site(user, tenant):
+        abort(403)
+    return _html(template, kenya_site=True)
+
+
+def _kenya_site_request() -> bool:
+    path = request.path or ""
+    return path == "/kenya" or path.startswith("/kenya/")
 
 
 @portal_bp.get("/operations")
@@ -1103,6 +1219,35 @@ def portal_sudan_subpage(rest: str) -> Response:
     return _sudan_page_or_login(request.path, "operations.html")
 
 
+@portal_bp.get("/republic-of-kenya")
+@portal_bp.get("/republic-of-kenya/")
+@portal_bp.get("/republic-of-kenya/<path:rest>")
+def portal_republic_of_kenya_alias(rest: str = "") -> Response:
+    target = "/kenya" if not rest else "/kenya/" + rest
+    query = request.query_string.decode("utf-8")
+    if query:
+        target += "?" + query
+    return redirect(target, code=302)
+
+
+@portal_bp.get("/kenya")
+@portal_bp.get("/kenya/")
+def portal_kenya_home() -> Response:
+    return _kenya_page_or_login("/kenya", "operations.html")
+
+
+@portal_bp.get("/kenya/reports/<document_id>")
+def portal_kenya_report_view(document_id: str) -> Response:
+    return _kenya_page_or_login(request.path, "operations-view.html")
+
+
+@portal_bp.get("/kenya/<path:rest>")
+def portal_kenya_subpage(rest: str) -> Response:
+    if rest.startswith("api/") or rest.startswith("library/") or rest.startswith("reports/"):
+        abort(404)
+    return _kenya_page_or_login(request.path, "operations.html")
+
+
 def _operations_actor() -> tuple[dict | None, Response | None]:
     user = portal_auth.current_user()
     if user is None:
@@ -1132,6 +1277,11 @@ def _operations_actor() -> tuple[dict | None, Response | None]:
         if not portal_sudan.can_open_sudan_site(user, tenant):
             return None, (jsonify({"ok": False, "message": "Sudan site access is required."}), 403)
         return user, None
+    if _kenya_site_request():
+        tenant = (user.get("tenant") or "emerald")
+        if not portal_kenya.can_open_kenya_site(user, tenant):
+            return None, (jsonify({"ok": False, "message": "Kenya site access is required."}), 403)
+        return user, None
     if not portal_auth.can_open_operations_room(user):
         return None, (jsonify({"ok": False, "message": "Operations room access is required."}), 403)
     return user, None
@@ -1149,6 +1299,8 @@ def _operations_actor() -> tuple[dict | None, Response | None]:
 @portal_bp.get("/portal/api/iraq")
 @portal_bp.get("/sudan/api")
 @portal_bp.get("/portal/api/sudan")
+@portal_bp.get("/kenya/api")
+@portal_bp.get("/portal/api/kenya")
 def operations_room_payload() -> Response:
     user, error = _operations_actor()
     if error:
@@ -1198,6 +1350,11 @@ def operations_room_payload() -> Response:
         payload["viewer"] = dict(payload.get("viewer") or {})
         payload["viewer"]["sudan_only"] = portal_auth.is_sudan_only_viewer(user)
         payload["viewer"]["can_open_operations"] = portal_auth.can_open_operations_room(user)
+    if _kenya_site_request():
+        payload = portal_kenya.filter_payload(payload, tenant)
+        payload["viewer"] = dict(payload.get("viewer") or {})
+        payload["viewer"]["kenya_only"] = portal_auth.is_kenya_only_viewer(user)
+        payload["viewer"]["can_open_operations"] = portal_auth.can_open_operations_room(user)
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     total_ms = (time.perf_counter() - started) * 1000
@@ -1214,6 +1371,7 @@ def operations_room_payload() -> Response:
 @portal_bp.get("/ksa/api/live")
 @portal_bp.get("/iraq/api/live")
 @portal_bp.get("/sudan/api/live")
+@portal_bp.get("/kenya/api/live")
 def operations_live_payload() -> Response:
     """Refresh unverified live events after the stored operations picture has loaded."""
     user, error = _operations_actor()
@@ -1243,6 +1401,8 @@ def operations_live_payload() -> Response:
         live = portal_iraq.filter_live(live)
     if _sudan_site_request():
         live = portal_sudan.filter_live(live)
+    if _kenya_site_request():
+        live = portal_kenya.filter_live(live)
     response = jsonify({"ok": True, "live": live})
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -1269,6 +1429,7 @@ def operations_hormuz_map() -> Response:
 @portal_bp.get("/ksa/api/library")
 @portal_bp.get("/iraq/api/library")
 @portal_bp.get("/sudan/api/library")
+@portal_bp.get("/kenya/api/library")
 def operations_library_list() -> Response:
     user, error = _operations_actor()
     if error:
@@ -1305,6 +1466,15 @@ def operations_library_list() -> Response:
 
         sudan_state = sudan_states.normalize_state(governorate or region or "")
         if sudan_state or (region and document_library.normalize_region(region) == "Sudan") or not region:
+            region = None
+            governorate = None
+            include_governorates = True
+    kenya_county = ""
+    if _kenya_site_request():
+        import kenya_counties
+
+        kenya_county = kenya_counties.normalize_county(governorate or region or "")
+        if kenya_county or (region and document_library.normalize_region(region) == "Kenya") or not region:
             region = None
             governorate = None
             include_governorates = True
@@ -1358,6 +1528,10 @@ def operations_library_list() -> Response:
         documents = portal_sudan.rewrite_documents(documents)
         if sudan_state:
             documents = [item for item in documents if portal_sudan.document_matches_state(item, sudan_state)]
+    if _kenya_site_request():
+        documents = portal_kenya.rewrite_documents(documents)
+        if kenya_county:
+            documents = [item for item in documents if portal_kenya.document_matches_county(item, kenya_county)]
     month = (request.args.get("month") or "").strip()
     if month:
         documents = [item for item in documents if str(item.get("document_date") or "").startswith(month[:7])]
@@ -1392,6 +1566,7 @@ def operations_library_list() -> Response:
 @portal_bp.get("/ksa/api/clients")
 @portal_bp.get("/iraq/api/clients")
 @portal_bp.get("/sudan/api/clients")
+@portal_bp.get("/kenya/api/clients")
 def operations_client_directory() -> Response:
     user, error = _operations_actor()
     if error:
@@ -1419,6 +1594,9 @@ def operations_client_directory() -> Response:
     if _sudan_site_request():
         payload = dict(payload)
         payload["clients"] = [item for item in (payload.get("clients") or []) if portal_sudan.client_covers_sudan(item)]
+    if _kenya_site_request():
+        payload = dict(payload)
+        payload["clients"] = [item for item in (payload.get("clients") or []) if portal_kenya.client_covers_kenya(item)]
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -1430,6 +1608,7 @@ def operations_client_directory() -> Response:
 @portal_bp.get("/ksa/api/clients/<slug>")
 @portal_bp.get("/iraq/api/clients/<slug>")
 @portal_bp.get("/sudan/api/clients/<slug>")
+@portal_bp.get("/kenya/api/clients/<slug>")
 def operations_client_section(slug: str) -> Response:
     user, error = _operations_actor()
     if error:
@@ -1470,6 +1649,12 @@ def operations_client_section(slug: str) -> Response:
             if not portal_sudan.client_covers_sudan(client):
                 return jsonify({"ok": False, "message": "This client section is not available on the Sudan site."}), 403
             documents = portal_sudan.rewrite_documents(payload.get("documents") or [])
+            payload["documents"] = documents
+        if _kenya_site_request():
+            client = portal_clients.get_client(tenant, slug)
+            if not portal_kenya.client_covers_kenya(client):
+                return jsonify({"ok": False, "message": "This client section is not available on the Kenya site."}), 403
+            documents = portal_kenya.rewrite_documents(payload.get("documents") or [])
             payload["documents"] = documents
     except portal_ops_home.HomeError as exc:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
@@ -1603,6 +1788,8 @@ def api_save_proposal() -> Response:
 @portal_bp.get("/iraq/library/<document_id>")
 @portal_bp.get("/sudan/api/library/<document_id>")
 @portal_bp.get("/sudan/library/<document_id>")
+@portal_bp.get("/kenya/api/library/<document_id>")
+@portal_bp.get("/kenya/library/<document_id>")
 def operations_library_document(document_id: str) -> Response:
     user, error = _operations_actor()
     if error:
@@ -1640,6 +1827,10 @@ def operations_library_document(document_id: str) -> Response:
         if not portal_sudan.document_is_sudan(showcase):
             return jsonify({"ok": False, "message": "Document not found."}), 404
         showcase = portal_sudan.rewrite_document(showcase)
+    if _kenya_site_request():
+        if not portal_kenya.document_is_kenya(showcase):
+            return jsonify({"ok": False, "message": "Document not found."}), 404
+        showcase = portal_kenya.rewrite_document(showcase)
     response = jsonify({"ok": True, "document": showcase})
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -1657,6 +1848,8 @@ def operations_library_document(document_id: str) -> Response:
 @portal_bp.get("/iraq/library/<document_id>/file")
 @portal_bp.get("/sudan/api/library/<document_id>/file")
 @portal_bp.get("/sudan/library/<document_id>/file")
+@portal_bp.get("/kenya/api/library/<document_id>/file")
+@portal_bp.get("/kenya/library/<document_id>/file")
 def operations_library_file(document_id: str) -> Response:
     user, error = _operations_actor()
     if error:
@@ -1682,6 +1875,8 @@ def operations_library_file(document_id: str) -> Response:
     if _iraq_site_request() and not portal_iraq.document_is_iraq(document):
         return jsonify({"ok": False, "message": "Document not found."}), 404
     if _sudan_site_request() and not portal_sudan.document_is_sudan(document):
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    if _kenya_site_request() and not portal_kenya.document_is_kenya(document):
         return jsonify({"ok": False, "message": "Document not found."}), 404
     return _library_file_response_for_operations(document_id)
 
