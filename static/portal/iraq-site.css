@@ -1,0 +1,141 @@
+/* Standalone Iraq site. Operations room, Syria, Middle East, and Saudi Arabia keep their own marks. */
+body.iraq-site .site-header .logo,
+body.iraq-site .site-header .logo-desktop,
+body.iraq-site.viewer-page header.topbar .logo {
+  height: 46px;
+  width: auto;
+  max-width: 260px;
+  object-fit: contain;
+}
+body.iraq-site.viewer-page header.topbar .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+body.iraq-site .logo-on-dark,
+body.iraq-site .site-brand-lockup .powered-by-dark { display: none; }
+body.iraq-site .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+}
+body.iraq-site .iraq-header-powered-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #54665e;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+body.iraq-site .iraq-header-powered-by img {
+  height: 18px;
+  width: auto;
+  max-width: min(128px, 42vw);
+  object-fit: contain;
+}
+body.iraq-site .briefs-doc-open {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+body.iraq-site .briefs-doc-open strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.iraq-site .briefs-doc-date {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+body.iraq-signin .login-card img.light-logo {
+  width: min(280px, 78%);
+  height: auto;
+}
+body.iraq-site .country-nav,
+body.iraq-site #home-screen,
+body.iraq-site #back-to-countries,
+body.iraq-site #client-switcher-wrap,
+body.iraq-site [data-view="clients"],
+body.iraq-site [data-view="hormuz"],
+body.iraq-site [data-view="proposals"],
+body.iraq-site [data-view="journey"],
+body.iraq-site [data-view="request"],
+body.iraq-site [data-view="commercial"],
+body.iraq-site [data-view="risk"],
+body.iraq-site #view-clients,
+body.iraq-site #view-hormuz,
+body.iraq-site #view-proposals,
+body.iraq-site #view-journey,
+body.iraq-site #view-request,
+body.iraq-site #view-commercial,
+body.iraq-site #admin-ops-link {
+  display: none !important;
+}
+body.iraq-site #operations-room-link:not([hidden]) {
+  display: inline-flex;
+}
+body.iraq-site #governorate-tra-tab:not(.hidden) {
+  display: inline-flex;
+}
+body.iraq-site #governorate-grid.governorate-grid {
+  display: block;
+}
+body.iraq-site .governorate-group {
+  margin: 0 0 18px;
+}
+body.iraq-site .governorate-group h3 {
+  margin: 0 0 10px;
+  font-family: "Playfair Display", "Playfair Fallback", Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  color: #0f3d2e;
+}
+body.iraq-site .governorate-group .governorate-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.iraq-powered-by {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  padding: 10px 8px 4px;
+  color: #54665e;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.iraq-powered-by img {
+  height: 28px;
+  width: auto;
+  max-width: min(180px, 58vw);
+  object-fit: contain;
+}
+.iraq-powered-by .powered-by-dark { display: none; }
+body.iraq-signin .iraq-powered-by {
+  margin: 8px auto 14px;
+}
+body.iraq-signin .iraq-powered-by img { height: 24px; }
+body.iraq-site .iraq-powered-by { margin-bottom: 72px; }
+@media (max-width: 860px) {
+  body.iraq-site .iraq-powered-by { margin-bottom: 88px; }
+  body.iraq-site .site-header .logo-desktop {
+    height: 36px;
+    max-width: 200px;
+  }
+  body.iraq-site.viewer-page header.topbar .logo {
+    height: 36px;
+    max-width: 200px;
+  }
+  body.iraq-site .governorate-group .governorate-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

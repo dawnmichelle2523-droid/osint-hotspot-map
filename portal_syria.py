@@ -69,7 +69,11 @@ def can_open_syria_site(user: dict[str, Any] | None, tenant: str = "emerald") ->
         return True
     if not portal_auth.is_viewer(user):
         return False
-    if portal_auth.is_middle_east_only_viewer(user) or portal_auth.is_ksa_only_viewer(user):
+    if (
+        portal_auth.is_middle_east_only_viewer(user)
+        or portal_auth.is_ksa_only_viewer(user)
+        or portal_auth.is_iraq_only_viewer(user)
+    ):
         return False
     client = linked_client(user, tenant)
     if is_syria_only_viewer(user):

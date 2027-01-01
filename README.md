@@ -117,6 +117,28 @@ curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
 
 A Saudi Arabia-only viewer can open `/ksa` and Saudi Arabia documents. The same account is refused on `/operations`, `/syria`, `/middle-east`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
 
+### Iraq site
+
+`/iraq` is a standalone Iraq site. `/republic-of-iraq` redirects to `/iraq`. It uses the same operations-room snapshot, desk snapshot, and private library as `/operations`. The site is laid out by governorate. The 18 federal governorates each have a page, and Halabja has its own page because the Kurdistan Region recognises it as a governorate. Kurdistan Region governorates are grouped together on the landing page. Governorate tiles reuse the Operations Room governorate tile component, with detailed boundary outlines. National and governorate pages list Daily Brief, Weekly Brief, Monthly Brief and Country Threat and Risk Assessment documents by file name and date, newest first, with a month selector. Existing portal documents appear when they are filed; otherwise the page shows an empty state. The site also shows the dark live map of security incidents, the Iraq headline ticker, and the Starlink panel. It does not show the country tile grid or other countries.
+
+Emerald staff and Iraq clients sign in with the existing operations-room accounts. Unauthenticated visitors are sent to the existing sign-in page and return to `/iraq` afterwards. Existing administrator and full viewer accounts can open `/iraq` automatically. A viewer linked to a client whose areas do not include Iraq cannot open `/iraq`. Access to `/iraq` does not grant Syria, Middle East, Saudi Arabia, or any other country's data.
+
+Give a viewer Iraq-only access when creating the account, or afterwards:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/viewers \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"iraq-viewer@example.com","display_name":"Iraq viewer","scope":"iraq"}'
+
+curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"scope":"iraq"}'
+```
+
+An Iraq-only viewer can open `/iraq` and Iraq documents. The same account is refused on `/operations`, `/syria`, `/middle-east`, `/ksa`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
+
 ### Client operations room
 
 `/operations` is the read-only client operations room. A viewer account lands here after sign-in. Dawn can open it too. The room shows the live map, daily picture, report library, weekly risk assessment, journey check and a request panel. It does not send email, publish to the client library, or create subscribers.

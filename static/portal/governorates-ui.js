@@ -27,13 +27,37 @@
     najran: ["najran", "najran region"],
     "al-bahah": ["al bahah", "al-bahah", "baha", "al baha"],
     "al-jawf": ["al jawf", "al-jawf", "jouf", "al jouf"],
+    baghdad: ["baghdad"],
+    basra: ["basra", "basrah", "al basrah"],
+    nineveh: ["nineveh", "ninewa", "ninawa", "mosul"],
+    erbil: ["erbil", "irbil", "hawler", "arbil"],
+    sulaymaniyah: ["sulaymaniyah", "sulaimaniyah", "al sulaimaniyah", "slemani"],
+    duhok: ["duhok", "dohuk", "dahuk"],
+    kirkuk: ["kirkuk", "tamim"],
+    anbar: ["anbar", "al anbar"],
+    diyala: ["diyala"],
+    "salah-ad-din": ["salah ad din", "salah al din", "salahuddin", "salah ad-din"],
+    babil: ["babil", "babylon", "babel"],
+    karbala: ["karbala", "kerbala"],
+    najaf: ["najaf", "an najaf"],
+    wasit: ["wasit", "wassit"],
+    qadisiyyah: ["qadisiyyah", "qadisiyah", "al qadisiyah", "diwaniyah"],
+    maysan: ["maysan", "missan"],
+    "dhi-qar": ["dhi qar", "thi qar", "dhi-qar"],
+    muthanna: ["muthanna", "al muthanna"],
+    halabja: ["halabja", "halabcha", "halabjah", "helebce"],
   };
 
   function ksaSite() {
     return !!(document.body && (document.body.classList.contains("ksa-site") || document.body.getAttribute("data-site") === "ksa" || location.pathname === "/ksa" || location.pathname.indexOf("/ksa/") === 0));
   }
 
+  function iraqSite() {
+    return !!(document.body && (document.body.classList.contains("iraq-site") || document.body.getAttribute("data-site") === "iraq" || location.pathname === "/iraq" || location.pathname.indexOf("/iraq/") === 0));
+  }
+
   function list() {
+    if (iraqSite()) return window.IRAQ_GOVERNORATES || [];
     if (ksaSite()) return window.SAUDI_REGIONS || [];
     return window.SYRIA_GOVERNORATES || [];
   }
@@ -96,6 +120,8 @@
   function inShape(lat, lng, shape) {
     if (!shape || lat == null || lng == null || Number.isNaN(lat) || Number.isNaN(lng)) return false;
     if (!inBounds(lat, lng, shape.bounds)) return false;
+    const excluded = shape.exclude_rings || [];
+    if (excluded.some(function (ring) { return ring.length >= 3 && inRing(lng, lat, ring); })) return false;
     const rings = shape.rings || [];
     if (!rings.length) return true;
     return rings.some(function (ring) { return ring.length >= 3 && inRing(lng, lat, ring); });
@@ -238,7 +264,7 @@
     const date = new Date(text);
     if (Number.isNaN(date.getTime())) return "";
     const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: ksaSite() ? "Asia/Riyadh" : "Asia/Damascus",
+      timeZone: iraqSite() ? "Asia/Baghdad" : (ksaSite() ? "Asia/Riyadh" : "Asia/Damascus"),
       day: "numeric",
       month: "short",
       year: "numeric",
@@ -314,6 +340,7 @@
     const events = opts.events || [];
     const canDez = opts.canDez !== false;
     return list().filter(function (item) {
+      if (opts.ids && opts.ids.indexOf(item.id) < 0) return false;
       return item.id !== "deir-ez-zor" || canDez;
     }).map(function (item) {
       const rating = tileRating(area, item.id, opts.dezRating);
