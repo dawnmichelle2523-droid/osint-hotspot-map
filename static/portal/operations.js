@@ -23,7 +23,7 @@
     rwanda: [[-3.0, 28.7], [-1.0, 31.0]],
     ukraine: [[44.2, 22.1], [52.4, 40.3]],
     iran: [[25.1, 44.1], [39.7, 63.3]],
-    israel: [[29.45, 34.15], [33.35, 35.90]],
+    israel: [[29.48, 34.18], [33.34, 35.92]],
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
@@ -175,6 +175,10 @@
   }
   function selectedArea() {
     return state.area === "all" ? "syria" : state.area;
+  }
+  function mapFitOptions(area) {
+    if (area === "israel") return { padding: [8, 8], maxZoom: 8 };
+    return { padding: [18, 18], maxZoom: area === "all" ? 5 : 8 };
   }
   function scopedAreas() {
     return (((state.payload || {}).viewer || {}).area_ids) || [];
@@ -854,7 +858,7 @@
       map.invalidateSize({ pan: false });
       if (id === "room-map-hormuz") return;
       const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
-      map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      map.fitBounds(bounds, mapFitOptions(state.area === "all" ? "all" : state.area));
       map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
     };
     if (typeof ResizeObserver !== "undefined") {
@@ -983,7 +987,7 @@
     const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
     const fit = function () {
       map.invalidateSize({ pan: false });
-      map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      map.fitBounds(bounds, mapFitOptions(state.area === "all" ? "all" : state.area));
       map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
     };
     fit();
@@ -1147,7 +1151,7 @@
         setTimeout(function () {
           map.invalidateSize({ pan: false });
           const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
-          map.fitBounds(bounds, { padding: [18, 18], maxZoom: 8 });
+          map.fitBounds(bounds, mapFitOptions(state.area === "all" ? "all" : state.area));
           map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
           if (window.EmeraldIsraelLayers) window.EmeraldIsraelLayers.sync(map, state.area === "israel");
         }, delay);
@@ -2064,7 +2068,10 @@
     if ($("date-label")) $("date-label").textContent = "";
     const home = isHomeScreen();
     if ($("home-screen")) $("home-screen").hidden = !home;
-    if ($("country-screen")) $("country-screen").hidden = home;
+    if ($("country-screen")) {
+      $("country-screen").hidden = home;
+      $("country-screen").setAttribute("data-area", home ? "all" : state.area);
+    }
     if ($("area-filters")) $("area-filters").classList.toggle("hidden", home || state.view === "hormuz");
     if ($("headline-ticker")) {
       $("headline-ticker").classList.toggle("is-slim", home);

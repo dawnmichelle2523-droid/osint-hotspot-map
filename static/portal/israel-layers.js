@@ -27,7 +27,7 @@
   function styleFor(place) {
     const level = ratingFor(place);
     if (level === "EXTREME") {
-      return { color: "#F5F7F5", weight: 2, fillColor: "#000000", fillOpacity: 0.72 };
+      return { color: "#F5F7F5", weight: 3, fillColor: "#000000", fillOpacity: 0.94 };
     }
     const colour = RISK[level] || "#FF0000";
     return { color: colour, weight: 1.5, fillColor: colour, fillOpacity: 0.42 };

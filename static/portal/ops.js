@@ -23,7 +23,7 @@
     rwanda: [[-3.0, 28.7], [-1.0, 31.0]],
     ukraine: [[44.2, 22.1], [52.4, 40.3]],
     iran: [[25.1, 44.1], [39.7, 63.3]],
-    israel: [[29.45, 34.15], [33.35, 35.90]],
+    israel: [[29.48, 34.18], [33.34, 35.92]],
   };
   const RATING_SCORE = {
     low: 18,
@@ -179,6 +179,11 @@
     ethiopia: "et", cameroon: "cm", cotedivoire: "ci", senegal: "sn", madagascar: "mg", egypt: "eg", nigeria: "ng", benin: "bj", rwanda: "rw", ukraine: "ua", iran: "ir", israel: "il",
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
+
+  function mapFitOptions(area) {
+    if (area === "israel") return { padding: [8, 8], maxZoom: 8 };
+    return { padding: [18, 18], maxZoom: area === "all" ? 5 : 8 };
+  }
 
   function areaIds() {
     if (state.area === "all") return ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "ukraine", "iran", "israel"];
@@ -559,7 +564,7 @@
       if (!state.map || !node || !node.offsetHeight) return;
       state.map.invalidateSize({ pan: false });
       const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
-      state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      state.map.fitBounds(bounds, mapFitOptions(state.area));
       state.map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
     };
     if (node && typeof ResizeObserver !== "undefined") new ResizeObserver(refresh).observe(node);
@@ -632,7 +637,7 @@
     const fit = () => {
       if (!state.map) return;
       state.map.invalidateSize({ pan: false });
-      state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      state.map.fitBounds(bounds, mapFitOptions(state.area));
       state.map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
     };
     fit();
@@ -1027,7 +1032,7 @@
       setTimeout(function () {
         state.map.invalidateSize({ pan: false });
         const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
-        state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+        state.map.fitBounds(bounds, mapFitOptions(state.area));
         state.map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
       }, 80);
     }
@@ -1036,7 +1041,7 @@
       setTimeout(function () {
         state.map.invalidateSize({ pan: false });
         const bounds = AREA_BOUNDS[state.area] || AREA_BOUNDS.all;
-        state.map.fitBounds(bounds, { padding: [18, 18], maxZoom: 8 });
+        state.map.fitBounds(bounds, mapFitOptions(state.area));
         state.map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
         if (window.EmeraldIsraelLayers) window.EmeraldIsraelLayers.sync(state.map, state.area === "israel");
       }, 40);

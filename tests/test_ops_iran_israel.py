@@ -90,7 +90,8 @@ class IranIsraelCountryTest(unittest.TestCase):
         ops = (ROOT / "static/portal/ops.js").read_text()
         for source in (operations, ops):
             self.assertIn("iran: [[25.1, 44.1], [39.7, 63.3]]", source)
-            self.assertIn("israel: [[29.45, 34.15], [33.35, 35.90]]", source)
+            self.assertIn("israel: [[29.48, 34.18], [33.34, 35.92]]", source)
+            self.assertIn('padding: [8, 8], maxZoom: 8', source)
             self.assertIn('iran: "🇮🇷"', source)
             self.assertIn('israel: "🇮🇱"', source)
             self.assertIn('iran: ["ir"]', source)
@@ -120,6 +121,7 @@ class IranIsraelCountryTest(unittest.TestCase):
         self.assertIn('areaData("israel").ratings', operations)
         self.assertIn('areaData("israel").ratings', ops)
         self.assertIn("#F5F7F5", script)
+        self.assertIn("weight: 3", script)
         self.assertIn("#000000", script)
         self.assertIn("#FF0000", script)
         self.assertIn("geoBoundaries", script)
