@@ -109,8 +109,11 @@ def render_public_page(
   <link rel="apple-touch-icon" href="/static/coming-soon/brand/apple-touch-icon.png?v=1">
   <link rel="preload" href="/static/portal/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/portal/fonts/playfair-display-latin-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/coming-soon/public.css">
-  <script src="/static/coming-soon/public.js" defer></script>
+  <link rel="preload" href="/static/portal/fonts/inter-latin-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/portal/fonts/playfair-display-latin-600.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="theme-color" content="#071A14">
+  <link rel="stylesheet" href="/static/coming-soon/public.css?v=3">
+  <script src="/static/coming-soon/public.js?v=3" defer></script>
 </head>
 <body class="public-site">
   <a class="public-skip" href="#public-main">Skip to content</a>
@@ -177,31 +180,11 @@ def coming_soon_body() -> str:
             <a class="public-button-secondary" href="/portal/login">Sign in</a>
           </p>
         </div>
-        <div class="public-globe" aria-hidden="true">
-          <svg viewBox="0 0 460 420" role="presentation">
-            <defs>
-              <radialGradient id="globeGlow" cx="50%" cy="45%" r="55%">
-                <stop offset="0%" stop-color="#1d6b4a"></stop>
-                <stop offset="70%" stop-color="#0b241c"></stop>
-                <stop offset="100%" stop-color="#071A14"></stop>
-              </radialGradient>
-            </defs>
-            <circle cx="230" cy="210" r="168" fill="url(#globeGlow)" stroke="rgba(61,220,151,.45)" stroke-width="1.5"></circle>
-            <g fill="none" stroke="rgba(214,255,233,.28)" stroke-width="1">
-              <ellipse cx="230" cy="210" rx="168" ry="62"></ellipse>
-              <ellipse cx="230" cy="210" rx="168" ry="118"></ellipse>
-              <ellipse cx="230" cy="210" rx="78" ry="168"></ellipse>
-              <ellipse cx="230" cy="210" rx="128" ry="168"></ellipse>
-              <path d="M62 210 H398"></path>
-              <path d="M86 132 H374"></path>
-              <path d="M86 288 H374"></path>
-            </g>
-            <circle cx="292" cy="168" r="4" fill="#F6F1E6"></circle>
-            <circle cx="292" cy="168" r="4" fill="none" stroke="#3DDC97" class="pulse"></circle>
-            <circle cx="176" cy="246" r="3.5" fill="#F6F1E6"></circle>
-            <circle cx="176" cy="246" r="3.5" fill="none" stroke="#3DDC97" class="pulse delay"></circle>
-            <circle cx="248" cy="268" r="3" fill="#C6A15B"></circle>
-          </svg>
+        <div class="public-map-hero" aria-hidden="true">
+          <img class="map-land" src="/static/coming-soon/world-map.svg" width="1000" height="500" alt="">
+          <span class="map-pulse" style="left:52%;top:38%"></span>
+          <span class="map-pulse delay" style="left:58%;top:46%"></span>
+          <span class="map-pulse" style="left:47%;top:52%"></span>
         </div>
       </div>
     </section>

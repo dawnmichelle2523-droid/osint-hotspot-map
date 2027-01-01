@@ -66,6 +66,7 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("/static/emerald-georiskglobal-light-horizontal.png", html)
         self.assertIn("/static/coming-soon/brand/favicon.ico", html)
         self.assertIn("Coming soon - 2027", html)
+        self.assertIn("/static/coming-soon/world-map.svg", html)
         self.assertIn("Risk intelligence with a real human analyst behind every brief", html)
         self.assertIn("SRMC-qualified", html)
         self.assertIn("does not replace the analyst", html)
@@ -150,6 +151,10 @@ class PublicSiteTests(unittest.TestCase):
     def test_public_assets_load(self):
         css = self.client.get("/static/coming-soon/public.css", headers=HOST)
         self.assertEqual(css.status_code, 200)
+        world = self.client.get("/static/coming-soon/world-map.svg", headers=HOST)
+        self.assertEqual(world.status_code, 200)
+        self.assertIn(b"<svg", world.data)
+        world.close()
         script = self.client.get("/static/coming-soon/public.js", headers=HOST)
         self.assertEqual(script.status_code, 200)
         image = self.client.get("/static/coming-soon/share.png", headers=HOST)
