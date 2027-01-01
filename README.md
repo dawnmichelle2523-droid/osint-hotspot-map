@@ -9,7 +9,7 @@ python3 -m pip install -r requirements.txt
 DISABLE_BACKGROUND=1 DISABLE_HISTORICAL_SYNC=1 python3 app.py
 ```
 
-The map stays at `/` and `/map` on hosts other than the Emerald domain. On `emerald-georisk.com`, `/` is the public coming-soon page. The Emerald portal is at `/portal/emerald`. Public pages use `public_site.py` and `static/public/`. Staff and client pages stay behind sign-in.
+The map stays at `/` and `/map` on hosts other than the Emerald domain. On `emerald-georisk.com`, `/` is the public coming-soon page. The Emerald portal is at `/portal/emerald`. Public pages use `public_site.py` and `static/coming-soon/`. Staff and client pages stay behind sign-in.
 
 ## Client portal (Stage 1)
 

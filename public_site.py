@@ -15,14 +15,14 @@ from flask import Response, request
 
 import portal_auth
 
-PUBLIC_DIR_PREFIX = "/static/public/"
+PUBLIC_DIR_PREFIX = "/static/coming-soon/"
 PUBLIC_PATHS = {"/", "/sitemap.xml"}
 COMING_SOON_TITLE = "Emerald Solutions Group - Emerald GeoRiskGlobal Risk Intelligence - Coming soon"
 COMING_SOON_DESCRIPTION = (
     "Risk intelligence with a real human analyst behind every brief. "
     "Emerald GeoRiskGlobal is coming soon in 2027."
 )
-SHARE_IMAGE = "https://emerald-georisk.com/static/public/share.png"
+SHARE_IMAGE = "https://emerald-georisk.com/static/coming-soon/share.png"
 
 
 def request_host(host: str | None = None) -> str:
@@ -104,18 +104,18 @@ def render_public_page(
   <meta name="twitter:title" content="{safe_title}">
   <meta name="twitter:description" content="{safe_description}">
   <meta name="twitter:image" content="{SHARE_IMAGE}">
-  <link rel="icon" href="/static/public/brand/favicon.ico?v=1" sizes="any">
-  <link rel="icon" type="image/png" href="/static/public/brand/favicon-32x32.png?v=1">
-  <link rel="apple-touch-icon" href="/static/public/brand/apple-touch-icon.png?v=1">
+  <link rel="icon" href="/static/coming-soon/brand/favicon.ico?v=1" sizes="any">
+  <link rel="icon" type="image/png" href="/static/coming-soon/brand/favicon-32x32.png?v=1">
+  <link rel="apple-touch-icon" href="/static/coming-soon/brand/apple-touch-icon.png?v=1">
   <link rel="preload" href="/static/portal/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/portal/fonts/playfair-display-latin-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/public/public.css">
+  <link rel="stylesheet" href="/static/coming-soon/public.css">
 </head>
 <body class="public-site">
   <a class="public-skip" href="#public-main">Skip to content</a>
   <header class="public-header">
     <div class="public-brand">
-      <img class="public-logo" src="/static/public/brand/esg-logo-light.png" width="1707" height="460" alt="Emerald Solutions Group">
+      <img class="public-logo" src="/static/coming-soon/brand/esg-logo-light.png" width="1707" height="460" alt="Emerald Solutions Group">
       <div class="public-powered">
         <span>Powered by</span>
         <img src="/static/emerald-georiskglobal-light-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">
@@ -127,7 +127,7 @@ def render_public_page(
   </main>
   <footer class="public-footer">
     <div class="public-brand">
-      <img class="public-logo-dark" src="/static/public/brand/esg-logo-dark.png" width="1707" height="460" alt="Emerald Solutions Group">
+      <img class="public-logo-dark" src="/static/coming-soon/brand/esg-logo-dark.png" width="1707" height="460" alt="Emerald Solutions Group">
       <div class="public-powered">
         <span>Powered by</span>
         <img src="/static/emerald-georiskglobal-dark-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">

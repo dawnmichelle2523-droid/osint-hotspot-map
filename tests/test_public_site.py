@@ -63,9 +63,9 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("Risk Intelligence", html)
         self.assertIn("Emerald GeoRiskGlobal", html)
         self.assertIn("Powered by", html)
-        self.assertIn("/static/public/brand/esg-logo-light.png", html)
+        self.assertIn("/static/coming-soon/brand/esg-logo-light.png", html)
         self.assertIn("/static/emerald-georiskglobal-light-horizontal.png", html)
-        self.assertIn("/static/public/brand/favicon.ico", html)
+        self.assertIn("/static/coming-soon/brand/favicon.ico", html)
         self.assertIn("Coming soon - 2027", html)
         self.assertIn("Risk intelligence with a real human analyst behind every brief", html)
         self.assertIn("SRMC-qualified", html)
@@ -124,9 +124,9 @@ class PublicSiteTests(unittest.TestCase):
         self.assertEqual(operations.headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive")
 
     def test_public_assets_load(self):
-        css = self.client.get("/static/public/public.css", headers=HOST)
+        css = self.client.get("/static/coming-soon/public.css", headers=HOST)
         self.assertEqual(css.status_code, 200)
-        image = self.client.get("/static/public/share.png", headers=HOST)
+        image = self.client.get("/static/coming-soon/share.png", headers=HOST)
         self.assertEqual(image.status_code, 200)
         css.close()
         image.close()
