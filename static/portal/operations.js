@@ -86,6 +86,13 @@
   function iraqSite() {
     return !!(document.body && (document.body.classList.contains("iraq-site") || document.body.getAttribute("data-site") === "iraq" || location.pathname === "/iraq" || location.pathname.indexOf("/iraq/") === 0));
   }
+  function iraqMapActive() {
+    return iraqSite() || state.area === "iraq";
+  }
+  function iraqPinsVisible() {
+    if (!iraqMapActive() || !window.EmeraldIraqLayers) return true;
+    return window.EmeraldIraqLayers.pinsEnabled();
+  }
   function sudanSite() {
     return !!(document.body && (document.body.classList.contains("sudan-site") || document.body.getAttribute("data-site") === "sudan" || location.pathname === "/sudan" || location.pathname.indexOf("/sudan/") === 0));
   }
@@ -947,6 +954,7 @@
         if (seen[key]) return;
         seen[key] = true;
         shown.push(pin);
+        if (!iraqPinsVisible()) return;
         const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon("verified", pin.rating, pin), title: pin.label, keyboard: true });
         marker._pinColour = window.EmeraldMapPins ? window.EmeraldMapPins.itemColour(pin) : "#F6F3EC";
         const bits = window.EmeraldMapPins ? window.EmeraldMapPins.popupBits(pin, "Verified desk incident") : { html: "<br>Verified desk incident", category: "", rating: "" };
@@ -958,10 +966,15 @@
         markers.push(marker);
       });
     });
-    clusterMap(map, markers);
-    paintMapKey(id === "room-map-full" ? "room-map-full-legend" : "room-map-legend", shown);
+    if (iraqPinsVisible()) clusterMap(map, markers);
+    else if (map.clusterLayer) map.clusterLayer.clearLayers();
+    paintMapKey(id === "room-map-full" ? "room-map-full-legend" : "room-map-legend", iraqPinsVisible() ? shown : []);
     const shownLine = $(id === "room-map-full" ? "room-map-full-shown" : "room-map-shown");
-    if (shownLine) shownLine.textContent = shown.length + (shown.length === 1 ? " incident shown on this map" : " incidents shown on this map");
+    if (shownLine) {
+      shownLine.textContent = iraqPinsVisible()
+        ? shown.length + (shown.length === 1 ? " incident shown on this map" : " incidents shown on this map")
+        : "Incident pins switched off";
+    }
     (((state.payload || {}).live || {}).events || []).forEach(function (event) {
       if (!event || !matchArea(eventAreas(event)) || event.lat == null || event.lng == null) return;
     });
@@ -973,6 +986,12 @@
     fit();
     setTimeout(fit, 80);
     setTimeout(fit, 320);
+    if (window.EmeraldIraqLayers) {
+      window.EmeraldIraqLayers.sync(map, {
+        active: iraqMapActive(),
+        onChange: function () { renderMap(id); },
+      });
+    }
   }
   function fillCategories() {
     const select = $("map-category");
