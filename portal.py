@@ -41,6 +41,7 @@ import portal_records
 import portal_reset
 import portal_service
 import portal_store
+import portal_iraq
 import portal_ksa
 import portal_middle_east
 import portal_syria
@@ -79,6 +80,13 @@ KSA_POWERED_BY = (
     f'<img class="powered-by-dark" src="{GEORISK_LOGO_DARK}" width="220" height="68" alt="">'
     "</div>"
 )
+IRAQ_POWERED_BY = (
+    '<div class="iraq-powered-by" role="contentinfo">'
+    "<span>Powered by</span>"
+    f'<img class="powered-by-ivory" src="{GEORISK_LOGO_IVORY}" width="220" height="68" alt="Emerald GeoRiskGlobal">'
+    f'<img class="powered-by-dark" src="{GEORISK_LOGO_DARK}" width="220" height="68" alt="">'
+    "</div>"
+)
 OPS_HEADER_LOGOS = (
     f'<img class="logo logo-desktop" src="{GEORISK_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal">'
     f'<img class="logo-mark" src="{GEORISK_LOGO}" width="360" height="111" alt="">'
@@ -91,6 +99,7 @@ def _header_powered_by(kind: str) -> str:
         "syria": "syria-header-powered-by",
         "middle-east": "middle-east-header-powered-by",
         "ksa": "ksa-header-powered-by",
+        "iraq": "iraq-header-powered-by",
     }.get(kind, "middle-east-header-powered-by")
     return (
         f'<div class="{css}" role="note">'
@@ -233,6 +242,57 @@ def _ksa_brand_markup(markup: str, *, signin: bool = False) -> str:
     return markup
 
 
+def _iraq_brand_markup(markup: str, *, signin: bool = False) -> str:
+    markup = markup.replace('href="/static/favicon.ico?v=6"', 'href="/static/portal/brand/middle-east/favicon.ico?v=1"')
+    markup = markup.replace(
+        'href="/static/favicon-32x32.png?v=6"',
+        'href="/static/portal/brand/middle-east/favicon-32x32.png?v=1"',
+    )
+    markup = markup.replace(
+        'href="/static/apple-touch-icon.png?v=6"',
+        'href="/static/portal/brand/middle-east/apple-touch-icon.png?v=1"',
+    )
+    if signin:
+        markup = markup.replace(GEORISK_LOGO, ME_LOGO)
+        markup = markup.replace(
+            f'src="{ME_LOGO}" width="360" height="111" alt="Emerald GeoRiskGlobal"',
+            f'src="{ME_LOGO}" width="1707" height="460" alt="Emerald Solutions Group"',
+        )
+    else:
+        markup = _apply_standalone_header(markup, "iraq")
+    if "<title>" in markup:
+        start = markup.index("<title>")
+        end = markup.index("</title>", start)
+        title = "Sign in - Emerald Solutions Group" if signin else "Iraq - Emerald Solutions Group"
+        markup = markup[:start] + "<title>" + title + "</title>" + markup[end + len("</title>") :]
+    if 'href="/static/portal/ivory.css"' in markup and "iraq-site.css" not in markup:
+        markup = markup.replace(
+            'href="/static/portal/ivory.css"',
+            'href="/static/portal/ivory.css">\n  <link rel="stylesheet" href="/static/portal/iraq-site.css"',
+            1,
+        )
+    if "iraq-governorates.js" not in markup:
+        markup = markup.replace(
+            '<script src="/static/portal/syria-governorates.js"></script>',
+            '<script src="/static/portal/syria-governorates.js"></script>\n  <script src="/static/portal/iraq-governorates.js"></script>',
+            1,
+        )
+    if signin:
+        markup = markup.replace("<body>", '<body class="iraq-signin">', 1)
+        markup = markup.replace("CLIENT INTELLIGENCE PORTAL", "EMERALD SOLUTIONS GROUP")
+        markup = markup.replace(
+            "Published regional briefs and risk assessments for authorised Emerald Solutions recipients.",
+            "Sign in to open the Iraq live picture, briefs and risk assessments.",
+        )
+        markup = markup.replace("Enter portal", "Enter Iraq site")
+        needle = f'<img class="light-logo" src="{ME_LOGO}" width="1707" height="460" alt="Emerald Solutions Group">'
+        if needle in markup and "iraq-powered-by" not in markup:
+            markup = markup.replace(needle, needle + IRAQ_POWERED_BY, 1)
+    elif "iraq-powered-by" not in markup:
+        markup = markup.replace("</body>", IRAQ_POWERED_BY + "\n</body>", 1)
+    return markup
+
+
 def _middle_east_brand_markup(markup: str, *, signin: bool = False) -> str:
     markup = markup.replace('href="/static/favicon.ico?v=6"', 'href="/static/portal/brand/middle-east/favicon.ico?v=1"')
     markup = markup.replace(
@@ -287,6 +347,8 @@ def _html(
     middle_east_signin: bool = False,
     ksa_site: bool = False,
     ksa_signin: bool = False,
+    iraq_site: bool = False,
+    iraq_signin: bool = False,
 ) -> Response:
     path = PAGES / name
     if not path.is_file():
@@ -298,6 +360,8 @@ def _html(
         markup = _middle_east_brand_markup(markup, signin=middle_east_signin)
     if ksa_site or ksa_signin:
         markup = _ksa_brand_markup(markup, signin=ksa_signin)
+    if iraq_site or iraq_signin:
+        markup = _iraq_brand_markup(markup, signin=iraq_signin)
     if syria_site and name == "operations.html":
         markup = markup.replace('<body class="ops-room">', '<body class="ops-room syria-site" data-site="syria">', 1)
         markup = markup.replace("Skip to operations room", "Skip to Syria picture")
@@ -345,6 +409,29 @@ def _html(
         markup = markup.replace('href="/operations"', 'href="/ksa"')
         markup = markup.replace("Back to operations room", "Back to Saudi Arabia")
         markup = markup.replace("Client operations room", "Saudi Arabia")
+    if iraq_site and name == "operations.html":
+        markup = markup.replace('<body class="ops-room">', '<body class="ops-room iraq-site" data-site="iraq">', 1)
+        markup = markup.replace("Skip to operations room", "Skip to Iraq picture")
+        markup = markup.replace(">Countries</button>", ">Iraq</button>", 1)
+        markup = markup.replace(">Daily briefs</button>", ">Iraq Daily Brief</button>", 1)
+        markup = markup.replace(">Weekly briefs</button>", ">Iraq Weekly Brief</button>", 1)
+        markup = markup.replace(">Monthly briefs</button>", ">Iraq Monthly Brief</button>", 1)
+        markup = markup.replace(
+            ">Country Threat and Risk Assessment</button>",
+            ">Iraq Country Threat and Risk Assessment</button>",
+            1,
+        )
+        markup = markup.replace(">Back to Syria</button>", ">Back to Iraq</button>")
+        markup = markup.replace(
+            '<button class="chip" type="button" data-gov-report="monthly">Monthly</button>',
+            '<button class="chip" type="button" data-gov-report="monthly">Monthly</button>\n            <button class="chip" type="button" data-gov-report="risk assessment" id="governorate-tra-tab">Country Threat and Risk Assessment</button>',
+            1,
+        )
+    if iraq_site and name == "operations-view.html":
+        markup = markup.replace('<body class="room-body viewer-page">', '<body class="room-body viewer-page iraq-site" data-site="iraq">', 1)
+        markup = markup.replace('href="/operations"', 'href="/iraq"')
+        markup = markup.replace("Back to operations room", "Back to Iraq")
+        markup = markup.replace("Client operations room", "Iraq")
     user = portal_auth.current_user() or {}
     user_id = html.escape(str(user.get("id") or ""), quote=True)
     if user_id and "<body " in markup:
@@ -409,7 +496,7 @@ def is_portal_request_path(path: str, host: str | None = None) -> bool:
     if value.startswith("/portal") or value.startswith("/api/v1/"):
         return True
     if (
-        value in {"/emerald", "/admin", "/operations", "/syria", "/middle-east", "/ksa", "/saudi-arabia"}
+        value in {"/emerald", "/admin", "/operations", "/syria", "/middle-east", "/ksa", "/saudi-arabia", "/iraq", "/republic-of-iraq"}
         or value.startswith("/emerald/")
         or value.startswith("/admin/")
         or value.startswith("/operations/")
@@ -417,6 +504,8 @@ def is_portal_request_path(path: str, host: str | None = None) -> bool:
         or value.startswith("/middle-east/")
         or value.startswith("/ksa/")
         or value.startswith("/saudi-arabia/")
+        or value.startswith("/iraq/")
+        or value.startswith("/republic-of-iraq/")
     ):
         return True
     if value.startswith("/static/portal/"):
@@ -473,6 +562,7 @@ def portal_login_page() -> Response:
         syria_signin=portal_syria.syria_login_next(nxt),
         middle_east_signin=portal_middle_east.middle_east_login_next(nxt),
         ksa_signin=portal_ksa.ksa_login_next(nxt),
+        iraq_signin=portal_iraq.iraq_login_next(nxt),
     )
 
 
@@ -496,6 +586,8 @@ def portal_login() -> Response:
         fallback = "/middle-east"
     elif user and portal_auth.is_ksa_only_viewer(user):
         fallback = "/ksa"
+    elif user and portal_auth.is_iraq_only_viewer(user):
+        fallback = "/iraq"
     elif user and user.get("role") == "viewer":
         fallback = "/operations"
     else:
@@ -510,16 +602,21 @@ def portal_login() -> Response:
     if user.get("role") == "admin" and nxt in {"/", "/portal", "/portal/emerald"}:
         nxt = "/portal/admin" if not _host_tenant() else nxt
     if portal_auth.is_syria_only_viewer(user):
-        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia"):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq"):
             nxt = "/syria"
     elif portal_auth.is_middle_east_only_viewer(user):
-        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia"):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq"):
             nxt = "/middle-east"
     elif portal_auth.is_ksa_only_viewer(user):
-        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/saudi-arabia"):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/saudi-arabia") or nxt.startswith("/iraq") or nxt.startswith("/republic-of-iraq"):
             nxt = "/ksa" if not nxt.startswith("/saudi-arabia") else portal_ksa.saudi_arabia_alias_target(nxt)
         elif nxt.startswith("/saudi-arabia"):
             nxt = portal_ksa.saudi_arabia_alias_target(nxt)
+    elif portal_auth.is_iraq_only_viewer(user):
+        if nxt in {"/", "/portal", "/portal/emerald", "/operations"} or nxt.startswith("/operations/") or nxt.startswith("/admin") or nxt.startswith("/syria") or nxt.startswith("/middle-east") or nxt.startswith("/ksa") or nxt.startswith("/saudi-arabia") or nxt.startswith("/republic-of-iraq"):
+            nxt = "/iraq" if not nxt.startswith("/republic-of-iraq") else portal_iraq.republic_of_iraq_alias_target(nxt)
+        elif nxt.startswith("/republic-of-iraq"):
+            nxt = portal_iraq.republic_of_iraq_alias_target(nxt)
     elif user.get("role") == "viewer":
         if nxt in {"/", "/portal", "/portal/emerald"}:
             nxt = "/operations"
@@ -620,6 +717,8 @@ def portal_library(tenant_slug: str) -> Response:
         return redirect("/middle-east")
     if user and portal_auth.is_ksa_only_viewer(user):
         return redirect("/ksa")
+    if user and portal_auth.is_iraq_only_viewer(user):
+        return redirect("/iraq")
     if user and user.get("role") == "viewer":
         return redirect("/operations")
     return _library_response(tenant_slug)
@@ -729,6 +828,21 @@ def _ksa_site_request() -> bool:
     return path == "/ksa" or path.startswith("/ksa/")
 
 
+def _iraq_page_or_login(next_path: str, template: str) -> Response:
+    user = portal_auth.current_user()
+    if user is None:
+        return _login_redirect(next_path)
+    tenant = (user.get("tenant") or "emerald")
+    if not portal_iraq.can_open_iraq_site(user, tenant):
+        abort(403)
+    return _html(template, iraq_site=True)
+
+
+def _iraq_site_request() -> bool:
+    path = request.path or ""
+    return path == "/iraq" or path.startswith("/iraq/")
+
+
 @portal_bp.get("/operations")
 @portal_bp.get("/operations/")
 @portal_bp.get("/portal/operations")
@@ -815,6 +929,35 @@ def portal_ksa_subpage(rest: str) -> Response:
     return _ksa_page_or_login(request.path, "operations.html")
 
 
+@portal_bp.get("/republic-of-iraq")
+@portal_bp.get("/republic-of-iraq/")
+@portal_bp.get("/republic-of-iraq/<path:rest>")
+def portal_republic_of_iraq_alias(rest: str = "") -> Response:
+    target = "/iraq" if not rest else "/iraq/" + rest
+    query = request.query_string.decode("utf-8")
+    if query:
+        target += "?" + query
+    return redirect(target, code=302)
+
+
+@portal_bp.get("/iraq")
+@portal_bp.get("/iraq/")
+def portal_iraq_home() -> Response:
+    return _iraq_page_or_login("/iraq", "operations.html")
+
+
+@portal_bp.get("/iraq/reports/<document_id>")
+def portal_iraq_report_view(document_id: str) -> Response:
+    return _iraq_page_or_login(request.path, "operations-view.html")
+
+
+@portal_bp.get("/iraq/<path:rest>")
+def portal_iraq_subpage(rest: str) -> Response:
+    if rest.startswith("api/") or rest.startswith("library/") or rest.startswith("reports/"):
+        abort(404)
+    return _iraq_page_or_login(request.path, "operations.html")
+
+
 def _operations_actor() -> tuple[dict | None, Response | None]:
     user = portal_auth.current_user()
     if user is None:
@@ -834,6 +977,11 @@ def _operations_actor() -> tuple[dict | None, Response | None]:
         if not portal_ksa.can_open_ksa_site(user, tenant):
             return None, (jsonify({"ok": False, "message": "Saudi Arabia site access is required."}), 403)
         return user, None
+    if _iraq_site_request():
+        tenant = (user.get("tenant") or "emerald")
+        if not portal_iraq.can_open_iraq_site(user, tenant):
+            return None, (jsonify({"ok": False, "message": "Iraq site access is required."}), 403)
+        return user, None
     if not portal_auth.can_open_operations_room(user):
         return None, (jsonify({"ok": False, "message": "Operations room access is required."}), 403)
     return user, None
@@ -847,6 +995,8 @@ def _operations_actor() -> tuple[dict | None, Response | None]:
 @portal_bp.get("/portal/api/middle-east")
 @portal_bp.get("/ksa/api")
 @portal_bp.get("/portal/api/ksa")
+@portal_bp.get("/iraq/api")
+@portal_bp.get("/portal/api/iraq")
 def operations_room_payload() -> Response:
     user, error = _operations_actor()
     if error:
@@ -886,6 +1036,11 @@ def operations_room_payload() -> Response:
         payload["viewer"] = dict(payload.get("viewer") or {})
         payload["viewer"]["ksa_only"] = portal_auth.is_ksa_only_viewer(user)
         payload["viewer"]["can_open_operations"] = portal_auth.can_open_operations_room(user)
+    if _iraq_site_request():
+        payload = portal_iraq.filter_payload(payload, tenant)
+        payload["viewer"] = dict(payload.get("viewer") or {})
+        payload["viewer"]["iraq_only"] = portal_auth.is_iraq_only_viewer(user)
+        payload["viewer"]["can_open_operations"] = portal_auth.can_open_operations_room(user)
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     total_ms = (time.perf_counter() - started) * 1000
@@ -900,6 +1055,7 @@ def operations_room_payload() -> Response:
 @portal_bp.get("/syria/api/live")
 @portal_bp.get("/middle-east/api/live")
 @portal_bp.get("/ksa/api/live")
+@portal_bp.get("/iraq/api/live")
 def operations_live_payload() -> Response:
     """Refresh unverified live events after the stored operations picture has loaded."""
     user, error = _operations_actor()
@@ -925,6 +1081,8 @@ def operations_live_payload() -> Response:
         live = portal_middle_east.filter_live(live)
     if _ksa_site_request():
         live = portal_ksa.filter_live(live)
+    if _iraq_site_request():
+        live = portal_iraq.filter_live(live)
     response = jsonify({"ok": True, "live": live})
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -949,6 +1107,7 @@ def operations_hormuz_map() -> Response:
 @portal_bp.get("/syria/api/library")
 @portal_bp.get("/middle-east/api/library")
 @portal_bp.get("/ksa/api/library")
+@portal_bp.get("/iraq/api/library")
 def operations_library_list() -> Response:
     user, error = _operations_actor()
     if error:
@@ -967,6 +1126,15 @@ def operations_library_list() -> Response:
 
         ksa_region = saudi_regions.normalize_region(governorate or region or "")
         if ksa_region or (region and document_library.normalize_region(region) == "Saudi Arabia") or not region:
+            region = None
+            governorate = None
+            include_governorates = True
+    iraq_governorate = ""
+    if _iraq_site_request():
+        import iraq_governorates
+
+        iraq_governorate = iraq_governorates.normalize_governorate(governorate or region or "")
+        if iraq_governorate or (region and document_library.normalize_region(region) == "Iraq") or not region:
             region = None
             governorate = None
             include_governorates = True
@@ -1012,6 +1180,10 @@ def operations_library_list() -> Response:
         documents = portal_ksa.rewrite_documents(documents)
         if ksa_region:
             documents = [item for item in documents if portal_ksa.document_matches_region(item, ksa_region)]
+    if _iraq_site_request():
+        documents = portal_iraq.rewrite_documents(documents)
+        if iraq_governorate:
+            documents = [item for item in documents if portal_iraq.document_matches_governorate(item, iraq_governorate)]
     month = (request.args.get("month") or "").strip()
     if month:
         documents = [item for item in documents if str(item.get("document_date") or "").startswith(month[:7])]
@@ -1044,6 +1216,7 @@ def operations_library_list() -> Response:
 @portal_bp.get("/syria/api/clients")
 @portal_bp.get("/middle-east/api/clients")
 @portal_bp.get("/ksa/api/clients")
+@portal_bp.get("/iraq/api/clients")
 def operations_client_directory() -> Response:
     user, error = _operations_actor()
     if error:
@@ -1065,6 +1238,9 @@ def operations_client_directory() -> Response:
     if _ksa_site_request():
         payload = dict(payload)
         payload["clients"] = [item for item in (payload.get("clients") or []) if portal_ksa.client_covers_saudi(item)]
+    if _iraq_site_request():
+        payload = dict(payload)
+        payload["clients"] = [item for item in (payload.get("clients") or []) if portal_iraq.client_covers_iraq(item)]
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -1074,6 +1250,7 @@ def operations_client_directory() -> Response:
 @portal_bp.get("/syria/api/clients/<slug>")
 @portal_bp.get("/middle-east/api/clients/<slug>")
 @portal_bp.get("/ksa/api/clients/<slug>")
+@portal_bp.get("/iraq/api/clients/<slug>")
 def operations_client_section(slug: str) -> Response:
     user, error = _operations_actor()
     if error:
@@ -1102,6 +1279,12 @@ def operations_client_section(slug: str) -> Response:
             if not portal_ksa.client_covers_saudi(client):
                 return jsonify({"ok": False, "message": "This client section is not available on the Saudi Arabia site."}), 403
             documents = portal_ksa.rewrite_documents(payload.get("documents") or [])
+            payload["documents"] = documents
+        if _iraq_site_request():
+            client = portal_clients.get_client(tenant, slug)
+            if not portal_iraq.client_covers_iraq(client):
+                return jsonify({"ok": False, "message": "This client section is not available on the Iraq site."}), 403
+            documents = portal_iraq.rewrite_documents(payload.get("documents") or [])
             payload["documents"] = documents
     except portal_ops_home.HomeError as exc:
         return jsonify({"ok": False, "message": str(exc)}), exc.status
@@ -1231,6 +1414,8 @@ def api_save_proposal() -> Response:
 @portal_bp.get("/middle-east/library/<document_id>")
 @portal_bp.get("/ksa/api/library/<document_id>")
 @portal_bp.get("/ksa/library/<document_id>")
+@portal_bp.get("/iraq/api/library/<document_id>")
+@portal_bp.get("/iraq/library/<document_id>")
 def operations_library_document(document_id: str) -> Response:
     user, error = _operations_actor()
     if error:
@@ -1260,6 +1445,10 @@ def operations_library_document(document_id: str) -> Response:
         if not portal_ksa.document_is_saudi(showcase):
             return jsonify({"ok": False, "message": "Document not found."}), 404
         showcase = portal_ksa.rewrite_document(showcase)
+    if _iraq_site_request():
+        if not portal_iraq.document_is_iraq(showcase):
+            return jsonify({"ok": False, "message": "Document not found."}), 404
+        showcase = portal_iraq.rewrite_document(showcase)
     response = jsonify({"ok": True, "document": showcase})
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -1273,6 +1462,8 @@ def operations_library_document(document_id: str) -> Response:
 @portal_bp.get("/middle-east/library/<document_id>/file")
 @portal_bp.get("/ksa/api/library/<document_id>/file")
 @portal_bp.get("/ksa/library/<document_id>/file")
+@portal_bp.get("/iraq/api/library/<document_id>/file")
+@portal_bp.get("/iraq/library/<document_id>/file")
 def operations_library_file(document_id: str) -> Response:
     user, error = _operations_actor()
     if error:
@@ -1294,6 +1485,8 @@ def operations_library_file(document_id: str) -> Response:
     if _middle_east_site_request() and not portal_middle_east.document_is_middle_east(document):
         return jsonify({"ok": False, "message": "Document not found."}), 404
     if _ksa_site_request() and not portal_ksa.document_is_saudi(document):
+        return jsonify({"ok": False, "message": "Document not found."}), 404
+    if _iraq_site_request() and not portal_iraq.document_is_iraq(document):
         return jsonify({"ok": False, "message": "Document not found."}), 404
     return _library_file_response_for_operations(document_id)
 
