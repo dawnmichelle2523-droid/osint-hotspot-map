@@ -21,6 +21,7 @@
     nigeria: [[4.1, 2.6], [14.0, 14.8]],
     benin: [[6.1, 0.7], [12.5, 3.9]],
     rwanda: [[-3.0, 28.7], [-1.0, 31.0]],
+    ukraine: [[44.2, 22.1], [52.4, 40.3]],
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
@@ -28,19 +29,19 @@
 
   const FLAGS = {
     syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
-    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", kenya: "🇰🇪", ethiopia: "🇪🇹", cameroon: "🇨🇲", cotedivoire: "🇨🇮", senegal: "🇸🇳", madagascar: "🇲🇬", egypt: "🇪🇬", nigeria: "🇳🇬", benin: "🇧🇯", rwanda: "🇷🇼", hormuz: "🌊",
+    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", kenya: "🇰🇪", ethiopia: "🇪🇹", cameroon: "🇨🇲", cotedivoire: "🇨🇮", senegal: "🇸🇳", madagascar: "🇲🇬", egypt: "🇪🇬", nigeria: "🇳🇬", benin: "🇧🇯", rwanda: "🇷🇼", ukraine: "🇺🇦", hormuz: "🌊",
   };
   const FLAG_FILES = {
     syria: ["sy"], dez: ["sy"], iraq: ["iq"], sudan: ["sd"], mali: ["ml", "ci"],
     saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"], kenya: ["ke"],
-    ethiopia: ["et"], cameroon: ["cm"], cotedivoire: ["ci"], senegal: ["sn"], madagascar: ["mg"], egypt: ["eg"], nigeria: ["ng"], benin: ["bj"], rwanda: ["rw"],
+    ethiopia: ["et"], cameroon: ["cm"], cotedivoire: ["ci"], senegal: ["sn"], madagascar: ["mg"], egypt: ["eg"], nigeria: ["ng"], benin: ["bj"], rwanda: ["rw"], ukraine: ["ua"],
   };
   const TILE_FLAGS = {
     syria: "sy", dez: "sy", iraq: "iq", sudan: "sd", mali: "mlci",
     saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug", kenya: "ke",
-    ethiopia: "et", cameroon: "cm", cotedivoire: "ci", senegal: "sn", madagascar: "mg", egypt: "eg", nigeria: "ng", benin: "bj", rwanda: "rw",
+    ethiopia: "et", cameroon: "cm", cotedivoire: "ci", senegal: "sn", madagascar: "mg", egypt: "eg", nigeria: "ng", benin: "bj", rwanda: "rw", ukraine: "ua",
   };
-  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "hormuz"];
+  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "ukraine", "hormuz"];
   const SECURITY_PIN_KINDS = /security|conflict|attack|clash|crime|protest|unrest|watch|incident|military/i;
   const state = {
     area: "all", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "",
@@ -512,7 +513,7 @@
 
   function primaryLiveArea(event) {
     const ids = (event && event.areas) || [];
-    const order = ["dez", "syria", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "hormuz", "me"];
+    const order = ["dez", "syria", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "ukraine", "hormuz", "me"];
     for (let index = 0; index < order.length; index += 1) {
       if (ids.indexOf(order[index]) >= 0) return order[index];
     }
@@ -2441,6 +2442,7 @@
     if (state.area === "nigeria") return { timeZone: "Africa/Lagos", label: "Lagos" };
     if (state.area === "benin") return { timeZone: "Africa/Porto-Novo", label: "Cotonou" };
     if (state.area === "rwanda") return { timeZone: "Africa/Kigali", label: "Kigali" };
+    if (state.area === "ukraine") return { timeZone: "Europe/Kyiv", label: "Kyiv" };
     if (state.area === "lebanon") return { timeZone: "Asia/Beirut", label: "Beirut" };
     if (state.area === "cuba") return { timeZone: "America/Havana", label: "Havana" };
     if (state.area === "mali") return { timeZone: "Africa/Bamako", label: "Bamako" };

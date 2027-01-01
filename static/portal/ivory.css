@@ -844,4 +844,5 @@ html,body.ops-body,body.ops-room{height:auto;min-height:100%}
 .ops-shell[data-country="egypt"] #ops-map,
 .ops-shell[data-country="nigeria"] #ops-map,
 .ops-shell[data-country="benin"] #ops-map,
-.ops-shell[data-country="rwanda"] #ops-map{height:68vh!important;min-height:560px!important}
+.ops-shell[data-country="rwanda"] #ops-map,
+.ops-shell[data-country="ukraine"] #ops-map{height:68vh!important;min-height:560px!important}

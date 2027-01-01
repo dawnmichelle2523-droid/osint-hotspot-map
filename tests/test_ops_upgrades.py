@@ -109,7 +109,7 @@ class OpsUpgradeTests(unittest.TestCase):
         self._login("dawn@example.test", "admin-test-password")
         payload = self.client.get("/portal/api/operations").get_json()
         executive = payload["executive"]
-        self.assertEqual(executive["counts"]["EXTREME"], 2)
+        self.assertEqual(executive["counts"]["EXTREME"], 3)
         # Cuba is MEDIUM. Ivory Coast, Madagascar, Egypt and Benin keep their approved MEDIUM defaults.
         self.assertEqual(executive["counts"]["MEDIUM"], 5)
         # Uganda is stored as LOW. Senegal and Rwanda keep their approved LOW defaults.

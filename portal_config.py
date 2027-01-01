@@ -28,6 +28,7 @@ REGIONS = (
     "Nigeria",
     "Benin",
     "Rwanda",
+    "Ukraine",
     "Risk Assessments",
     "Other",
 )
@@ -185,6 +186,9 @@ def normalize_region(value: str | None) -> str | None:
         "rw": "Rwanda",
         "rwandan": "Rwanda",
         "rwandese": "Rwanda",
+        "ukrainian": "Ukraine",
+        "ua": "Ukraine",
+        "ukr": "Ukraine",
         "risk assessment": "Risk Assessments",
         "risk": "Risk Assessments",
     }
