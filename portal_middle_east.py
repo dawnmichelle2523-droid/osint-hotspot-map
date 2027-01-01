@@ -46,7 +46,9 @@ def normalize_scope(value: object) -> str:
         return "ksa"
     if text in {"iraq", "iraq-only", "iraq_only", "republic of iraq", "republic-of-iraq"}:
         return "iraq"
-    raise ValueError("Viewer scope must be syria, me, ksa, iraq, or left empty for the full operations room.")
+    if text in {"sudan", "sudan-only", "sudan_only", "republic of sudan", "republic-of-sudan"}:
+        return "sudan"
+    raise ValueError("Viewer scope must be syria, me, ksa, iraq, sudan, or left empty for the full operations room.")
 
 
 def user_scope(user: dict[str, Any] | None) -> str:
@@ -84,7 +86,7 @@ def can_open_middle_east_site(user: dict[str, Any] | None, tenant: str = "emeral
         return True
     if not portal_auth.is_viewer(user):
         return False
-    if portal_auth.is_syria_only_viewer(user) or portal_auth.is_ksa_only_viewer(user) or portal_auth.is_iraq_only_viewer(user):
+    if portal_auth.is_syria_only_viewer(user) or portal_auth.is_ksa_only_viewer(user) or portal_auth.is_iraq_only_viewer(user) or portal_auth.is_sudan_only_viewer(user):
         return False
     client = linked_client(user, tenant)
     if is_middle_east_only_viewer(user):

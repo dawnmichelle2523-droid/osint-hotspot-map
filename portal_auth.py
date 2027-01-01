@@ -178,12 +178,17 @@ def is_iraq_only_viewer(user: dict[str, Any] | None) -> bool:
     return is_viewer(user) and str(user.get("scope") or "").strip().lower() == "iraq"
 
 
+def is_sudan_only_viewer(user: dict[str, Any] | None) -> bool:
+    return is_viewer(user) and str(user.get("scope") or "").strip().lower() == "sudan"
+
+
 def is_standalone_site_viewer(user: dict[str, Any] | None) -> bool:
     return (
         is_syria_only_viewer(user)
         or is_middle_east_only_viewer(user)
         or is_ksa_only_viewer(user)
         or is_iraq_only_viewer(user)
+        or is_sudan_only_viewer(user)
     )
 
 

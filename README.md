@@ -139,6 +139,10 @@ curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
 
 An Iraq-only viewer can open `/iraq` and Iraq documents. The same account is refused on `/operations`, `/syria`, `/middle-east`, `/ksa`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
 
+### Sudan site
+
+`/sudan` is a standalone Sudan site. `/republic-of-sudan` redirects to `/sudan`. It uses the same operations-room snapshot and library as `/operations`. If Sudan has no filed rating, the page shows Rating pending. The landing page groups Sudan's 18 states by region: Khartoum, Central, Eastern, Northern, Kordofan and Darfur. Each state has its own page. State tiles use detailed boundary outlines from geoBoundaries Sudan ADM1. Abyei is not one of the 18 states and is not drawn. The site keeps states in their administrative boundaries and does not draw control lines. National and state pages list Daily Brief, Weekly Brief, Monthly Brief and Country Threat and Risk Assessment documents by file name and date, newest first, with a month selector. The site also shows the dark live map of security incidents, the Sudan headline ticker, and the Starlink panel. Access is for Emerald staff and clients authorised for Sudan only. A Sudan-only viewer cannot open another country. The Sudan pages stay behind sign-in and are marked noindex.
+
 ### Client operations room
 
 `/operations` is the read-only client operations room. A viewer account lands here after sign-in. Dawn can open it too. The room shows the live map, daily picture, report library, weekly risk assessment, journey check and a request panel. It does not send email, publish to the client library, or create subscribers.

@@ -46,6 +46,14 @@
     "dhi-qar": ["dhi qar", "thi qar", "dhi-qar"],
     muthanna: ["muthanna", "al muthanna"],
     halabja: ["halabja", "halabcha", "halabjah", "helebce"],
+    khartoum: ["khartoum", "khartum"],
+    "al-jazirah": ["al jazirah", "al jazira", "gezira", "al gezira"],
+    "white-nile": ["white nile"], sennar: ["sennar", "sinnar"], "blue-nile": ["blue nile"],
+    "river-nile": ["river nile"], northern: ["northern", "northern state"],
+    "red-sea": ["red sea"], kassala: ["kassala"], "al-qadarif": ["al qadarif", "gedaref", "gadarif"],
+    "north-kordofan": ["north kordofan"], "south-kordofan": ["south kordofan"], "west-kordofan": ["west kordofan"],
+    "north-darfur": ["north darfur"], "south-darfur": ["south darfur"], "west-darfur": ["west darfur"],
+    "central-darfur": ["central darfur"], "east-darfur": ["east darfur"],
   };
 
   function ksaSite() {
@@ -56,7 +64,12 @@
     return !!(document.body && (document.body.classList.contains("iraq-site") || document.body.getAttribute("data-site") === "iraq" || location.pathname === "/iraq" || location.pathname.indexOf("/iraq/") === 0));
   }
 
+  function sudanSite() {
+    return !!(document.body && (document.body.classList.contains("sudan-site") || document.body.getAttribute("data-site") === "sudan" || location.pathname === "/sudan" || location.pathname.indexOf("/sudan/") === 0));
+  }
+
   function list() {
+    if (sudanSite()) return window.SUDAN_STATES || [];
     if (iraqSite()) return window.IRAQ_GOVERNORATES || [];
     if (ksaSite()) return window.SAUDI_REGIONS || [];
     return window.SYRIA_GOVERNORATES || [];
@@ -264,7 +277,7 @@
     const date = new Date(text);
     if (Number.isNaN(date.getTime())) return "";
     const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: iraqSite() ? "Asia/Baghdad" : (ksaSite() ? "Asia/Riyadh" : "Asia/Damascus"),
+      timeZone: sudanSite() ? "Africa/Khartoum" : (iraqSite() ? "Asia/Baghdad" : (ksaSite() ? "Asia/Riyadh" : "Asia/Damascus")),
       day: "numeric",
       month: "short",
       year: "numeric",
