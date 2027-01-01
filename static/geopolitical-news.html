@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Geopolitical News</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="/static/site-nav.css">
+  <link rel="stylesheet" href="/static/geopolitical-news.css">
+  <script src="/static/site-nav.js" defer></script>
+  <script src="/static/geopolitical-news.js" defer></script>
+</head>
+<body class="geo-news" data-site="SITE_KIND">
+  <a class="skip" href="#geo-main">Skip to geopolitical news</a>
+  <!-- EMERALD_HEADER -->
+  <header class="geo-emerald-header">
+    <div class="geo-brand">
+      <img class="geo-esg" src="/static/portal/brand/middle-east/esg-logo-light.png" width="1707" height="460" alt="Emerald Solutions Group">
+      <p class="geo-powered"><span>Powered by</span> <img src="/static/portal/brand/emerald-georiskglobal-light.webp" width="360" height="111" alt="Emerald GeoRiskGlobal"></p>
+    </div>
+    <nav class="geo-emerald-nav" aria-label="Main">
+      <a href="/operations">Operations room</a>
+      <a href="/geopolitical-news" aria-current="page">Geopolitical News</a>
+      <a href="/portal/logout">Sign out</a>
+    </nav>
+  </header>
+  <!-- GEORISK_HEADER -->
+  <header id="live-bar" class="site-shell geo-georisk-header">
+    <div class="nav-backdrop"></div>
+    <div class="nav-row">
+      <a class="brand-lockup" href="/">
+        <img id="brandLogo" src="/static/logo.png?v=5" alt="GeoRiskGlobal">
+      </a>
+      <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="page-nav" aria-label="Open menu">
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </button>
+      <nav id="page-nav" aria-label="Sections">
+        <a href="/map">Live Map</a>
+        <a href="/geopolitical-news" aria-current="page">Geopolitical News</a>
+        <a href="/risk-assessments">Risk Assessments</a>
+        <a href="/route-risk">Route risk</a>
+        <a href="/check-in">Check-in</a>
+        <a href="/pricing">Pricing</a>
+        <details class="nav-more">
+          <summary>Tools</summary>
+          <div class="nav-menu">
+            <a href="/reports">Reports</a>
+            <a href="/sentinel-zones">Sentinel zones</a>
+            <a href="/slack-alerts">Slack alerts</a>
+            <a href="/white-label">White-label</a>
+            <a href="/grok-ops">Grok Ops</a>
+            <a href="/sso-setup">Okta SSO</a>
+            <a href="/briefing">Daily briefing</a>
+            <a href="/world-risk">World risk</a>
+            <a href="/countries">Country guides</a>
+            <a href="/enterprise">Enterprise</a>
+          </div>
+        </details>
+        <a class="nav-cta nav-cta-drawer" href="/enterprise">Book a Pilot / Subscribe</a>
+      </nav>
+      <a class="nav-cta nav-cta-bar" href="/enterprise">Book a Pilot / Subscribe</a>
+    </div>
+  </header>
+
+  <main id="geo-main" class="geo-main">
+    <p class="geo-kicker">Site-wide desk</p>
+    <h1>Geopolitical News</h1>
+    <p class="geo-lead">Live headlines from the existing news wires and the live OSINT feed, shown only when a source returns them. Times are UK time.</p>
+
+    <section class="geo-panel" aria-labelledby="feed-heading">
+      <div class="geo-panel-head">
+        <h2 id="feed-heading">Live headline feed</h2>
+        <p class="geo-meta" id="feed-status">Loading headlines</p>
+      </div>
+      <div class="geo-filters">
+        <label>Region
+          <select id="feed-region">
+            <option value="Global">Global</option>
+            <option value="Middle East">Middle East</option>
+            <option value="Africa">Africa</option>
+            <option value="Europe and Russia/Ukraine">Europe and Russia/Ukraine</option>
+            <option value="Asia-Pacific">Asia-Pacific</option>
+            <option value="Americas">Americas</option>
+          </select>
+        </label>
+        <label>Country
+          <select id="feed-country">
+            <option value="">All countries</option>
+          </select>
+        </label>
+      </div>
+      <ol class="geo-feed" id="feed-list"></ol>
+      <p class="geo-empty" id="feed-empty" hidden>No headlines were returned for this filter.</p>
+    </section>
+
+    <section class="geo-panel" aria-labelledby="reports-heading">
+      <div class="geo-panel-head">
+        <h2 id="reports-heading">Geopolitical News Reports</h2>
+        <p class="geo-meta">Filed reports appear by file name and date, newest first.</p>
+      </div>
+      <div class="geo-tabs" role="tablist" aria-label="Report period">
+        <button class="geo-tab is-active" type="button" data-type="daily">Daily</button>
+        <button class="geo-tab" type="button" data-type="weekly">Weekly</button>
+        <button class="geo-tab" type="button" data-type="monthly">Monthly</button>
+      </div>
+      <label class="geo-month">Month
+        <input id="report-month" type="month">
+      </label>
+      <ul class="geo-reports" id="report-list"></ul>
+      <p class="geo-empty" id="report-empty" hidden>No geopolitical news reports are filed for this selection.</p>
+    </section>
+  </main>
+</body>
+</html>

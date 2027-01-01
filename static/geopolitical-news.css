@@ -1,0 +1,170 @@
+:root {
+  --risk-low: #00B050;
+  --risk-medium: #FFC000;
+  --risk-high: #FF0000;
+  --risk-extreme: #000000;
+}
+
+* { box-sizing: border-box; }
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus { left: 12px; top: 12px; background: #fff; padding: 8px; z-index: 20; }
+
+body.geo-news {
+  margin: 0;
+  font-family: Inter, "Segoe UI", sans-serif;
+  line-height: 1.45;
+}
+
+.geo-main {
+  width: min(1080px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 64px;
+}
+
+.geo-kicker {
+  margin: 0 0 6px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+
+h1, h2 { margin: 0 0 8px; font-weight: 600; }
+.geo-lead, .geo-meta { margin: 0 0 16px; }
+
+.geo-panel {
+  border-radius: 16px;
+  padding: 20px;
+  margin-top: 20px;
+}
+
+.geo-filters, .geo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.geo-filters label, .geo-month {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+select, input[type="month"], .geo-tab {
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font: inherit;
+}
+
+.geo-feed, .geo-reports {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.geo-feed li, .geo-reports li {
+  padding: 14px 0;
+  border-top: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.geo-feed a, .geo-reports a { font-weight: 600; }
+.geo-item-meta, .geo-report-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.geo-empty { margin: 8px 0 0; }
+
+/* Emerald - ivory and emerald */
+body.geo-news[data-site="emerald"] {
+  background: #F6F1E6;
+  color: #0b3b2d;
+}
+body.geo-news[data-site="emerald"] #live-bar.geo-georisk-header { display: none; }
+body.geo-news[data-site="emerald"] .geo-emerald-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 18px 24px;
+  background: #fbf9f4;
+  border-bottom: 1px solid rgba(11, 59, 45, 0.12);
+}
+body.geo-news[data-site="emerald"] .geo-esg { width: min(280px, 70vw); height: auto; display: block; }
+body.geo-news[data-site="emerald"] .geo-powered {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+body.geo-news[data-site="emerald"] .geo-powered img { height: 28px; width: auto; }
+body.geo-news[data-site="emerald"] .geo-emerald-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+body.geo-news[data-site="emerald"] .geo-emerald-nav a {
+  color: #0b3b2d;
+  text-decoration: none;
+  border: 1px solid rgba(11, 59, 45, 0.18);
+  border-radius: 999px;
+  padding: 8px 14px;
+}
+body.geo-news[data-site="emerald"] .geo-emerald-nav a[aria-current="page"] {
+  background: #0b3b2d;
+  color: #F6F1E6;
+}
+body.geo-news[data-site="emerald"] .geo-panel {
+  background: #fff;
+  border: 1px solid rgba(11, 59, 45, 0.12);
+}
+body.geo-news[data-site="emerald"] h1,
+body.geo-news[data-site="emerald"] h2 { font-family: "Playfair Display", Georgia, serif; }
+body.geo-news[data-site="emerald"] a { color: #0b5a41; }
+body.geo-news[data-site="emerald"] .geo-tab {
+  border: 1px solid rgba(11, 59, 45, 0.18);
+  background: #F6F1E6;
+  color: #0b3b2d;
+}
+body.geo-news[data-site="emerald"] .geo-tab.is-active {
+  background: #0b3b2d;
+  color: #F6F1E6;
+}
+
+/* GeoRiskGlobal - navy and gold */
+body.geo-news[data-site="georisk"] {
+  background: #060A13;
+  color: #E2E8F0;
+}
+body.geo-news[data-site="georisk"] .geo-emerald-header { display: none; }
+body.geo-news[data-site="georisk"] .geo-panel {
+  background: #0D1424;
+  border: 1px solid #1E293B;
+}
+body.geo-news[data-site="georisk"] .geo-kicker { color: #D4AF37; }
+body.geo-news[data-site="georisk"] a { color: #D4AF37; }
+body.geo-news[data-site="georisk"] .geo-tab,
+body.geo-news[data-site="georisk"] select,
+body.geo-news[data-site="georisk"] input[type="month"] {
+  background: #0D1424;
+  color: #E2E8F0;
+  border: 1px solid #C5A059;
+}
+body.geo-news[data-site="georisk"] .geo-tab.is-active {
+  background: #D4AF37;
+  color: #060A13;
+}
+
+@media (max-width: 640px) {
+  .geo-main { width: min(100% - 24px, 1080px); padding-top: 18px; }
+  .geo-panel { padding: 16px; }
+  body.geo-news[data-site="emerald"] .geo-emerald-header { padding: 14px; }
+}
