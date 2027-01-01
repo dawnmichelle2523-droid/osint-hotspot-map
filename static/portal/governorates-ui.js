@@ -14,9 +14,27 @@
     daraa: ["daraa", "dar'a"],
     quneitra: ["quneitra"],
     "as-suwayda": ["as-suwayda", "as suwayda", "sweida", "suwayda", "suweida"],
+    riyadh: ["riyadh", "ar riyad", "riyadh region"],
+    makkah: ["makkah", "mecca", "makkah region"],
+    madinah: ["madinah", "medina", "al madinah", "madinah region"],
+    qassim: ["qassim", "al qassim", "al-qassim", "qasim"],
+    "eastern-province": ["eastern province", "eastern region", "ash sharqiyah"],
+    asir: ["asir", "aseer", "asir region"],
+    tabuk: ["tabuk", "tabuk region"],
+    hail: ["hail", "ha'il", "hayel", "hail region"],
+    "northern-borders": ["northern borders", "northern borders region"],
+    jazan: ["jazan", "jizan", "gizan"],
+    najran: ["najran", "najran region"],
+    "al-bahah": ["al bahah", "al-bahah", "baha", "al baha"],
+    "al-jawf": ["al jawf", "al-jawf", "jouf", "al jouf"],
   };
 
+  function ksaSite() {
+    return !!(document.body && (document.body.classList.contains("ksa-site") || document.body.getAttribute("data-site") === "ksa" || location.pathname === "/ksa" || location.pathname.indexOf("/ksa/") === 0));
+  }
+
   function list() {
+    if (ksaSite()) return window.SAUDI_REGIONS || [];
     return window.SYRIA_GOVERNORATES || [];
   }
 
@@ -220,7 +238,7 @@
     const date = new Date(text);
     if (Number.isNaN(date.getTime())) return "";
     const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Damascus",
+      timeZone: ksaSite() ? "Asia/Riyadh" : "Asia/Damascus",
       day: "numeric",
       month: "short",
       year: "numeric",

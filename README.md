@@ -95,6 +95,28 @@ curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
 
 A Middle East-only viewer can open `/middle-east` and Middle East documents. The same account is refused on `/operations`, `/syria`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
 
+### Saudi Arabia site
+
+`/ksa` is a standalone Saudi Arabia site. `/saudi-arabia` redirects to `/ksa`. It uses the same operations-room snapshot, desk snapshot, and private library as `/operations`. The site is laid out by Saudi Arabia's 13 administrative regions, each with its own page. Region tiles reuse the Operations Room governorate tile component. National and regional pages list Daily Brief, Weekly Brief, Monthly Brief and Country Threat and Risk Assessment documents by file name and date, newest first, with a month selector. Existing portal documents appear when they are filed; otherwise the page shows an empty state. The site also shows the dark live map of security incidents, the Saudi Arabia headline ticker, and the Starlink panel. It does not show the country tile grid or other countries.
+
+Emerald staff and Saudi Arabia clients sign in with the existing operations-room accounts. Unauthenticated visitors are sent to the existing sign-in page and return to `/ksa` afterwards. Existing administrator and full viewer accounts can open `/ksa` automatically. A viewer linked to a client whose areas do not include Saudi Arabia cannot open `/ksa`. Access to `/ksa` does not grant Syria, Middle East, Iraq, or any other country's data.
+
+Give a viewer Saudi Arabia-only access when creating the account, or afterwards:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/viewers \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"saudi-viewer@example.com","display_name":"Saudi Arabia viewer","scope":"ksa"}'
+
+curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"scope":"ksa"}'
+```
+
+A Saudi Arabia-only viewer can open `/ksa` and Saudi Arabia documents. The same account is refused on `/operations`, `/syria`, `/middle-east`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
+
 ### Client operations room
 
 `/operations` is the read-only client operations room. A viewer account lands here after sign-in. Dawn can open it too. The room shows the live map, daily picture, report library, weekly risk assessment, journey check and a request panel. It does not send email, publish to the client library, or create subscribers.
