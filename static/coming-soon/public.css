@@ -103,6 +103,25 @@ a{color:var(--emerald)}
 .public-copy{max-width:68ch;color:var(--muted)}
 
 .public-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:28px}
+.public-cards-wide{grid-template-columns:repeat(2,1fr)}
+.public-cards-wide .public-card{min-height:0}
+.public-triggers,.public-steps{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.public-triggers li,.public-steps li{
+  background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;
+}
+.public-steps{grid-template-columns:repeat(3,1fr)}
+.public-steps strong{display:block;margin-bottom:6px}
+.public-legend{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:22px}
+.public-legend p{margin:0;font-weight:600}
+.public-legend span{display:inline-flex;align-items:center;gap:8px;font-size:14px}
+.public-legend i{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid rgba(11,59,45,.2)}
+.public-map{margin:22px 0;border-radius:18px;overflow:hidden;background:#071A14}
+.public-map svg{display:block;width:100%;height:auto}
+.public-coverage-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.public-coverage-grid article{background:#071A14;color:#F6F1E6;border-radius:16px;padding:18px}
+.public-coverage-grid h3{margin-bottom:6px}
+.public-coverage-grid p{margin:0 0 12px;color:#d5e6dc}
+.public-coverage .public-pills span{background:transparent;border-color:rgba(246,241,230,.28);color:#F6F1E6}
 .public-card{
   background:var(--card);
   border:1px solid var(--line);
@@ -169,7 +188,7 @@ a{color:var(--emerald)}
 .js .reveal.is-visible{opacity:1;transform:none}
 
 @media (max-width: 980px){
-  .public-hero-inner,.public-cards,.public-geo-grid{grid-template-columns:1fr 1fr}
+  .public-hero-inner,.public-cards,.public-cards-wide,.public-geo-grid,.public-steps,.public-coverage-grid{grid-template-columns:1fr 1fr}
   .public-nav{display:none}
   .public-nav.is-open{
     display:flex;flex-direction:column;align-items:flex-start;
@@ -180,7 +199,7 @@ a{color:var(--emerald)}
   .public-header-inner{position:relative}
 }
 @media (max-width: 680px){
-  .public-hero-inner,.public-cards,.public-geo-grid{grid-template-columns:1fr}
+  .public-hero-inner,.public-cards,.public-cards-wide,.public-geo-grid,.public-steps,.public-coverage-grid{grid-template-columns:1fr}
   .public-hero-inner{padding:42px 0 48px}
   .public-section,.public-analyst .public-section{padding:48px 0}
   .public-globe{min-height:0}

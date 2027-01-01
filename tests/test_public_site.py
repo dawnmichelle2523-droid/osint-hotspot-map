@@ -32,7 +32,6 @@ FORBIDDEN = (
     "/ksa",
     "/iraq",
     "/admin",
-    "Daily Brief",
 )
 
 
@@ -80,6 +79,23 @@ class PublicSiteTests(unittest.TestCase):
         self.assertIn("Contact", html)
         self.assertIn("Journey management", html)
         self.assertIn("Crisis management", html)
+        self.assertIn("Flash Reports", html)
+        self.assertIn("The Week Ahead", html)
+        self.assertIn("seven-day outlook", html)
+        self.assertNotIn("forecast", html.lower())
+        self.assertIn("every rating change explained", html)
+        self.assertIn("Starlink and connectivity awareness", html)
+        self.assertIn("two independent sources", html)
+        self.assertIn("All 14 governorates", html)
+        self.assertIn("Kurdistan Region", html)
+        self.assertIn("Strait of Hormuz", html)
+        self.assertIn("Arabian Gulf maritime posture", html)
+        self.assertIn("More African countries coming", html)
+        self.assertIn("#00B050", html)
+        self.assertIn("#FFC000", html)
+        self.assertIn("#FF0000", html)
+        self.assertIn("#000000", html)
+        self.assertNotIn("live rating", html.lower())
         self.assertIn("Full Geopolitical News Reports are for signed-in staff and clients.", html)
         self.assertIn("riskdesk@emerald-georisk.com", html)
         self.assertIn('content="index, follow"', html)

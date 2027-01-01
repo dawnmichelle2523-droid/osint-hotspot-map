@@ -127,7 +127,9 @@ def render_public_page(
       <nav class="public-nav" id="public-nav" aria-label="Public">
         <a href="#about">About</a>
         <a href="#services">Services</a>
+        <a href="#flash-reports">Flash reports</a>
         <a href="#geopolitical">Geopolitical</a>
+        <a href="#coverage">Coverage</a>
         <a href="#contact">Contact</a>
         {_bridge_markup(user)}
       </nav>
@@ -212,29 +214,51 @@ def coming_soon_body() -> str:
 
     <section class="public-section reveal" id="services">
       <p class="public-kicker">Services</p>
-      <h2>What the platform is being built to support</h2>
-      <div class="public-cards">
-        <article class="public-card">
-          <svg viewBox="0 0 36 36" aria-hidden="true"><rect x="7" y="5" width="22" height="26" rx="2" fill="none" stroke="#0E5A36" stroke-width="1.6"></rect><path d="M12 13 H24 M12 18 H24 M12 23 H20" stroke="#0E5A36" stroke-width="1.6"></path></svg>
-          <h3>Security briefs</h3>
-          <p>Daily, weekly and monthly briefings are being prepared as part of the platform.</p>
-        </article>
-        <article class="public-card">
-          <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 4 L31 10 V18 C31 25 25 30 18 32 C11 30 5 25 5 18 V10 Z" fill="none" stroke="#0E5A36" stroke-width="1.6"></path></svg>
-          <h3>Threat and risk assessments</h3>
-          <p>Country threat and risk assessments will sit alongside the briefing cycle.</p>
-        </article>
-        <article class="public-card">
-          <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="12" fill="none" stroke="#0E5A36" stroke-width="1.6"></circle><path d="M18 10 V18 L24 22" fill="none" stroke="#0E5A36" stroke-width="1.6"></path></svg>
-          <h3>Journey management</h3>
-          <p>Journey support is being built to the same standard as the written assessments.</p>
-        </article>
-        <article class="public-card">
-          <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 6 L32 30 H4 Z" fill="none" stroke="#0E5A36" stroke-width="1.6"></path><path d="M18 15 V21" stroke="#0E5A36" stroke-width="1.6"></path><circle cx="18" cy="25" r="1.2" fill="#0E5A36"></circle></svg>
-          <h3>Crisis management</h3>
-          <p>Crisis management support is being prepared for the same operating picture.</p>
-        </article>
+      <h2>The product set being prepared</h2>
+      <p class="public-copy">These products are being prepared behind the scenes. This page describes them. It does not open them.</p>
+      <div class="public-cards public-cards-wide">
+        <article class="public-card"><h3>Daily, Weekly and Monthly Briefs</h3><p>Regular security briefs for the areas the desk covers.</p></article>
+        <article class="public-card"><h3>The Week Ahead</h3><p>A seven-day outlook for movement planning.</p></article>
+        <article class="public-card"><h3>Country Threat and Risk Assessments</h3><p>Issued weekly, with every rating change explained.</p></article>
+        <article class="public-card"><h3>Regional and local reports</h3><p>Regional reports and governorate or province-level reports.</p></article>
+        <article class="public-card"><h3>Live security incident map</h3><p>A map of security incidents is being prepared.</p></article>
+        <article class="public-card"><h3>Country news tickers</h3><p>Country headline tickers drawn from open sources.</p></article>
+        <article class="public-card"><h3>Journey management</h3><p>Journey support built to the same standard as the written assessments.</p></article>
+        <article class="public-card"><h3>Crisis management</h3><p>Crisis management support for a serious incident.</p></article>
+        <article class="public-card"><h3>Travel risk management</h3><p>Travel risk management aligned with ISO 31030.</p></article>
+        <article class="public-card"><h3>Starlink and connectivity awareness</h3><p>Awareness of Starlink and wider connectivity conditions.</p></article>
       </div>
+      <div class="public-legend" aria-label="Risk colour legend">
+        <p>Risk colours</p>
+        <span><i style="background:#00B050"></i>LOW</span>
+        <span><i style="background:#FFC000"></i>MEDIUM</span>
+        <span><i style="background:#FF0000"></i>HIGH</span>
+        <span><i style="background:#000000"></i>EXTREME</span>
+      </div>
+    </section>
+
+    <section class="public-section reveal" id="flash-reports">
+      <p class="public-kicker">Flash reports</p>
+      <h2>Rapid alerts when a serious incident meets a set trigger</h2>
+      <p class="public-copy">Flash Reports are rapid alerts issued within hours when a serious incident meets set triggers. Each alert is verified by an official statement or two independent sources, and reviewed by an analyst before issue.</p>
+      <ul class="public-triggers">
+        <li>Mass-casualty or explosive attacks</li>
+        <li>Airport, airspace or border closures</li>
+        <li>Curfews and lockdowns</li>
+        <li>Attacks on energy sites</li>
+        <li>Attacks on foreign nationals or aid workers</li>
+        <li>Maritime attacks</li>
+      </ul>
+    </section>
+
+    <section class="public-section reveal" id="how-it-works">
+      <p class="public-kicker">How it works</p>
+      <h2>Collected, checked, then issued</h2>
+      <ol class="public-steps">
+        <li><strong>Open sources</strong><span>Open sources are collected and geolocated by the desk.</span></li>
+        <li><strong>Analyst review</strong><span>A qualified analyst writes and checks the assessment.</span></li>
+        <li><strong>Issue</strong><span>The finished brief is prepared for issue. The platform is coming soon in 2027.</span></li>
+      </ol>
     </section>
 
     <section class="public-analyst reveal" aria-label="Human analysts">
@@ -250,18 +274,47 @@ def coming_soon_body() -> str:
       </div>
     </section>
 
-    <section class="public-coverage reveal" aria-label="Coverage">
+    <section class="public-coverage reveal" id="coverage" aria-label="Coverage">
       <div class="public-section">
         <p class="public-kicker">Coverage</p>
-        <h2>Regions in preparation</h2>
-        <p class="public-copy">The desk is preparing coverage across these regions and countries. This page does not open the platform.</p>
-        <div class="public-regions">
-          <strong>Middle East</strong>
-          <strong>Africa</strong>
-          <strong>Europe and Ukraine</strong>
+        <h2>Areas the desk is preparing</h2>
+        <p class="public-copy">Coverage is being prepared for these countries and regions. The tiles are a stylised picture of that coverage. They do not show ratings or incidents.</p>
+        <div class="public-map" aria-hidden="true">
+          <svg viewBox="0 0 720 280" role="presentation">
+            <rect width="720" height="280" fill="#071A14"></rect>
+            <g fill="none" stroke="rgba(61,220,151,.28)" stroke-width="1">
+              <path d="M40 150 C120 80, 220 70, 300 120 S470 190, 560 120 S660 70, 700 110"></path>
+              <path d="M30 190 C140 140, 240 210, 340 170 S520 90, 690 160"></path>
+            </g>
+            <circle cx="430" cy="128" r="5" fill="#F6F1E6"></circle>
+            <circle cx="392" cy="168" r="4" fill="#3DDC97"></circle>
+            <circle cx="468" cy="176" r="4" fill="#C6A15B"></circle>
+            <circle cx="318" cy="198" r="4" fill="#F6F1E6"></circle>
+          </svg>
         </div>
-        <div class="public-pills">
-          <span>Syria</span><span>Iraq</span><span>Saudi Arabia</span><span>Lebanon</span><span>Sudan</span><span>Kenya</span><span>Uganda</span><span>Mali</span><span>Cuba</span>
+        <div class="public-coverage-grid">
+          <article>
+            <h3>Syria</h3>
+            <p>All 14 governorates</p>
+            <div class="public-pills"><span>Damascus</span><span>Rif Dimashq</span><span>Aleppo</span><span>Idlib</span><span>Latakia</span><span>Tartus</span><span>Hama</span><span>Homs</span><span>Raqqa</span><span>Deir ez-Zor</span><span>Al-Hasakah</span><span>Daraa</span><span>Quneitra</span><span>As-Suwayda</span></div>
+          </article>
+          <article>
+            <h3>Iraq</h3>
+            <p>All governorates and the Kurdistan Region</p>
+            <div class="public-pills"><span>Baghdad</span><span>Basra</span><span>Nineveh</span><span>Erbil</span><span>Sulaymaniyah</span><span>Duhok</span><span>Halabja</span><span>Kirkuk</span><span>Anbar</span><span>Diyala</span><span>Salah ad-Din</span><span>Babil</span><span>Karbala</span><span>Najaf</span><span>Wasit</span><span>Qadisiyyah</span><span>Maysan</span><span>Dhi Qar</span><span>Muthanna</span></div>
+          </article>
+          <article>
+            <h3>Saudi Arabia</h3>
+            <p>Country coverage in preparation</p>
+          </article>
+          <article>
+            <h3>Wider Middle East</h3>
+            <p>Including Strait of Hormuz and Arabian Gulf maritime posture</p>
+          </article>
+          <article>
+            <h3>Sudan and Kenya</h3>
+            <p>More African countries coming</p>
+          </article>
         </div>
       </div>
     </section>
