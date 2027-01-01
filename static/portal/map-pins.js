@@ -1,21 +1,21 @@
 (function (global) {
   const RATINGS = { LOW: 1, MEDIUM: 1, HIGH: 1, EXTREME: 1 };
   const PALETTE = [
-    { id: "blue", colour: "#2563EB" },
-    { id: "orange", colour: "#EA580C" },
-    { id: "violet", colour: "#7C3AED" },
-    { id: "cyan", colour: "#06B6D4" },
-    { id: "pink", colour: "#DB2777" },
-    { id: "indigo", colour: "#4338CA" },
+    { id: "cyan", colour: "#00E5FF" },
+    { id: "magenta", colour: "#FF2EC4" },
+    { id: "violet", colour: "#A66BFF" },
+    { id: "blue", colour: "#2E8BFF" },
+    { id: "sand", colour: "#FFB86B" },
+    { id: "ivory", colour: "#F5F1E6" },
   ];
   const RATING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
-  const KNOWN = {
-    "israeli military activity": "blue",
-    "armed attack": "pink",
-    "attack or clash": "violet",
-    "strike": "cyan",
-    "killing, crime or arrest": "orange",
-    "ied or war remnant": "indigo",
+  const TYPE_LABEL = {
+    cyan: "Explosions, IEDs and landmines",
+    magenta: "Armed attacks and clashes",
+    violet: "Air, drone and missile strikes",
+    blue: "Arrests and security operations",
+    sand: "Unrest and protest",
+    ivory: "Other incidents",
   };
 
   function ratingOf(value) {
@@ -32,13 +32,21 @@
   let assignedTones = {};
 
   function toneFor(category) {
-    if (!category) return "neutral";
-    if (assignedTones[category]) return assignedTones[category];
-    const known = KNOWN[category.toLowerCase()];
-    if (known) return known;
-    let hash = 0;
-    for (let i = 0; i < category.length; i += 1) hash = (hash + category.charCodeAt(i) * (i + 1)) % PALETTE.length;
-    return PALETTE[hash].id;
+    const text = String(category || "").toLowerCase();
+    if (!text) return "ivory";
+    if (/explos|ied|mine|landmine|war remnant|blast/.test(text)) return "cyan";
+    if (/air|drone|missile|strike|rocket/.test(text)) return "violet";
+    if (/arrest|security operation|raid|detention/.test(text)) return "blue";
+    if (/unrest|protest|riot/.test(text)) return "sand";
+    if (/attack|clash|shoot|ambush|kidnap|killing|gun/.test(text)) return "magenta";
+    return "ivory";
+  }
+
+  function precisionOf(item) {
+    const raw = String((item && (item.location_precision || item.precision || item.geo_precision)) || "").toLowerCase();
+    if (/area/.test(raw)) return "area";
+    if (/town|approx/.test(raw)) return "town";
+    return "exact";
   }
 
   function prepare(items) {
@@ -58,18 +66,21 @@
     });
   }
 
-  const NEUTRAL = "#94A3B8";
+  const NEUTRAL = "#F5F1E6";
 
   function colourFor(tone) {
-    if (!tone || tone === "neutral") return NEUTRAL;
     const found = PALETTE.find(function (item) { return item.id === tone; });
     return found ? found.colour : NEUTRAL;
   }
 
   function itemColour(item) {
-    const rating = ratingOf(item && (item.rating || item.severity));
-    if (rating) return RATING_COLOUR[rating];
     return colourFor(toneFor(categoryOf(item)));
+  }
+
+  function pinMarkup(item) {
+    const tone = toneFor(categoryOf(item));
+    const precision = precisionOf(item);
+    return '<span class="pin-mark tone-' + tone + " precision-" + precision + '" title="' + (categoryOf(item) || "Security incident").replace(/"/g, "") + '"></span>';
   }
 
   function isNew(item) {
@@ -89,29 +100,26 @@
     const itemRating = ratingOf(item && (item.rating || item.severity));
     const category = categoryOf(item);
     const fallback = ratingOf(fallbackRating);
-    const tone = itemRating
-      ? "rated " + itemRating
-      : (category ? "tone-" + toneFor(category) : (fallback ? "rated " + fallback : "tone-neutral"));
+    const tone = "tone-" + toneFor(category);
     const label = category || itemRating || fallback || "Security incident";
     return L.divIcon({
-      className: "ops-pin verified shape-circle governorate-pin " + tone,
-      html: '<span class="pin-mark" title="' + label.replace(/"/g, "") + '"></span>',
+      className: "ops-pin verified shape-circle governorate-pin " + tone + " precision-" + precisionOf(item),
+      html: pinMarkup(item || { kind: label }),
       iconSize: [16, 16],
       iconAnchor: [8, 8],
     });
   }
 
   function icon(item, layer) {
-    const rating = ratingOf(item && (item.rating || item.severity));
     const category = categoryOf(item);
     const unverified = layer === "unverified";
-    const shape = unverified ? "shape-diamond" : (rating ? "shape-circle" : "shape-square");
-    const tone = rating ? "rated " + rating : ("tone-" + toneFor(category));
+    const tone = "tone-" + toneFor(category);
+    const precision = precisionOf(item);
     const fresh = isNew(item) && !reducedMotion() ? " is-new" : "";
-    const label = category || "Type not filed";
+    const label = category || "Security incident";
     return L.divIcon({
-      className: "ops-pin " + (unverified ? "unverified" : "verified") + " " + shape + " " + tone + fresh,
-      html: '<span class="pin-mark" title="' + label.replace(/"/g, "") + '"></span>',
+      className: "ops-pin " + (unverified ? "unverified" : "verified") + " shape-circle " + tone + " precision-" + precision + fresh,
+      html: pinMarkup(item),
       iconSize: [24, 24],
       iconAnchor: [12, 12],
     });
@@ -123,48 +131,38 @@
     return {
       category: category,
       rating: rating,
-      html: "<br>" + verifiedLabel + "<br>Incident type: " + category + (rating ? "<br>Risk rating: " + rating : ""),
+      html: "<br>" + verifiedLabel + "<br>Incident type - " + category + (rating ? "<br>Risk rating - " + rating : ""),
     };
   }
 
   function legendHtml(items, options) {
     const round = Boolean(options && options.round);
     const rows = items || [];
-    const allRated = rows.length > 0 && rows.every(function (item) {
-      return Boolean(ratingOf(item && (item.rating || item.severity)));
-    });
-    const types = [];
+    const tones = [];
     const seen = {};
-    let untyped = false;
-    const ratingSeen = {};
+    const states = {};
     rows.forEach(function (item) {
-      const rating = ratingOf(item && (item.rating || item.severity));
-      if (rating && !ratingSeen[rating]) ratingSeen[rating] = true;
-      if (allRated || rating) return;
-      const category = categoryOf(item);
-      if (!category) untyped = true;
-      else if (!seen[category]) {
-        seen[category] = true;
-        types.push(category);
+      const tone = toneFor(categoryOf(item));
+      if (!seen[tone]) {
+        seen[tone] = true;
+        tones.push(tone);
       }
+      states[precisionOf(item)] = true;
     });
-    prepare(rows);
-    const typeShape = round ? "shape-circle" : "shape-square";
-    const typeRows = types.map(function (category) {
-      return '<span><i class="key-pin ' + typeShape + " tone-" + toneFor(category) + '"></i>' + category + "</span>";
+    const typeRows = tones.map(function (tone) {
+      return '<span><i class="key-pin shape-circle tone-' + tone + '"></i>' + TYPE_LABEL[tone] + "</span>";
     });
-    if (untyped) typeRows.push('<span><i class="key-pin ' + typeShape + ' tone-neutral"></i>Type not filed</span>');
-    const ratingOrder = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
-    const ratingRows = ratingOrder.filter(function (rating) { return ratingSeen[rating]; }).map(function (rating) {
-      return '<span><i class="key-pin shape-circle rated ' + rating + '"></i>' + rating + "</span>";
-    });
+    const stateRows = [];
+    if (states.exact) stateRows.push('<span><i class="key-pin shape-circle tone-ivory precision-exact"></i>Exact position</span>');
+    if (states.town) stateRows.push('<span><i class="key-pin shape-circle tone-ivory precision-town"></i>Town-level</span>');
+    if (states.area) stateRows.push('<span><i class="key-pin shape-circle tone-ivory precision-area"></i>Area reference</span>');
     const typeBlock = typeRows.length
       ? '<div><strong>Incident type</strong><div class="legend">' + typeRows.join("") + "</div></div>"
       : "";
-    const ratingBlock = ratingRows.length
-      ? '<div><strong>Risk rating</strong><div class="legend">' + ratingRows.join("") + "</div></div>"
+    const stateBlock = stateRows.length
+      ? '<div><strong>Pin style</strong><div class="legend">' + stateRows.join("") + "</div></div>"
       : "";
-    return '<div class="map-key">' + typeBlock + ratingBlock + "</div>";
+    return '<div class="map-key">' + typeBlock + stateBlock + "</div>";
   }
 
   function clusterIcon(members) {
