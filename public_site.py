@@ -112,7 +112,7 @@ def render_public_page(
   <link rel="preload" href="/static/portal/fonts/inter-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/portal/fonts/playfair-display-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#071A14">
-  <link rel="stylesheet" href="/static/coming-soon/public.css?v=3">
+  <link rel="stylesheet" href="/static/coming-soon/public.css?v=4">
   <script src="/static/coming-soon/public.js?v=3" defer></script>
 </head>
 <body class="public-site">

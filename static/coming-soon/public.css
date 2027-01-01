@@ -206,6 +206,7 @@ img{max-width:100%;height:auto}
 .public-footer{background:#04110D;color:#E4EFE8;padding:48px 0;border-top:1px solid rgba(196,164,106,.28)}
 .public-footer-inner{display:flex;flex-wrap:wrap;gap:32px;justify-content:space-between}
 .public-logo-dark{width:184px;height:auto;display:block}
+.public-footer .public-powered{color:#E4EFE8}
 .public-footer .public-powered img{width:140px}
 .public-footer a{color:#F6F1E6}
 
