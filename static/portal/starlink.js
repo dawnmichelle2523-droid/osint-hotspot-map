@@ -10,7 +10,7 @@
   const FLAG_FILES = {
     syria: ["sy"], dez: ["sy"], iraq: ["iq"], sudan: ["sd"], mali: ["ml", "ci"],
     saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"], kenya: ["ke"],
-    ethiopia: ["et"], cameroon: ["cm"], cotedivoire: ["ci"], senegal: ["sn"], madagascar: ["mg"], egypt: ["eg"], nigeria: ["ng"], benin: ["bj"], rwanda: ["rw"],
+    ethiopia: ["et"], cameroon: ["cm"], cotedivoire: ["ci"], senegal: ["sn"], madagascar: ["mg"], egypt: ["eg"], nigeria: ["ng"], benin: ["bj"], rwanda: ["rw"], ukraine: ["ua"],
   };
   const MONTHS = [
     "January", "February", "March", "April", "May", "June",

@@ -1328,7 +1328,7 @@ class OpsRoomTests(unittest.TestCase):
         self.assertIn({"id": "kenya", "name": "Kenya"}, empty["areas"])
         self.assertEqual(empty["area_data"]["kenya"]["rating"], "HIGH")
         self.assertEqual(empty["area_data"]["uganda"]["rating"], "MEDIUM")
-        self.assertEqual([item["id"] for item in empty["areas"]], ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "hormuz"])
+        self.assertEqual([item["id"] for item in empty["areas"]], ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "ukraine", "hormuz"])
         slots = [item for item in empty["country_slots"] if item["country"] == "Kenya"]
         self.assertEqual({item["doc_type"] for item in slots}, {"daily", "weekly", "monthly", "risk assessment", "situation report"})
         self.assertTrue(all(item["status"] != "Issued" for item in slots))

@@ -43,6 +43,7 @@ AREAS: tuple[tuple[str, str], ...] = (
     ("nigeria", "Nigeria"),
     ("benin", "Benin"),
     ("rwanda", "Rwanda"),
+    ("ukraine", "Ukraine"),
     ("hormuz", "Strait of Hormuz"),
 )
 AREA_IDS = tuple(item[0] for item in AREAS)
@@ -105,6 +106,10 @@ AREA_ALIASES = {
     "rw": "rwanda",
     "rwandan": "rwanda",
     "rwandese": "rwanda",
+    "ukraine": "ukraine",
+    "ukrainian": "ukraine",
+    "ua": "ukraine",
+    "ukr": "ukraine",
     "hormuz": "hormuz",
     "strait of hormuz": "hormuz",
     "strait of hormuz / gulf": "hormuz",
@@ -124,6 +129,7 @@ DEFAULT_AREA_RATINGS = {
     "nigeria": "HIGH",
     "benin": "MEDIUM",
     "rwanda": "LOW",
+    "ukraine": "EXTREME",
 }
 
 
@@ -842,6 +848,9 @@ GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("rwanda", (
         "rwanda", "rwandan", "rwandese", "kigali", "rubavu", "gisenyi", "rusizi", "ruhengeri", "musanze", "huye", "nyaruguru",
     )),
+    ("ukraine", (
+        "ukraine", "ukrainian", "kyiv", "kiev", "kharkiv", "odesa", "odessa", "lviv", "dnipro", "zaporizhzhia", "kherson", "donetsk", "luhansk", "sumy", "mykolaiv", "chernihiv", "crimea", "pokrovsk", "kramatorsk", "sloviansk",
+    )),
     ("hormuz", (
         "hormuz", "strait of hormuz", "persian gulf", "arabian gulf", "gulf of oman",
     )),
@@ -853,7 +862,7 @@ GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
 )
 SOMALIA_TOKENS = ("somalia", "somali", "mogadishu", "hargeisa", "puntland", "kismayo")
-PRIMARY_AREA_ORDER = ("dez", "cuba", "lebanon", "uganda", "kenya", "iraq", "sudan", "mali", "saudi", "syria", "hormuz", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "me")
+PRIMARY_AREA_ORDER = ("dez", "cuba", "lebanon", "uganda", "kenya", "iraq", "sudan", "mali", "saudi", "syria", "hormuz", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "ukraine", "me")
 LIVE_CACHE_TTL = 15.0
 _LIVE_LOCK = threading.Lock()
 _LIVE_CACHE: dict[str, Any] = {"at": 0.0, "limit": 0, "payload": None}
@@ -1018,6 +1027,8 @@ def _country_fallback_areas(event: dict[str, Any]) -> list[str]:
         areas.append("benin")
     if country in {'rwa', 'rwandese', 'rw', 'rwandan', 'rwanda'}:
         areas.append("rwanda")
+    if country in {"ukraine", "ukrainian", "ua", "ukr"}:
+        areas.append("ukraine")
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
     return _unique_areas(areas)
@@ -1282,6 +1293,7 @@ NEW_COUNTRY_BOUNDS = {
     "nigeria": (4.0, 14.1, 2.5, 14.9),
     "benin": (6.0, 12.6, 0.6, 4.0),
     "rwanda": (-3.1, -0.9, 28.6, 31.1),
+    "ukraine": (44.1, 52.6, 22.0, 40.4),
 }
 
 

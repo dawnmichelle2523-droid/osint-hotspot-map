@@ -39,6 +39,7 @@ AREAS = {
     "nigeria": {'countries': ['NGA'], 'focus': ['NGA'], 'pad': 1.1},
     "benin": {'countries': ['BEN'], 'focus': ['BEN'], 'pad': 1.1},
     "rwanda": {'countries': ['RWA'], 'focus': ['RWA'], 'pad': 0.35},
+    "ukraine": {'countries': ['UKR'], 'focus': ['UKR'], 'pad': 1.1},
     "hormuz": {
         "countries": ["IRN", "OMN", "ARE"],
         "focus": ["IRN", "OMN", "ARE"],
@@ -56,6 +57,7 @@ NEIGHBOURS = {
     "NGA": ['BEN', 'NER', 'TCD', 'CMR'],
     "BEN": ['TGO', 'BFA', 'NER', 'NGA'],
     "RWA": ['UGA', 'TZA', 'BDI', 'COD'],
+    "UKR": ['POL', 'SVK', 'HUN', 'ROU', 'MDA', 'BLR', 'RUS'],
     "SYR": ["TUR", "IRQ", "JOR", "LBN", "ISR"],
     "IRQ": ["SYR", "TUR", "IRN", "KWT", "SAU", "JOR"],
     "SDN": ["SSD", "EGY", "TCD", "ETH", "ERI", "LBY", "CAF"],

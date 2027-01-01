@@ -69,6 +69,10 @@ AREA_IDS = {
     "rw": "rwanda",
     "rwandan": "rwanda",
     "rwandese": "rwanda",
+    "ukraine": "ukraine",
+    "ua": "ukraine",
+    "ukrainian": "ukraine",
+    "ukr": "ukraine",
 }
 
 class ClientError(ValueError):
@@ -285,6 +289,7 @@ def country_report_slots(tenant: str, documents: list[dict[str, Any]] | None = N
         "Nigeria",
         "Benin",
         "Rwanda",
+        "Ukraine",
     ]
     extra = sorted(
         {

@@ -248,7 +248,7 @@ class OpsDashboardTests(unittest.TestCase):
         self.assertIn("generated_at_uk", payload)
         self.assertIn("generated_at_damascus", payload)
         area_ids = [item["id"] for item in payload["areas"]]
-        self.assertEqual(area_ids, ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "hormuz"])
+        self.assertEqual(area_ids, ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "ukraine", "hormuz"])
 
     def test_admin_html_dashboard_renders_operations_shell(self):
         self._login("dawn@example.test", "admin-test-password")

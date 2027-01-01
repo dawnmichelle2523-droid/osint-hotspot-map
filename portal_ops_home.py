@@ -55,6 +55,7 @@ AREA_REPORT_ALIASES = {
     "nigeria": ("nigeria", "ng", "nigerian", "nga"),
     "benin": ("benin", "bj", "beninese", "bénin", "ben"),
     "rwanda": ("rwanda", "rw", "rwandan", "rwandese", "rwa"),
+    "ukraine": ("ukraine", "ukrainian", "ua", "ukr"),
     "hormuz": ("strait of hormuz", "hormuz", "persian gulf", "gulf of oman"),
 }
 
