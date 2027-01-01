@@ -12,6 +12,15 @@
     lebanon: [[33.05, 35.05], [34.70, 36.65]],
     uganda: [[-1.50, 29.50], [4.30, 35.10]],
     kenya: [[-4.8, 33.8], [5.6, 41.95]],
+    ethiopia: [[3.3, 32.9], [15.0, 48.1]],
+    cameroon: [[1.6, 8.4], [13.2, 16.3]],
+    cotedivoire: [[4.2, -8.7], [10.9, -2.4]],
+    senegal: [[12.2, -17.7], [16.8, -11.2]],
+    madagascar: [[-25.7, 43.1], [-11.8, 50.6]],
+    egypt: [[21.9, 24.6], [31.8, 37.0]],
+    nigeria: [[4.1, 2.6], [14.0, 14.8]],
+    benin: [[6.1, 0.7], [12.5, 3.9]],
+    rwanda: [[-3.0, 28.7], [-1.0, 31.0]],
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
@@ -19,17 +28,19 @@
 
   const FLAGS = {
     syria: "🇸🇾", dez: "🇸🇾", me: "🌍", iraq: "🇮🇶", sudan: "🇸🇩", mali: "🇲🇱",
-    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", kenya: "🇰🇪", hormuz: "🌊",
+    saudi: "🇸🇦", cuba: "🇨🇺", lebanon: "🇱🇧", uganda: "🇺🇬", kenya: "🇰🇪", ethiopia: "🇪🇹", cameroon: "🇨🇲", cotedivoire: "🇨🇮", senegal: "🇸🇳", madagascar: "🇲🇬", egypt: "🇪🇬", nigeria: "🇳🇬", benin: "🇧🇯", rwanda: "🇷🇼", hormuz: "🌊",
   };
   const FLAG_FILES = {
     syria: ["sy"], dez: ["sy"], iraq: ["iq"], sudan: ["sd"], mali: ["ml", "ci"],
     saudi: ["sa"], cuba: ["cu"], lebanon: ["lb"], uganda: ["ug"], kenya: ["ke"],
+    ethiopia: ["et"], cameroon: ["cm"], cotedivoire: ["ci"], senegal: ["sn"], madagascar: ["mg"], egypt: ["eg"], nigeria: ["ng"], benin: ["bj"], rwanda: ["rw"],
   };
   const TILE_FLAGS = {
     syria: "sy", dez: "sy", iraq: "iq", sudan: "sd", mali: "mlci",
     saudi: "sa", cuba: "cu", lebanon: "lb", uganda: "ug", kenya: "ke",
+    ethiopia: "et", cameroon: "cm", cotedivoire: "ci", senegal: "sn", madagascar: "mg", egypt: "eg", nigeria: "ng", benin: "bj", rwanda: "rw",
   };
-  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "hormuz"];
+  const RING_COUNTRIES = ["syria", "dez", "me", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "hormuz"];
   const SECURITY_PIN_KINDS = /security|conflict|attack|clash|crime|protest|unrest|watch|incident|military/i;
   const state = {
     area: "all", view: "picture", payload: null, maps: {}, reportType: "", reportPage: 1, clientSlug: "",
@@ -501,7 +512,7 @@
 
   function primaryLiveArea(event) {
     const ids = (event && event.areas) || [];
-    const order = ["dez", "syria", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "hormuz", "me"];
+    const order = ["dez", "syria", "iraq", "sudan", "mali", "saudi", "cuba", "lebanon", "uganda", "kenya", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "hormuz", "me"];
     for (let index = 0; index < order.length; index += 1) {
       if (ids.indexOf(order[index]) >= 0) return order[index];
     }
@@ -2421,6 +2432,15 @@
     if (sudanSite() || state.area === "sudan") return { timeZone: "Africa/Khartoum", label: "Khartoum" };
     if (kenyaSite() || state.area === "kenya") return { timeZone: "Africa/Nairobi", label: "Nairobi" };
     if (state.area === "uganda") return { timeZone: "Africa/Kampala", label: "Kampala" };
+    if (state.area === "ethiopia") return { timeZone: "Africa/Addis_Ababa", label: "Addis Ababa" };
+    if (state.area === "cameroon") return { timeZone: "Africa/Douala", label: "Yaoundé" };
+    if (state.area === "cotedivoire") return { timeZone: "Africa/Abidjan", label: "Abidjan" };
+    if (state.area === "senegal") return { timeZone: "Africa/Dakar", label: "Dakar" };
+    if (state.area === "madagascar") return { timeZone: "Indian/Antananarivo", label: "Antananarivo" };
+    if (state.area === "egypt") return { timeZone: "Africa/Cairo", label: "Cairo" };
+    if (state.area === "nigeria") return { timeZone: "Africa/Lagos", label: "Lagos" };
+    if (state.area === "benin") return { timeZone: "Africa/Porto-Novo", label: "Cotonou" };
+    if (state.area === "rwanda") return { timeZone: "Africa/Kigali", label: "Kigali" };
     if (state.area === "lebanon") return { timeZone: "Asia/Beirut", label: "Beirut" };
     if (state.area === "cuba") return { timeZone: "America/Havana", label: "Havana" };
     if (state.area === "mali") return { timeZone: "Africa/Bamako", label: "Bamako" };

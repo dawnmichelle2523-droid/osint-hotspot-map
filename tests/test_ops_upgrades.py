@@ -110,8 +110,10 @@ class OpsUpgradeTests(unittest.TestCase):
         payload = self.client.get("/portal/api/operations").get_json()
         executive = payload["executive"]
         self.assertEqual(executive["counts"]["EXTREME"], 2)
-        self.assertEqual(executive["counts"]["MEDIUM"], 1)
-        self.assertEqual(executive["counts"]["LOW"], 1)
+        # Cuba is MEDIUM. Ivory Coast, Madagascar, Egypt and Benin keep their approved MEDIUM defaults.
+        self.assertEqual(executive["counts"]["MEDIUM"], 5)
+        # Uganda is stored as LOW. Senegal and Rwanda keep their approved LOW defaults.
+        self.assertEqual(executive["counts"]["LOW"], 3)
         self.assertGreaterEqual(executive["change_count"], 1)
         self.assertEqual(executive["tripwire_count"], 1)
         self.assertEqual(payload["area_data"]["syria"]["rating"], "EXTREME")

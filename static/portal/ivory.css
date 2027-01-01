@@ -835,3 +835,13 @@ html,body.ops-body,body.ops-room{height:auto;min-height:100%}
   .brief-month-filter{width:100%}
   .brief-month-filter select{width:100%;min-height:44px}
 }
+
+.ops-shell[data-country="ethiopia"] #ops-map,
+.ops-shell[data-country="cameroon"] #ops-map,
+.ops-shell[data-country="cotedivoire"] #ops-map,
+.ops-shell[data-country="senegal"] #ops-map,
+.ops-shell[data-country="madagascar"] #ops-map,
+.ops-shell[data-country="egypt"] #ops-map,
+.ops-shell[data-country="nigeria"] #ops-map,
+.ops-shell[data-country="benin"] #ops-map,
+.ops-shell[data-country="rwanda"] #ops-map{height:68vh!important;min-height:560px!important}
