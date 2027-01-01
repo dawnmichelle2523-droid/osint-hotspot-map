@@ -112,18 +112,18 @@ def render_public_page(
   <link rel="preload" href="/static/portal/fonts/inter-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/portal/fonts/playfair-display-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#071A14">
-  <link rel="stylesheet" href="/static/coming-soon/public.css?v=5">
-  <script src="/static/coming-soon/public.js?v=5" defer></script>
+  <link rel="stylesheet" href="/static/coming-soon/public.css?v=6">
+  <script src="/static/coming-soon/public.js?v=6" defer></script>
 </head>
 <body class="public-site">
   <a class="public-skip" href="#public-main">Skip to content</a>
   <header class="public-header">
     <div class="public-header-inner">
       <div class="public-brand">
-        <img class="public-logo" src="/static/coming-soon/brand/esg-logo-light.png" width="1707" height="460" alt="Emerald Solutions Group">
+        <img class="public-logo" src="/static/coming-soon/brand/esg-logo-dark.png" width="1707" height="460" alt="Emerald Solutions Group">
         <div class="public-powered">
           <span>Powered by</span>
-          <img src="/static/emerald-georiskglobal-light-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">
+          <img src="/static/emerald-georiskglobal-dark-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">
         </div>
       </div>
       <button class="public-menu" id="public-menu" type="button" aria-expanded="false" aria-controls="public-nav">Menu</button>
@@ -154,7 +154,7 @@ def render_public_page(
       <div>
         <p><a href="mailto:riskdesk@emerald-georisk.com">riskdesk@emerald-georisk.com</a></p>
         <p>{_bridge_markup(user, "public-bridge")}</p>
-        <p>Coming soon - 2027</p>
+        <p>Rollout - Q1 2027</p>
       </div>
     </div>
   </footer>
@@ -172,13 +172,12 @@ def coming_soon_body() -> str:
     <section class="public-hero">
       <div class="public-hero-inner">
         <div class="public-hero-copy">
-          <p class="public-badge">Coming soon - 2027</p>
+          <p class="public-badge">Rollout - Q1 2027</p>
           <h1>Risk Intelligence</h1>
           <p class="public-strap">Risk intelligence with a real human analyst behind every brief</p>
-          <p class="public-lead">Emerald GeoRiskGlobal is Emerald Solutions Group's own risk intelligence platform. The team has been working behind the scenes, and the platform is coming soon in 2027.</p>
+          <p class="public-lead">The team has been working behind the scenes. Emerald GeoRiskGlobal is coming soon.</p>
           <p class="public-actions">
             <a class="public-button" href="mailto:riskdesk@emerald-georisk.com?subject=Emerald%20GeoRiskGlobal%20-%20Register%20interest">Register interest</a>
-            <a class="public-button-secondary" href="/portal/login">Sign in</a>
           </p>
         </div>
         <div class="public-map-hero" aria-hidden="true">
@@ -193,13 +192,17 @@ def coming_soon_body() -> str:
     <section class="public-section reveal" id="about">
       <p class="public-kicker">About</p>
       <h2>Prepared behind the scenes</h2>
-      <p class="public-copy">The team has been working behind the scenes on daily, weekly and monthly security briefs, country threat and risk assessments, and journey and crisis management support, aligned with ISO 31000 and ISO 31030. Emerald GeoRiskGlobal is coming soon in 2027.</p>
+      <p class="public-copy">The team has been working behind the scenes. Rollout is planned for Q1 2027.</p>
+      <div class="health-row">
+        <article class="glass-card"><span class="health-ring" aria-hidden="true"></span><strong>ISO</strong><span>31000 and 31030</span></article>
+        <article class="glass-card"><span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>Analyst</strong><span>Checked before issue</span></article>
+      </div>
     </section>
 
     <section class="public-section reveal" id="platform">
       <p class="public-kicker">Platform preview</p>
       <h2>A first look at the platform</h2>
-      <p class="public-copy">The screens below show the look of the platform the team is building, including the health-app style risk graph used on country tiles. The figures are sample content for this preview.</p>
+      <p class="public-copy">Sample screens only. Figures are illustrative.</p>
       <div class="preview-stage">
         <figure class="device device-laptop">
           <div class="device-laptop-screen">
@@ -255,19 +258,19 @@ def coming_soon_body() -> str:
 
     <section class="public-section reveal" id="services">
       <p class="public-kicker">Services</p>
-      <h2>The product set being prepared</h2>
-      <p class="public-copy">The desk is preparing regular briefs, local assessments and operational support for the areas it covers. Emerald GeoRiskGlobal is coming soon in 2027.</p>
+      <h2>What the desk is preparing</h2>
+      <p class="public-copy">Briefs, assessments and operational support. Rollout - Q1 2027.</p>
       <div class="public-cards public-cards-wide">
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg><h3>Daily, Weekly and Monthly Briefs</h3><p>Regular security briefs for the areas the desk covers.</p></article>
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><h3>The Week Ahead</h3><p>A seven-day outlook for movement planning.</p></article>
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7z"/></svg><h3>Country Threat and Risk Assessments</h3><p>Issued weekly, with every rating change explained.</p></article>
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 12h16M12 6v12"/></svg><h3>Regional and local reports</h3><p>Regional reports and governorate or province-level reports.</p></article>
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.8 2.5 13.2 0 16M12 4c-2.5 2.8-2.5 13.2 0 16"/></svg><h3>Live security incident map</h3><p>A live map of security incidents, drawn for the areas the desk covers.</p></article>
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg><h3>Country news tickers</h3><p>Country headline tickers drawn from open sources.</p></article>
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><h3>Journey management</h3><p>Journey support built to the same standard as the written assessments.</p></article>
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 16.5v.5"/></svg><h3>Crisis management</h3><p>Crisis management support for a serious incident.</p></article>
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/></svg><h3>Travel risk management</h3><p>Travel risk management aligned with ISO 31030.</p></article>
-        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16c4-6 10-6 14 0M8 13c2.4-3 5.6-3 8 0"/><circle cx="12" cy="18" r="1.2"/></svg><h3>Starlink and connectivity awareness</h3><p>Awareness of Starlink and wider connectivity conditions.</p></article>
+        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Daily, Weekly and Monthly Briefs</h3><p>Regular security briefs.</p></article>
+        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>The Week Ahead</h3><p>A seven-day outlook for movement planning.</p></article>
+        <article class="public-card"><span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h3>Country Threat and Risk Assessments</h3><p>Issued weekly, with every rating change explained.</p></article>
+        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Regional and local reports</h3><p>Governorate and province-level reports.</p></article>
+        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Live security incident map</h3><p>Security incidents on a live map.</p></article>
+        <article class="public-card"><span class="preview-spark" aria-hidden="true"></span><h3>Country news tickers</h3><p>Open-source country headlines.</p></article>
+        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Journey management</h3><p>Support for planned movement.</p></article>
+        <article class="public-card"><span class="health-ring pulse-ring" aria-hidden="true"></span><h3>Crisis management</h3><p>Support when a serious incident occurs.</p></article>
+        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Travel risk management</h3><p>Aligned with ISO 31030.</p></article>
+        <article class="public-card"><span class="preview-spark alt" aria-hidden="true"></span><h3>Starlink and connectivity awareness</h3><p>Connectivity conditions for the areas covered.</p></article>
       </div>
       <div class="public-legend" aria-label="Risk colour legend">
         <p>Risk colours</p>
@@ -280,8 +283,15 @@ def coming_soon_body() -> str:
 
     <section class="public-section reveal" id="flash-reports">
       <p class="public-kicker">Flash reports</p>
-      <h2>Rapid alerts when a serious incident meets a set trigger</h2>
-      <p class="public-copy">Flash Reports are rapid alerts issued within hours when a serious incident meets set triggers. Each alert is verified by an official statement or two independent sources, and reviewed by an analyst before issue.</p>
+      <h2>Alerts within hours</h2>
+      <p class="public-copy">Issued when a serious incident meets a set trigger, after an official statement or two independent sources, and an analyst review.</p>
+      <article class="flash-card glass-card">
+        <span class="health-ring pulse-ring" aria-hidden="true"></span>
+        <div>
+          <strong>Flash Reports</strong>
+          <p>Sample alert card. Illustrative only.</p>
+        </div>
+      </article>
       <ul class="public-triggers">
         <li>Mass-casualty or explosive attacks</li>
         <li>Airport, airspace or border closures</li>
@@ -296,9 +306,9 @@ def coming_soon_body() -> str:
       <p class="public-kicker">How it works</p>
       <h2>Collected, checked, then issued</h2>
       <ol class="public-steps">
-        <li><strong>Open sources</strong><span>Open sources are collected and geolocated by the desk.</span></li>
-        <li><strong>Analyst review</strong><span>A qualified analyst writes and checks the assessment.</span></li>
-        <li><strong>Issue</strong><span>The finished brief is prepared for issue. The platform is coming soon in 2027.</span></li>
+        <li><span class="step-ring" aria-hidden="true">1</span><strong>Open sources</strong><span>Collected and geolocated by the desk.</span></li>
+        <li><span class="step-ring" aria-hidden="true">2</span><strong>Analyst review</strong><span>Written and checked by a qualified analyst.</span></li>
+        <li><span class="step-ring" aria-hidden="true">3</span><strong>Issue</strong><span>Prepared for issue. Rollout - Q1 2027.</span></li>
       </ol>
     </section>
 
@@ -306,7 +316,7 @@ def coming_soon_body() -> str:
       <div class="public-section">
         <p class="public-kicker">Analysts</p>
         <h2>A real human analyst</h2>
-        <p>Every brief and every threat and risk assessment is researched, written and checked by experienced, qualified security risk analysts. They are SRMC-qualified, they work to ISO 31000 and ISO 31030, and they know the ground. Technology is used to speed the work. It does not replace the analyst.</p>
+        <p>Every brief is researched, written and checked by SRMC-qualified analysts working to ISO 31000 and ISO 31030. Technology speeds the work. It does not replace the analyst.</p>
         <div class="public-standards">
           <span>SRMC-qualified analysts</span>
           <span>ISO 31000</span>
@@ -319,33 +329,40 @@ def coming_soon_body() -> str:
       <div class="public-section">
         <p class="public-kicker">Coverage</p>
         <h2>Areas the desk is preparing</h2>
-        <p class="public-copy">The desk is preparing coverage for these countries and the wider Middle East. The map shows where that work is focused.</p>
+        <p class="public-copy">Coverage in preparation. Graphs on these cards are illustrative.</p>
+        <div class="coverage-layout">
         <div class="public-map" aria-hidden="true">
           <img src="/static/coming-soon/coverage-map.svg" width="1000" height="560" alt="">
         </div>
         <div class="public-coverage-grid">
           <article>
             <h3>Syria</h3>
+            <span class="preview-graph medium" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <p>All 14 governorates</p>
             <div class="public-pills"><span>Damascus</span><span>Rif Dimashq</span><span>Aleppo</span><span>Idlib</span><span>Latakia</span><span>Tartus</span><span>Hama</span><span>Homs</span><span>Raqqa</span><span>Deir ez-Zor</span><span>Al-Hasakah</span><span>Daraa</span><span>Quneitra</span><span>As-Suwayda</span></div>
           </article>
           <article>
             <h3>Iraq</h3>
+            <span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <p>All governorates and the Kurdistan Region</p>
             <div class="public-pills"><span>Baghdad</span><span>Basra</span><span>Nineveh</span><span>Erbil</span><span>Sulaymaniyah</span><span>Duhok</span><span>Halabja</span><span>Kirkuk</span><span>Anbar</span><span>Diyala</span><span>Salah ad-Din</span><span>Babil</span><span>Karbala</span><span>Najaf</span><span>Wasit</span><span>Qadisiyyah</span><span>Maysan</span><span>Dhi Qar</span><span>Muthanna</span></div>
           </article>
           <article>
             <h3>Saudi Arabia</h3>
+            <span class="preview-graph low" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <p>Country coverage in preparation</p>
           </article>
           <article>
             <h3>Wider Middle East</h3>
+            <span class="preview-graph medium" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <p>Including Strait of Hormuz and Arabian Gulf maritime posture</p>
           </article>
           <article>
             <h3>Sudan and Kenya</h3>
+            <span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <p>More African countries coming</p>
           </article>
+        </div>
         </div>
       </div>
     </section>
@@ -371,7 +388,7 @@ def coming_soon_body() -> str:
       <div class="public-section">
         <p class="public-kicker">Contact</p>
         <h2>Register interest</h2>
-        <p>Write to <a href="mailto:riskdesk@emerald-georisk.com">riskdesk@emerald-georisk.com</a>. The platform is coming soon in 2027.</p>
+        <p><a class="public-button" href="mailto:riskdesk@emerald-georisk.com?subject=Emerald%20GeoRiskGlobal%20-%20Register%20interest">Register interest</a></p>
       </div>
     </section>
     """
