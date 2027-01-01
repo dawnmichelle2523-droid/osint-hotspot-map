@@ -5,7 +5,7 @@
   <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Client operations room — Emerald Solutions</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="preload" href="/static/portal/fonts/inter-latin-500.woff2" as="font" type="font/woff2" crossorigin>
@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/static/portal/operations.css">
   <link rel="stylesheet" href="/static/portal/ivory.css">
   <link rel="stylesheet" href="/static/portal/iraq-layers.css">
+  <link rel="stylesheet" href="/static/portal/full-map.css">
   <script src="/static/portal/country-silhouettes.js"></script>
   <script src="/static/portal/syria-governorates.js"></script>
 </head>
@@ -90,6 +91,9 @@
       </div>
       <button class="band-toggle" type="button" data-band-toggle aria-pressed="false">Pause</button>
     </section>
+    <div class="full-map-launch">
+      <button class="btn full-map-open" type="button" data-full-map-open data-full-map-area="all">Full size map</button>
+    </div>
 
     <section class="view is-active" id="view-picture">
       <div id="room-skeleton" class="skeleton-stack" aria-live="polite">
@@ -252,6 +256,7 @@
           <div class="phead">
             <h3>Activity map</h3>
             <span class="meta" id="map-caption">Verified security incidents</span>
+            <button class="btn full-map-open" type="button" data-full-map-open>Full size map</button>
           </div>
           <div class="mapframe"><div id="room-map" class="room-map"></div></div>
           <div class="legend" id="room-map-legend"></div>
@@ -341,6 +346,7 @@
         <div class="phead">
           <h3>Live incident map</h3>
           <label class="filter-inline">Category <select id="map-category"><option value="">All categories</option></select></label>
+          <button class="btn full-map-open" type="button" data-full-map-open>Full size map</button>
         </div>
         <div class="mapframe tall"><div id="room-map-full" class="room-map tall"></div></div>
         <div class="legend" id="room-map-full-legend"></div>
@@ -650,6 +656,20 @@
   <script src="/static/portal/compliance.js" defer></script>
   <script src="/static/portal/governorates-ui.js" defer></script>
   <script src="/static/portal/iraq-layers.js" defer></script>
+  <script src="/static/portal/full-map.js" defer></script>
   <script src="/static/portal/operations.js" defer></script>
+  <div class="full-map-overlay hidden" id="full-map-overlay" hidden role="dialog" aria-modal="true" aria-label="Full size map">
+    <div class="full-map-toolbar">
+      <label>Country <select id="full-map-country" aria-label="Country filter"></select></label>
+      <label>Category <select id="full-map-category" aria-label="Category filter"><option value="">All categories</option></select></label>
+      <span class="full-map-count" id="full-map-count">0 incidents shown</span>
+      <button type="button" id="full-map-key-toggle" aria-expanded="true" aria-controls="full-map-key">Key</button>
+      <button type="button" id="full-map-zoom-in" aria-label="Zoom in">Zoom in</button>
+      <button type="button" id="full-map-zoom-out" aria-label="Zoom out">Zoom out</button>
+      <button type="button" class="full-map-close" id="full-map-close">Close</button>
+    </div>
+    <div class="full-map-key" id="full-map-key"></div>
+    <div class="full-map-canvas" id="full-map-canvas" role="application" aria-label="Full size incident map"></div>
+  </div>
 </body>
 </html>
