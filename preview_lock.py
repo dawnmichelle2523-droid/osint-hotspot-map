@@ -339,6 +339,10 @@ def install(app: Flask) -> None:
 
     @app.get("/robots.txt")
     def robots_txt() -> Response:
+        import public_site
+
+        if public_site.is_public_host():
+            return public_site.robots_txt()
         body = ROBOTS_ON if indexing_allowed() else ROBOTS_OFF
         response = Response(body, mimetype="text/plain")
         response.headers["Cache-Control"] = "no-store"
@@ -394,6 +398,11 @@ def install(app: Flask) -> None:
 
     @app.after_request
     def _robots_headers(response: Response) -> Response:
+        import public_site
+
+        if public_site.is_indexable_public_page():
+            response.headers.pop("X-Robots-Tag", None)
+            return response
         if indexing_allowed():
             return response
         response.headers["X-Robots-Tag"] = ROBOTS_HEADER

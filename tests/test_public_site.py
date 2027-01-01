@@ -1,0 +1,132 @@
+"""Public coming-soon page stays separate from the signed-in portal."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+os.environ["DISABLE_BACKGROUND"] = "1"
+os.environ["DISABLE_HISTORICAL_SYNC"] = "1"
+os.environ["SESSION_SECRET"] = "portal-test-session-secret"
+os.environ["PORTAL_API_KEY"] = "portal-test-api-key"
+os.environ["PORTAL_ADMIN_EMAIL"] = "dawn@example.test"
+os.environ["PORTAL_ADMIN_PASSWORD"] = "admin-test-password"
+os.environ["PORTAL_DEMO_EMAIL"] = "client@example.test"
+os.environ["PORTAL_DEMO_PASSWORD"] = "client-test-password"
+os.environ["PORTAL_STORAGE"] = "local"
+for _name in ("PREVIEW_PASSWORD", "PREVIEW_USER", "BASIC_AUTH_PASSWORD", "BASIC_AUTH_USERNAME", "RESEND_API_KEY", "ALLOW_INDEXING"):
+    os.environ.pop(_name, None)
+
+import app as app_module
+import portal_auth
+import portal_store
+
+HOST = {"Host": "emerald-georisk.com"}
+FORBIDDEN = (
+    "Operations Room",
+    "/operations",
+    "/syria",
+    "/middle-east",
+    "/ksa",
+    "/iraq",
+    "/admin",
+    "Daily Brief",
+)
+
+
+class PublicSiteTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmpdir = tempfile.TemporaryDirectory()
+        portal_store.reset_for_tests(Path(cls._tmpdir.name))
+        portal_auth.seed_accounts()
+        app_module.app.testing = True
+        app_module.app.secret_key = "portal-test-session-secret"
+        cls.client = app_module.app.test_client()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmpdir.cleanup()
+
+    def setUp(self):
+        portal_store.reset_for_tests(Path(self._tmpdir.name))
+        portal_auth.seed_accounts()
+        self.client = app_module.app.test_client()
+
+    def test_public_page_is_separate_and_indexable(self):
+        page = self.client.get("/", headers=HOST)
+        self.assertEqual(page.status_code, 200)
+        html = page.get_data(as_text=True)
+        self.assertIn("Emerald Solutions Group - Emerald GeoRiskGlobal Risk Intelligence - Coming soon", html)
+        self.assertIn("Risk Intelligence", html)
+        self.assertIn("Emerald GeoRiskGlobal", html)
+        self.assertIn("Powered by", html)
+        self.assertIn("/static/coming-soon/brand/esg-logo-light.png", html)
+        self.assertIn("/static/emerald-georiskglobal-light-horizontal.png", html)
+        self.assertIn("/static/coming-soon/brand/favicon.ico", html)
+        self.assertIn("Coming soon - 2027", html)
+        self.assertIn("Risk intelligence with a real human analyst behind every brief", html)
+        self.assertIn("SRMC-qualified", html)
+        self.assertIn("does not replace the analyst", html)
+        self.assertIn("ISO 31000", html)
+        self.assertIn("ISO 31030", html)
+        self.assertIn("Staff and client sign-in", html)
+        self.assertIn("riskdesk@emerald-georisk.com", html)
+        self.assertIn('content="index, follow"', html)
+        self.assertIn("og:image", html)
+        self.assertNotIn("noindex", html)
+        self.assertNotIn("X-Robots-Tag", page.headers)
+        for phrase in FORBIDDEN:
+            self.assertNotIn(phrase, html)
+        self.assertNotIn("portal navigation", html.lower())
+
+    def test_robots_and_sitemap_name_only_the_public_page(self):
+        robots = self.client.get("/robots.txt", headers=HOST)
+        self.assertEqual(robots.status_code, 200)
+        text = robots.get_data(as_text=True)
+        self.assertIn("Allow: /$", text)
+        self.assertIn("Sitemap: https://emerald-georisk.com/sitemap.xml", text)
+        sitemap = self.client.get("/sitemap.xml", headers=HOST)
+        self.assertEqual(sitemap.status_code, 200)
+        body = sitemap.get_data(as_text=True)
+        self.assertIn("https://emerald-georisk.com/", body)
+        for phrase in ("operations", "syria", "middle-east", "ksa", "iraq", "admin", "Operations"):
+            self.assertNotIn(phrase, text)
+            self.assertNotIn(phrase, body)
+
+    def test_signed_in_pages_stay_locked_and_noindex(self):
+        for path in ("/operations", "/syria", "/middle-east", "/ksa", "/iraq", "/admin/ops"):
+            page = self.client.get(path, headers=HOST, follow_redirects=False)
+            self.assertEqual(page.status_code, 302, path)
+            self.assertIn("/portal/login", page.headers.get("Location", ""))
+        login = self.client.get("/portal/login", headers=HOST)
+        self.assertEqual(login.status_code, 200)
+        self.assertEqual(login.headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive")
+        self.assertIn('name="robots"', login.get_data(as_text=True))
+
+    def test_signed_in_user_sees_operations_bridge(self):
+        signed = self.client.post(
+            "/portal/login",
+            data={"email": "dawn@example.test", "password": "admin-test-password", "tenant": "emerald", "next": "/"},
+            headers=HOST,
+            follow_redirects=False,
+        )
+        self.assertEqual(signed.status_code, 302)
+        page = self.client.get("/", headers=HOST)
+        html = page.get_data(as_text=True)
+        self.assertIn("Go to the Operations Room", html)
+        self.assertIn('href="/operations"', html)
+        self.assertNotIn("Staff and client sign-in", html)
+        operations = self.client.get("/operations", headers=HOST)
+        self.assertEqual(operations.status_code, 200)
+        self.assertEqual(operations.headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive")
+
+    def test_public_assets_load(self):
+        css = self.client.get("/static/coming-soon/public.css", headers=HOST)
+        self.assertEqual(css.status_code, 200)
+        image = self.client.get("/static/coming-soon/share.png", headers=HOST)
+        self.assertEqual(image.status_code, 200)
+        css.close()
+        image.close()

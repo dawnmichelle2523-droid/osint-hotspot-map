@@ -28,6 +28,7 @@ _pin_live_database()
 import okta_sso
 import ppv
 import preview_lock
+import public_site
 import security_compliance
 import serve_map
 
@@ -246,7 +247,10 @@ def api_forward(endpoint: str) -> Response:
 @app.get("/")
 def index() -> Response:
     import portal
+    import public_site
 
+    if public_site.is_public_host():
+        return public_site.coming_soon_page()
     portal_home = portal.emerald_root()
     if portal_home is not None:
         return portal_home
@@ -363,6 +367,7 @@ from white_label import whitelabel_bp
 app.register_blueprint(whitelabel_bp)
 import portal
 portal.install(app)
+public_site.install(app)
 
 
 @app.get("/<path:filename>")
