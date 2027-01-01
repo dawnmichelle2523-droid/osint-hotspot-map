@@ -112,8 +112,8 @@ def render_public_page(
   <link rel="preload" href="/static/portal/fonts/inter-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/portal/fonts/playfair-display-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#071A14">
-  <link rel="stylesheet" href="/static/coming-soon/public.css?v=4">
-  <script src="/static/coming-soon/public.js?v=3" defer></script>
+  <link rel="stylesheet" href="/static/coming-soon/public.css?v=5">
+  <script src="/static/coming-soon/public.js?v=5" defer></script>
 </head>
 <body class="public-site">
   <a class="public-skip" href="#public-main">Skip to content</a>
@@ -129,6 +129,7 @@ def render_public_page(
       <button class="public-menu" id="public-menu" type="button" aria-expanded="false" aria-controls="public-nav">Menu</button>
       <nav class="public-nav" id="public-nav" aria-label="Public">
         <a href="#about">About</a>
+        <a href="#platform">Platform</a>
         <a href="#services">Services</a>
         <a href="#flash-reports">Flash reports</a>
         <a href="#geopolitical">Geopolitical</a>
@@ -195,21 +196,78 @@ def coming_soon_body() -> str:
       <p class="public-copy">The team has been working behind the scenes on daily, weekly and monthly security briefs, country threat and risk assessments, and journey and crisis management support, aligned with ISO 31000 and ISO 31030. Emerald GeoRiskGlobal is coming soon in 2027.</p>
     </section>
 
+    <section class="public-section reveal" id="platform">
+      <p class="public-kicker">Platform preview</p>
+      <h2>A first look at the platform</h2>
+      <p class="public-copy">The screens below show the look of the platform the team is building, including the health-app style risk graph used on country tiles. The figures are sample content for this preview.</p>
+      <div class="preview-stage">
+        <figure class="device device-laptop">
+          <div class="device-laptop-screen">
+            <div class="preview-app">
+              <div class="preview-top"><span>Live picture</span><span>Sample view</span></div>
+              <div class="preview-metrics">
+                <article><span class="preview-ring" aria-hidden="true"></span><strong>12</strong><span>Incidents - 24h</span></article>
+                <article><span class="preview-spark" aria-hidden="true"></span><strong>HIGH</strong><span>Threat level</span></article>
+                <article><span class="preview-ring thin" aria-hidden="true"></span><strong>2</strong><span>Flash alerts</span></article>
+                <article><span class="preview-spark alt" aria-hidden="true"></span><strong>18</strong><span>Journeys tracked</span></article>
+              </div>
+              <div class="preview-map">
+                <img src="/static/coming-soon/coverage-map.svg" width="1000" height="560" alt="">
+                <i class="preview-pin" style="left:46%;top:28%"></i>
+                <i class="preview-pin delay" style="left:52%;top:36%"></i>
+                <i class="preview-pin" style="left:58%;top:72%"></i>
+              </div>
+              <div class="preview-tiles">
+                <article><b>Damascus</b><span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>HIGH</em></article>
+                <article><b>Baghdad</b><span class="preview-graph medium" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>MEDIUM</em></article>
+                <article><b>Nairobi</b><span class="preview-graph low" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>LOW</em></article>
+                <article><b>Riyadh</b><span class="preview-graph extreme" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>EXTREME</em></article>
+              </div>
+            </div>
+          </div>
+          <div class="device-laptop-base" aria-hidden="true"></div>
+        </figure>
+        <figure class="device device-phone">
+          <div class="device-phone-screen">
+            <div class="preview-app phone-app">
+              <div class="preview-top"><span>Syria</span><span>Sample view</span></div>
+              <article class="phone-hero-card">
+                <span>Threat level</span>
+                <strong>MEDIUM</strong>
+                <span class="preview-graph medium large" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              </article>
+              <div class="preview-metrics phone-metrics">
+                <article><strong>4</strong><span>Incidents - 24h</span></article>
+                <article><strong>1</strong><span>Flash alerts</span></article>
+              </div>
+              <div class="preview-tiles phone-tiles">
+                <article><b>Aleppo</b><span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>HIGH</em></article>
+                <article><b>Homs</b><span class="preview-graph low" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>LOW</em></article>
+                <article><b>Deir ez-Zor</b><span class="preview-graph medium" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>MEDIUM</em></article>
+                <article><b>Latakia</b><span class="preview-graph low" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>LOW</em></article>
+              </div>
+            </div>
+          </div>
+        </figure>
+      </div>
+      <p class="preview-caption">Illustrative preview</p>
+    </section>
+
     <section class="public-section reveal" id="services">
       <p class="public-kicker">Services</p>
       <h2>The product set being prepared</h2>
-      <p class="public-copy">These products are being prepared behind the scenes. This page describes them. It does not open them.</p>
+      <p class="public-copy">The desk is preparing regular briefs, local assessments and operational support for the areas it covers. Emerald GeoRiskGlobal is coming soon in 2027.</p>
       <div class="public-cards public-cards-wide">
-        <article class="public-card"><h3>Daily, Weekly and Monthly Briefs</h3><p>Regular security briefs for the areas the desk covers.</p></article>
-        <article class="public-card"><h3>The Week Ahead</h3><p>A seven-day outlook for movement planning.</p></article>
-        <article class="public-card"><h3>Country Threat and Risk Assessments</h3><p>Issued weekly, with every rating change explained.</p></article>
-        <article class="public-card"><h3>Regional and local reports</h3><p>Regional reports and governorate or province-level reports.</p></article>
-        <article class="public-card"><h3>Live security incident map</h3><p>A map of security incidents is being prepared.</p></article>
-        <article class="public-card"><h3>Country news tickers</h3><p>Country headline tickers drawn from open sources.</p></article>
-        <article class="public-card"><h3>Journey management</h3><p>Journey support built to the same standard as the written assessments.</p></article>
-        <article class="public-card"><h3>Crisis management</h3><p>Crisis management support for a serious incident.</p></article>
-        <article class="public-card"><h3>Travel risk management</h3><p>Travel risk management aligned with ISO 31030.</p></article>
-        <article class="public-card"><h3>Starlink and connectivity awareness</h3><p>Awareness of Starlink and wider connectivity conditions.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg><h3>Daily, Weekly and Monthly Briefs</h3><p>Regular security briefs for the areas the desk covers.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><h3>The Week Ahead</h3><p>A seven-day outlook for movement planning.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7z"/></svg><h3>Country Threat and Risk Assessments</h3><p>Issued weekly, with every rating change explained.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 12h16M12 6v12"/></svg><h3>Regional and local reports</h3><p>Regional reports and governorate or province-level reports.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.8 2.5 13.2 0 16M12 4c-2.5 2.8-2.5 13.2 0 16"/></svg><h3>Live security incident map</h3><p>A live map of security incidents, drawn for the areas the desk covers.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg><h3>Country news tickers</h3><p>Country headline tickers drawn from open sources.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg><h3>Journey management</h3><p>Journey support built to the same standard as the written assessments.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 16.5v.5"/></svg><h3>Crisis management</h3><p>Crisis management support for a serious incident.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/></svg><h3>Travel risk management</h3><p>Travel risk management aligned with ISO 31030.</p></article>
+        <article class="public-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16c4-6 10-6 14 0M8 13c2.4-3 5.6-3 8 0"/><circle cx="12" cy="18" r="1.2"/></svg><h3>Starlink and connectivity awareness</h3><p>Awareness of Starlink and wider connectivity conditions.</p></article>
       </div>
       <div class="public-legend" aria-label="Risk colour legend">
         <p>Risk colours</p>
@@ -261,19 +319,9 @@ def coming_soon_body() -> str:
       <div class="public-section">
         <p class="public-kicker">Coverage</p>
         <h2>Areas the desk is preparing</h2>
-        <p class="public-copy">Coverage is being prepared for these countries and regions. The tiles are a stylised picture of that coverage. They do not show ratings or incidents.</p>
+        <p class="public-copy">The desk is preparing coverage for these countries and the wider Middle East. The map shows where that work is focused.</p>
         <div class="public-map" aria-hidden="true">
-          <svg viewBox="0 0 720 280" role="presentation">
-            <rect width="720" height="280" fill="#071A14"></rect>
-            <g fill="none" stroke="rgba(61,220,151,.28)" stroke-width="1">
-              <path d="M40 150 C120 80, 220 70, 300 120 S470 190, 560 120 S660 70, 700 110"></path>
-              <path d="M30 190 C140 140, 240 210, 340 170 S520 90, 690 160"></path>
-            </g>
-            <circle cx="430" cy="128" r="5" fill="#F6F1E6"></circle>
-            <circle cx="392" cy="168" r="4" fill="#3DDC97"></circle>
-            <circle cx="468" cy="176" r="4" fill="#C6A15B"></circle>
-            <circle cx="318" cy="198" r="4" fill="#F6F1E6"></circle>
-          </svg>
+          <img src="/static/coming-soon/coverage-map.svg" width="1000" height="560" alt="">
         </div>
         <div class="public-coverage-grid">
           <article>
