@@ -5,7 +5,7 @@
   <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Operations centre — Emerald Solutions</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="preload" href="/static/portal/fonts/inter-latin-500.woff2" as="font" type="font/woff2" crossorigin>
@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="/static/portal/ops.css">
   <link rel="stylesheet" href="/static/portal/ivory.css">
+  <link rel="stylesheet" href="/static/portal/full-map.css">
 </head>
 <body class="ops-body">
   <a class="skip" href="#ops-main">Skip to operations picture</a>
@@ -82,6 +83,9 @@
       </div>
       <button class="band-toggle" type="button" data-band-toggle aria-pressed="false">Pause</button>
     </section>
+    <div class="full-map-launch">
+      <button class="btn full-map-open" type="button" data-full-map-open data-full-map-area="all">Full size map</button>
+    </div>
 
     <p class="desk-empty hidden" id="desk-empty">No desk snapshot has been ingested yet. Verified desk findings will appear here after an authenticated ingest.</p>
     <p class="callout hidden" id="callout"></p>
@@ -184,6 +188,7 @@
             <h2>Incident map</h2>
             <p>Verified desk pins sit apart from unverified reported events</p>
           </div>
+          <button class="btn full-map-open" type="button" data-full-map-open>Full size map</button>
         </div>
         <div id="ops-map" role="application" aria-label="Geolocated incidents"></div>
         <div class="legend" id="ops-map-legend"></div>
@@ -281,6 +286,20 @@
   <script src="/static/portal/starlink.js" defer></script>
   <script src="/static/portal/compliance.js" defer></script>
   <script src="/static/portal/governorates-ui.js" defer></script>
+  <script src="/static/portal/full-map.js" defer></script>
   <script src="/static/portal/ops.js" defer></script>
+  <div class="full-map-overlay hidden" id="full-map-overlay" hidden role="dialog" aria-modal="true" aria-label="Full size map">
+    <div class="full-map-toolbar">
+      <label>Country <select id="full-map-country" aria-label="Country filter"></select></label>
+      <label>Category <select id="full-map-category" aria-label="Category filter"><option value="">All categories</option></select></label>
+      <span class="full-map-count" id="full-map-count">0 incidents shown</span>
+      <button type="button" id="full-map-key-toggle" aria-expanded="true" aria-controls="full-map-key">Key</button>
+      <button type="button" id="full-map-zoom-in" aria-label="Zoom in">Zoom in</button>
+      <button type="button" id="full-map-zoom-out" aria-label="Zoom out">Zoom out</button>
+      <button type="button" class="full-map-close" id="full-map-close">Close</button>
+    </div>
+    <div class="full-map-key" id="full-map-key"></div>
+    <div class="full-map-canvas" id="full-map-canvas" role="application" aria-label="Full size incident map"></div>
+  </div>
 </body>
 </html>

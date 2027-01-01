@@ -1,0 +1,37 @@
+.full-map-open{min-height:40px}
+.full-map-launch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.full-map-overlay{
+  position:fixed;inset:0;z-index:4000;display:flex;flex-direction:column;
+  background:#07140f;color:#f6f3ec;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.full-map-overlay.hidden{display:none}
+.full-map-toolbar{
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  padding:10px 12px;background:#0b241c;border-bottom:1px solid rgba(246,243,236,.16);
+}
+.full-map-toolbar label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:650}
+.full-map-toolbar select,.full-map-toolbar button{
+  min-height:40px;border-radius:4px;border:1px solid #7dcea0;background:#0b3b2d;color:#f6f3ec;padding:6px 10px;font-size:15px;
+}
+.full-map-toolbar button.full-map-close{margin-left:auto;background:#f6f3ec;color:#0b3b2d;font-weight:700}
+.full-map-count{font-size:14px}
+.full-map-key{padding:8px 12px;background:#0e1d18;border-bottom:1px solid rgba(246,243,236,.12);color:#f6f3ec}
+.full-map-key.hidden{display:none}
+.full-map-key .map-key,.full-map-key .legend{background:transparent;color:#f6f3ec;padding:0}
+.full-map-key strong{color:#f6f3ec}
+.full-map-ratings{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;font-size:13px}
+.full-map-ratings span{display:inline-flex;align-items:center;gap:6px}
+.full-map-ratings i{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid #f6f3ec}
+.full-map-ratings .LOW{background:#00B050}
+.full-map-ratings .MEDIUM{background:#FFC000}
+.full-map-ratings .HIGH{background:#FF0000}
+.full-map-ratings .EXTREME{background:#000000}
+.full-map-canvas{flex:1;min-height:0;width:100%;background:#07140f}
+body.full-map-open .bottom-nav,body.full-map-open .ops-bottom-nav,body.full-map-open .more-sheet{display:none !important}
+@media (max-width:860px){
+  .full-map-toolbar{padding:8px}
+  .full-map-toolbar label,.full-map-toolbar select{width:100%}
+  .full-map-toolbar button{flex:1}
+  .full-map-toolbar button.full-map-close{margin-left:0;flex:1 0 100%}
+}

@@ -1037,6 +1037,7 @@
 
   function selectOpsArea(areaId) {
     state.area = areaId || "all";
+    window.EmeraldFullMapArea = state.area;
     state.countryReport = "";
     state.governorate = "";
     state.briefDocs = null;
@@ -1594,6 +1595,8 @@
       }
       if (!response.ok) throw new Error("refresh failed");
       state.payload = await response.json();
+      window.EmeraldOpsPayload = state.payload;
+      window.EmeraldFullMapArea = state.area || "all";
       state.refreshMs = Math.max(15, Number(state.payload.refresh_seconds) || 30) * 1000;
       opsWriteCache(state.payload);
       const loading = document.getElementById("ops-loading-label");
@@ -1739,6 +1742,8 @@
     const cached = raw ? JSON.parse(raw) : null;
     if (cached && cached.user === user && cached.payload) {
       state.payload = cached.payload;
+      window.EmeraldOpsPayload = state.payload;
+      window.EmeraldFullMapArea = state.area || "all";
       const loading = document.getElementById("ops-loading-label");
       if (loading) loading.hidden = true;
       renderAll();

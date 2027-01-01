@@ -2009,6 +2009,7 @@
       return;
     }
     state.area = areaId || "all";
+    window.EmeraldFullMapArea = state.area;
     state.governorate = "";
     state.section = "overview";
     state.sectionPinned = false;
@@ -3207,6 +3208,8 @@
       return;
     }
     state.payload = payload;
+    window.EmeraldOpsPayload = payload;
+    window.EmeraldFullMapArea = state.area || "all";
     if (!state.deepLinkApplied) {
       state.area = readDeepLink();
       state.governorate = readGovernorateLink();
