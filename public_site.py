@@ -16,7 +16,7 @@ from flask import Response, request
 import portal_auth
 
 PUBLIC_DIR_PREFIX = "/static/coming-soon/"
-PUBLIC_PATHS = {"/", "/sitemap.xml"}
+PUBLIC_PATHS = {"/", "/sitemap.xml", "/public/geopolitical-headlines"}
 COMING_SOON_TITLE = "Emerald Solutions Group - Emerald GeoRiskGlobal Risk Intelligence - Coming soon"
 COMING_SOON_DESCRIPTION = (
     "Risk intelligence with a real human analyst behind every brief. "
@@ -68,11 +68,11 @@ def signed_in_destination(user: dict[str, Any] | None) -> str:
     return "/portal/login"
 
 
-def _bridge_markup(user: dict[str, Any] | None) -> str:
+def _bridge_markup(user: dict[str, Any] | None, css_class: str = "public-signin") -> str:
     if user:
         href = html.escape(signed_in_destination(user), quote=True)
-        return f'<a class="public-bridge" href="{href}">Go to the Operations Room</a>'
-    return '<a class="public-bridge" href="/portal/login">Staff and client sign-in</a>'
+        return f'<a class="{css_class}" href="{href}">Go to the Operations Room</a>'
+    return f'<a class="{css_class}" href="/portal/login">Staff and client sign-in</a>'
 
 
 def render_public_page(
@@ -109,32 +109,54 @@ def render_public_page(
   <link rel="apple-touch-icon" href="/static/coming-soon/brand/apple-touch-icon.png?v=1">
   <link rel="preload" href="/static/portal/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/portal/fonts/playfair-display-latin-500.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/coming-soon/public.css">
+  <link rel="preload" href="/static/portal/fonts/inter-latin-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/portal/fonts/playfair-display-latin-600.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="theme-color" content="#071A14">
+  <link rel="stylesheet" href="/static/coming-soon/public.css?v=7">
+  <script src="/static/coming-soon/public.js?v=7" defer></script>
 </head>
 <body class="public-site">
   <a class="public-skip" href="#public-main">Skip to content</a>
   <header class="public-header">
-    <div class="public-brand">
-      <img class="public-logo" src="/static/coming-soon/brand/esg-logo-light.png" width="1707" height="460" alt="Emerald Solutions Group">
-      <div class="public-powered">
-        <span>Powered by</span>
-        <img src="/static/emerald-georiskglobal-light-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">
+    <div class="public-header-inner">
+      <div class="public-brand">
+        <img class="public-logo" src="/static/coming-soon/brand/esg-logo-dark.png" width="1707" height="460" alt="Emerald Solutions Group">
+        <div class="public-powered">
+          <span>Powered by</span>
+          <img src="/static/emerald-georiskglobal-dark-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">
+        </div>
       </div>
+      <button class="public-menu" id="public-menu" type="button" aria-expanded="false" aria-controls="public-nav">Menu</button>
+      <nav class="public-nav" id="public-nav" aria-label="Public">
+        <a href="#about">About</a>
+        <a href="#platform">Platform</a>
+        <a href="#services">Services</a>
+        <a href="#flash-reports">Flash reports</a>
+        <a href="#geopolitical">Geopolitical</a>
+        <a href="#coverage">Coverage</a>
+        <a href="#contact">Contact</a>
+        {_bridge_markup(user)}
+      </nav>
     </div>
   </header>
-  <main id="public-main" class="public-main">
+  <main id="public-main">
     {body}
   </main>
   <footer class="public-footer">
-    <div class="public-brand">
-      <img class="public-logo-dark" src="/static/coming-soon/brand/esg-logo-dark.png" width="1707" height="460" alt="Emerald Solutions Group">
-      <div class="public-powered">
-        <span>Powered by</span>
-        <img src="/static/emerald-georiskglobal-dark-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">
+    <div class="public-footer-inner">
+      <div class="public-brand">
+        <img class="public-logo-dark" src="/static/coming-soon/brand/esg-logo-dark.png" width="1707" height="460" alt="Emerald Solutions Group">
+        <div class="public-powered">
+          <span>Powered by</span>
+          <img src="/static/emerald-georiskglobal-dark-horizontal.png" width="1113" height="342" alt="Emerald GeoRiskGlobal">
+        </div>
+      </div>
+      <div>
+        <p><a href="mailto:riskdesk@emerald-georisk.com">riskdesk@emerald-georisk.com</a></p>
+        <p>{_bridge_markup(user, "public-bridge")}</p>
+        <p>Rollout - Q1 2027</p>
       </div>
     </div>
-    <p><a href="mailto:riskdesk@emerald-georisk.com">riskdesk@emerald-georisk.com</a></p>
-    <p>{_bridge_markup(user)}</p>
   </footer>
 </body>
 </html>
@@ -145,54 +167,254 @@ def render_public_page(
     return response
 
 
+def _activity_ring(pulse: bool = False) -> str:
+    extra = " pulse-ring" if pulse else ""
+    return (
+        f'<svg class="health-ring{extra}" viewBox="0 0 48 48" aria-hidden="true">'
+        '<circle class="ring-track" cx="24" cy="24" r="18"></circle>'
+        '<circle class="ring-value" cx="24" cy="24" r="18"></circle>'
+        "</svg>"
+    )
+
+
+def _step_ring(number: str) -> str:
+    return (
+        '<svg class="step-ring" viewBox="0 0 48 48" aria-hidden="true">'
+        '<circle class="ring-track" cx="24" cy="24" r="18"></circle>'
+        '<circle class="ring-value" cx="24" cy="24" r="18"></circle>'
+        f'<text x="24" y="29" text-anchor="middle">{html.escape(number)}</text>'
+        "</svg>"
+    )
+
+
+def _risk_graph(level: str, large: bool = False) -> str:
+    size = " large" if large else ""
+    return (
+        f'<span class="preview-graph {html.escape(level)}{size}" aria-hidden="true">'
+        "<i></i><i></i><i></i><i></i></span>"
+    )
+
+
 def coming_soon_body() -> str:
-    return """
+    ring = _activity_ring()
+    pulse = _activity_ring(pulse=True)
+    return f"""
     <section class="public-hero">
-      <div class="public-hero-copy">
-        <p class="public-kicker">Coming soon - 2027</p>
-        <h1>Risk Intelligence</h1>
-        <p class="public-strap">Risk intelligence with a real human analyst behind every brief</p>
-        <p class="public-lead">Emerald GeoRiskGlobal is Emerald Solutions Group's own Risk Intelligence platform. The team has been working behind the scenes, and the platform is coming soon in 2027.</p>
-        <p>It is being prepared for daily, weekly and monthly security briefs, country threat and risk assessments, a live incident map, and journey and crisis management support, aligned with ISO 31000 and ISO 31030.</p>
-        <p class="public-actions">
-          <a class="public-button" href="mailto:riskdesk@emerald-georisk.com?subject=Emerald%20GeoRiskGlobal%20-%20Register%20interest">Register interest</a>
-        </p>
-      </div>
-      <div class="public-motif" aria-hidden="true">
-        <svg viewBox="0 0 420 320" role="presentation">
-          <rect width="420" height="320" fill="#071A14"></rect>
-          <g fill="none" stroke="rgba(110,231,183,.28)" stroke-width="1">
-            <ellipse cx="210" cy="160" rx="150" ry="118"></ellipse>
-            <ellipse cx="210" cy="160" rx="96" ry="118"></ellipse>
-            <ellipse cx="210" cy="160" rx="42" ry="118"></ellipse>
-            <path d="M60 160 H360"></path>
-            <path d="M78 104 H342"></path>
-            <path d="M78 216 H342"></path>
-            <path d="M108 62 H312"></path>
-            <path d="M108 258 H312"></path>
-          </g>
-          <circle cx="248" cy="132" r="3.5" fill="#F6F1E6"></circle>
-          <circle cx="176" cy="188" r="2.5" fill="#C6A15B"></circle>
-        </svg>
+      <div class="public-hero-inner">
+        <div class="public-hero-copy">
+          <p class="public-badge">Rollout - Q1 2027</p>
+          <h1>Risk Intelligence</h1>
+          <p class="public-strap">Risk intelligence with a real human analyst behind every brief</p>
+          <p class="public-lead">The team has been working behind the scenes. Emerald GeoRiskGlobal is coming soon.</p>
+          <p class="public-actions">
+            <a class="public-button" href="mailto:riskdesk@emerald-georisk.com?subject=Emerald%20GeoRiskGlobal%20-%20Register%20interest">Register interest</a>
+          </p>
+        </div>
+        <div class="public-map-hero" aria-hidden="true">
+          <img class="map-land" src="/static/coming-soon/world-map.svg" width="1000" height="500" alt="">
+          <span class="map-pulse" style="left:52%;top:38%"></span>
+          <span class="map-pulse delay" style="left:58%;top:46%"></span>
+          <span class="map-pulse" style="left:47%;top:52%"></span>
+        </div>
       </div>
     </section>
-    <section class="public-analyst" aria-label="Human analysts">
-      <h2>A real human analyst</h2>
-      <p>Every brief and every threat and risk assessment is researched, written and checked by experienced, qualified security risk analysts. They are SRMC-qualified, they work to ISO 31000 and ISO 31030, and they know the ground. Technology is used to speed the work. It does not replace the analyst.</p>
+
+    <section class="public-section reveal" id="about">
+      <p class="public-kicker">About</p>
+      <h2>Prepared behind the scenes</h2>
+      <p class="public-copy">The team has been working behind the scenes. Rollout is planned for Q1 2027.</p>
+      <div class="health-row">
+        <article class="glass-card">{ring}<strong>ISO</strong><span>31000 and 31030</span></article>
+        <article class="glass-card">{_risk_graph("high", True)}<strong>Analyst</strong><span>Checked before issue</span></article>
+      </div>
     </section>
-    <section class="public-notes" aria-label="Platform notes">
-      <article>
-        <h2>Security briefs</h2>
-        <p>Daily, weekly and monthly briefings are being prepared as part of the platform.</p>
+
+    <section class="public-section reveal" id="platform">
+      <p class="public-kicker">Platform preview</p>
+      <h2>A first look at the platform</h2>
+      <p class="public-copy">Sample screens only. Figures are illustrative.</p>
+      <div class="preview-stage">
+        <figure class="device device-laptop">
+          <div class="device-laptop-screen">
+            <div class="preview-app">
+              <div class="preview-top"><span>Live picture</span><span>Sample view</span></div>
+              <div class="preview-metrics">
+                <article><span class="preview-ring" aria-hidden="true"></span><strong>12</strong><span>Incidents - 24h</span></article>
+                <article><span class="preview-spark" aria-hidden="true"></span><strong>HIGH</strong><span>Threat level</span></article>
+                <article><span class="preview-ring thin" aria-hidden="true"></span><strong>2</strong><span>Flash alerts</span></article>
+                <article><span class="preview-spark alt" aria-hidden="true"></span><strong>18</strong><span>Journeys tracked</span></article>
+              </div>
+              <div class="preview-map">
+                <img src="/static/coming-soon/coverage-map.svg" width="1000" height="560" alt="">
+                <i class="preview-pin" style="left:46%;top:28%"></i>
+                <i class="preview-pin delay" style="left:52%;top:36%"></i>
+                <i class="preview-pin" style="left:58%;top:72%"></i>
+              </div>
+              <div class="preview-tiles">
+                <article><b>Damascus</b>{_risk_graph("high")}<em>HIGH</em></article>
+                <article><b>Baghdad</b>{_risk_graph("medium")}<em>MEDIUM</em></article>
+                <article><b>Nairobi</b>{_risk_graph("low")}<em>LOW</em></article>
+                <article><b>Riyadh</b>{_risk_graph("extreme")}<em>EXTREME</em></article>
+              </div>
+            </div>
+          </div>
+          <div class="device-laptop-base" aria-hidden="true"></div>
+        </figure>
+        <figure class="device device-phone">
+          <div class="device-phone-screen">
+            <div class="preview-app phone-app">
+              <div class="preview-top"><span>Syria</span><span>Sample view</span></div>
+              <article class="phone-hero-card">
+                <span>Threat level</span>
+                <strong>MEDIUM</strong>
+                {_risk_graph("medium", True)}
+              </article>
+              <div class="preview-metrics phone-metrics">
+                <article><strong>4</strong><span>Incidents - 24h</span></article>
+                <article><strong>1</strong><span>Flash alerts</span></article>
+              </div>
+              <div class="preview-tiles phone-tiles">
+                <article><b>Aleppo</b>{_risk_graph("high")}<em>HIGH</em></article>
+                <article><b>Homs</b>{_risk_graph("low")}<em>LOW</em></article>
+                <article><b>Deir ez-Zor</b>{_risk_graph("medium")}<em>MEDIUM</em></article>
+                <article><b>Latakia</b>{_risk_graph("low")}<em>LOW</em></article>
+              </div>
+            </div>
+          </div>
+        </figure>
+      </div>
+      <p class="preview-caption">Illustrative preview</p>
+    </section>
+
+    <section class="public-section reveal" id="services">
+      <p class="public-kicker">Services</p>
+      <h2>What the desk is preparing</h2>
+      <p class="public-copy">Briefs, assessments and operational support. Rollout - Q1 2027.</p>
+      <div class="public-cards public-cards-wide">
+        <article class="public-card">{ring}<h3>Daily, Weekly and Monthly Briefs</h3><p>Regular security briefs.</p></article>
+        <article class="public-card">{ring}<h3>The Week Ahead</h3><p>A seven-day outlook for movement planning.</p></article>
+        <article class="public-card">{_risk_graph("high", True)}<h3>Country Threat and Risk Assessments</h3><p>Issued weekly, with every rating change explained.</p></article>
+        <article class="public-card">{ring}<h3>Regional and local reports</h3><p>Governorate and province-level reports.</p></article>
+        <article class="public-card">{ring}<h3>Live security incident map</h3><p>Security incidents on a live map.</p></article>
+        <article class="public-card"><span class="preview-spark" aria-hidden="true"></span><h3>Country news tickers</h3><p>Open-source country headlines.</p></article>
+        <article class="public-card">{ring}<h3>Journey management</h3><p>Support for planned movement.</p></article>
+        <article class="public-card">{pulse}<h3>Crisis management</h3><p>Support when a serious incident occurs.</p></article>
+        <article class="public-card">{ring}<h3>Travel risk management</h3><p>Aligned with ISO 31030.</p></article>
+        <article class="public-card"><span class="preview-spark alt" aria-hidden="true"></span><h3>Starlink and connectivity awareness</h3><p>Connectivity conditions for the areas covered.</p></article>
+      </div>
+      <div class="public-legend" aria-label="Risk colour legend">
+        <p>Risk colours</p>
+        <span><i style="background:#00B050"></i>LOW</span>
+        <span><i style="background:#FFC000"></i>MEDIUM</span>
+        <span><i style="background:#FF0000"></i>HIGH</span>
+        <span><i style="background:#000000"></i>EXTREME</span>
+      </div>
+    </section>
+
+    <section class="public-section reveal" id="flash-reports">
+      <p class="public-kicker">Flash reports</p>
+      <h2>Alerts within hours</h2>
+      <p class="public-copy">Issued when a serious incident meets a set trigger, after an official statement or two independent sources, and an analyst review.</p>
+      <article class="flash-card glass-card">
+        {pulse}
+        <div>
+          <strong>Flash Reports</strong>
+          <p>Sample alert card. Illustrative only.</p>
+        </div>
       </article>
-      <article>
-        <h2>Threat and risk</h2>
-        <p>Country threat and risk assessments will sit alongside the briefing cycle.</p>
-      </article>
-      <article>
-        <h2>Journey support</h2>
-        <p>Journey and crisis management support is being built to the same standard.</p>
-      </article>
+      <ul class="public-triggers">
+        <li>Mass-casualty or explosive attacks</li>
+        <li>Airport, airspace or border closures</li>
+        <li>Curfews and lockdowns</li>
+        <li>Attacks on energy sites</li>
+        <li>Attacks on foreign nationals or aid workers</li>
+        <li>Maritime attacks</li>
+      </ul>
+    </section>
+
+    <section class="public-section reveal" id="how-it-works">
+      <p class="public-kicker">How it works</p>
+      <h2>Collected, checked, then issued</h2>
+      <ol class="public-steps">
+        <li>{_step_ring("1")}<strong>Open sources</strong><span>Collected and geolocated by the desk.</span></li>
+        <li>{_step_ring("2")}<strong>Analyst review</strong><span>Written and checked by a qualified analyst.</span></li>
+        <li>{_step_ring("3")}<strong>Issue</strong><span>Prepared for issue. Rollout - Q1 2027.</span></li>
+      </ol>
+    </section>
+
+    <section class="public-analyst reveal" aria-label="Human analysts">
+      <div class="public-section">
+        <p class="public-kicker">Analysts</p>
+        <h2>A real human analyst</h2>
+        <p>Every brief is researched, written and checked by SRMC-qualified analysts working to ISO 31000 and ISO 31030. Technology speeds the work. It does not replace the analyst.</p>
+        <div class="public-standards">
+          <span>SRMC-qualified analysts</span>
+          <span>ISO 31000</span>
+          <span>ISO 31030</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="public-coverage reveal" id="coverage" aria-label="Coverage">
+      <div class="public-section">
+        <p class="public-kicker">Coverage</p>
+        <h2>Areas the desk is preparing</h2>
+        <p class="public-copy">Coverage in preparation. Graphs on these cards are illustrative.</p>
+        <div class="coverage-layout">
+        <div class="public-map" aria-hidden="true">
+          <img src="/static/coming-soon/coverage-map.svg" width="1000" height="560" alt="">
+        </div>
+        <div class="public-coverage-grid">
+          <article>
+            <div class="coverage-card-top"><h3>Syria</h3>{_risk_graph("medium", True)}</div>
+            <p>All 14 governorates</p>
+            <div class="public-pills"><span>Damascus</span><span>Rif Dimashq</span><span>Aleppo</span><span>Idlib</span><span>Latakia</span><span>Tartus</span><span>Hama</span><span>Homs</span><span>Raqqa</span><span>Deir ez-Zor</span><span>Al-Hasakah</span><span>Daraa</span><span>Quneitra</span><span>As-Suwayda</span></div>
+          </article>
+          <article>
+            <div class="coverage-card-top"><h3>Iraq</h3>{_risk_graph("high", True)}</div>
+            <p>All governorates and the Kurdistan Region</p>
+            <div class="public-pills"><span>Baghdad</span><span>Basra</span><span>Nineveh</span><span>Erbil</span><span>Sulaymaniyah</span><span>Duhok</span><span>Halabja</span><span>Kirkuk</span><span>Anbar</span><span>Diyala</span><span>Salah ad-Din</span><span>Babil</span><span>Karbala</span><span>Najaf</span><span>Wasit</span><span>Qadisiyyah</span><span>Maysan</span><span>Dhi Qar</span><span>Muthanna</span></div>
+          </article>
+          <article>
+            <div class="coverage-card-top"><h3>Saudi Arabia</h3>{_risk_graph("low", True)}</div>
+            <p>Country coverage in preparation</p>
+          </article>
+          <article>
+            <div class="coverage-card-top"><h3>Wider Middle East</h3>{_risk_graph("medium", True)}</div>
+            <p>Including Strait of Hormuz and Arabian Gulf maritime posture</p>
+          </article>
+          <article>
+            <div class="coverage-card-top"><h3>Sudan and Kenya</h3>{_risk_graph("high", True)}</div>
+            <p>More African countries coming</p>
+          </article>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="public-section reveal" id="geopolitical">
+      <p class="public-kicker">Geopolitical</p>
+      <h2>Latest world headlines</h2>
+      <p class="public-copy">A short public view of open-source geopolitical headlines. Each card shows the headline, source, UK time and link when a feed returns it.</p>
+      <div class="public-geo-toolbar" role="group" aria-label="Headline region">
+        <button class="is-active" type="button" data-geo-region="Global">Global</button>
+        <button type="button" data-geo-region="Middle East">Middle East</button>
+        <button type="button" data-geo-region="Africa">Africa</button>
+        <button type="button" data-geo-region="Europe and Russia/Ukraine">Europe and Russia/Ukraine</button>
+        <button type="button" data-geo-region="Asia-Pacific">Asia-Pacific</button>
+        <button type="button" data-geo-region="Americas">Americas</button>
+      </div>
+      <div class="public-geo-grid" id="public-geo-grid"></div>
+      <p class="public-empty" id="public-geo-empty" hidden>No headlines were returned for this filter.</p>
+      <p class="public-note">Full Geopolitical News Reports are for signed-in staff and clients.</p>
+    </section>
+
+    <section class="public-contact reveal" id="contact">
+      <div class="public-section">
+        <p class="public-kicker">Contact</p>
+        <h2>Register interest</h2>
+        <p><a class="public-button" href="mailto:riskdesk@emerald-georisk.com?subject=Emerald%20GeoRiskGlobal%20-%20Register%20interest">Register interest</a></p>
+      </div>
     </section>
     """
 
@@ -230,9 +452,37 @@ def sitemap_xml() -> Response:
     return response
 
 
+def public_headline_payload(region: str = "") -> dict[str, Any]:
+    import geopolitical_news
+
+    payload = geopolitical_news.headline_payload(region, "")
+    items = []
+    for item in (payload.get("items") or [])[:6]:
+        items.append(
+            {
+                "title": item.get("title") or "",
+                "source_name": item.get("source_name") or "",
+                "time_uk": item.get("time_uk") or "",
+                "url": item.get("url") or "",
+                "region": item.get("region") or "",
+            }
+        )
+    return {"ok": True, "region": payload.get("region") or "Global", "items": items, "empty": not items}
+
+
 def install(app) -> None:
     @app.get("/sitemap.xml")
     def public_sitemap() -> Response:
         if not is_public_host():
             return Response("Not found.\n", status=404, mimetype="text/plain")
         return sitemap_xml()
+
+    @app.get("/public/geopolitical-headlines")
+    def public_geopolitical_headlines() -> Response:
+        if not is_public_host():
+            return Response("Not found.\n", status=404, mimetype="text/plain")
+        from flask import jsonify
+
+        response = jsonify(public_headline_payload(request.args.get("region") or ""))
+        response.headers["Cache-Control"] = "no-store"
+        return response
