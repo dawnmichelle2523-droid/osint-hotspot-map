@@ -40,6 +40,8 @@ AREAS = {
     "benin": {'countries': ['BEN'], 'focus': ['BEN'], 'pad': 1.1},
     "rwanda": {'countries': ['RWA'], 'focus': ['RWA'], 'pad': 0.35},
     "ukraine": {'countries': ['UKR'], 'focus': ['UKR'], 'pad': 1.1},
+    "iran": {'countries': ['IRN'], 'focus': ['IRN'], 'pad': 1.1},
+    "israel": {'countries': ['ISR', 'PSE'], 'focus': ['ISR', 'PSE'], 'pad': 0.35},
     "hormuz": {
         "countries": ["IRN", "OMN", "ARE"],
         "focus": ["IRN", "OMN", "ARE"],
@@ -67,7 +69,9 @@ NEIGHBOURS = {
     "CUB": [],
     "LBN": ["SYR", "ISR"],
     "UGA": ["SSD", "KEN", "TZA", "RWA", "COD"],
-    "IRN": ["IRQ", "TUR", "OMN", "ARE"],
+    "IRN": ["IRQ", "TUR", "ARM", "AZE", "TKM", "AFG", "PAK", "OMN", "ARE"],
+    "ISR": ["LBN", "SYR", "JOR", "EGY"],
+    "PSE": ["ISR", "JOR", "EGY"],
     "OMN": ["ARE", "SAU", "YEM", "IRN"],
     "ARE": ["SAU", "OMN", "IRN"],
 }

@@ -44,6 +44,8 @@ AREAS: tuple[tuple[str, str], ...] = (
     ("benin", "Benin"),
     ("rwanda", "Rwanda"),
     ("ukraine", "Ukraine"),
+    ("iran", "Iran"),
+    ("israel", "Israel"),
     ("hormuz", "Strait of Hormuz"),
 )
 AREA_IDS = tuple(item[0] for item in AREAS)
@@ -110,6 +112,14 @@ AREA_ALIASES = {
     "ukrainian": "ukraine",
     "ua": "ukraine",
     "ukr": "ukraine",
+    "iran": "iran",
+    "iranian": "iran",
+    "ir": "iran",
+    "irn": "iran",
+    "israel": "israel",
+    "israeli": "israel",
+    "il": "israel",
+    "isr": "israel",
     "hormuz": "hormuz",
     "strait of hormuz": "hormuz",
     "strait of hormuz / gulf": "hormuz",
@@ -130,6 +140,8 @@ DEFAULT_AREA_RATINGS = {
     "benin": "MEDIUM",
     "rwanda": "LOW",
     "ukraine": "EXTREME",
+    "iran": "HIGH",
+    "israel": "HIGH",
 }
 
 
@@ -851,6 +863,12 @@ GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("ukraine", (
         "ukraine", "ukrainian", "kyiv", "kiev", "kharkiv", "odesa", "odessa", "lviv", "dnipro", "zaporizhzhia", "kherson", "donetsk", "luhansk", "sumy", "mykolaiv", "chernihiv", "crimea", "pokrovsk", "kramatorsk", "sloviansk",
     )),
+    ("iran", (
+        "iran", "iranian", "tehran", "isfahan", "shiraz", "mashhad", "tabriz", "qom", "ahvaz", "kermanshah", "bandar abbas", "bushehr",
+    )),
+    ("israel", (
+        "israel", "israeli", "jerusalem", "tel aviv", "haifa", "beersheba", "eilat", "west bank", "gaza", "gaza strip", "golan", "golan heights", "ramallah", "bethlehem", "hebron", "nablus", "jenin",
+    )),
     ("hormuz", (
         "hormuz", "strait of hormuz", "persian gulf", "arabian gulf", "gulf of oman",
     )),
@@ -862,7 +880,7 @@ GEOGRAPHY_PLACES: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
 )
 SOMALIA_TOKENS = ("somalia", "somali", "mogadishu", "hargeisa", "puntland", "kismayo")
-PRIMARY_AREA_ORDER = ("dez", "cuba", "lebanon", "uganda", "kenya", "iraq", "sudan", "mali", "saudi", "syria", "hormuz", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "ukraine", "me")
+PRIMARY_AREA_ORDER = ("dez", "cuba", "lebanon", "uganda", "kenya", "iraq", "sudan", "mali", "saudi", "syria", "hormuz", "ethiopia", "cameroon", "cotedivoire", "senegal", "madagascar", "egypt", "nigeria", "benin", "rwanda", "ukraine", "iran", "israel", "me")
 LIVE_CACHE_TTL = 15.0
 _LIVE_LOCK = threading.Lock()
 _LIVE_CACHE: dict[str, Any] = {"at": 0.0, "limit": 0, "payload": None}
@@ -1029,6 +1047,10 @@ def _country_fallback_areas(event: dict[str, Any]) -> list[str]:
         areas.append("rwanda")
     if country in {"ukraine", "ukrainian", "ua", "ukr"}:
         areas.append("ukraine")
+    if country in {"iran", "iranian", "ir", "irn"}:
+        areas.append("iran")
+    if country in {"israel", "israeli", "il", "isr", "palestine", "palestinian", "west bank", "gaza"}:
+        areas.append("israel")
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
     return _unique_areas(areas)
@@ -1294,6 +1316,8 @@ NEW_COUNTRY_BOUNDS = {
     "benin": (6.0, 12.6, 0.6, 4.0),
     "rwanda": (-3.1, -0.9, 28.6, 31.1),
     "ukraine": (44.1, 52.6, 22.0, 40.4),
+    "iran": (25.0, 39.8, 44.0, 63.4),
+    "israel": (29.45, 33.35, 34.2, 35.9),
 }
 
 
