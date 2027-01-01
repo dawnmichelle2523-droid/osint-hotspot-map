@@ -599,7 +599,9 @@ def is_portal_request_path(path: str, host: str | None = None) -> bool:
         or value.startswith("/republic-of-sudan/")
     ):
         return True
-    if value.startswith("/static/portal/"):
+    if value.startswith("/static/portal/") or value.startswith("/static/public/"):
+        return True
+    if value in {"/sitemap.xml", "/robots.txt"}:
         return True
     tenant = portal_config.tenant_for_host(host)
     if tenant and value in {"/", "/login", "/logout"}:

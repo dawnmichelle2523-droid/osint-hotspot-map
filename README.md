@@ -9,7 +9,7 @@ python3 -m pip install -r requirements.txt
 DISABLE_BACKGROUND=1 DISABLE_HISTORICAL_SYNC=1 python3 app.py
 ```
 
-The map stays at `/` and `/map`. The Emerald portal is at `/portal/emerald`.
+The map stays at `/` and `/map` on hosts other than the Emerald domain. On `emerald-georisk.com`, `/` is the public coming-soon page. The Emerald portal is at `/portal/emerald`. Public pages use `public_site.py` and `static/public/`. Staff and client pages stay behind sign-in.
 
 ## Client portal (Stage 1)
 
@@ -17,7 +17,8 @@ The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071
 
 | Surface | URL |
 | --- | --- |
-| Emerald host | `https://emerald-georisk.com/` |
+| Public page | `https://emerald-georisk.com/` |
+| Emerald host | `https://emerald-georisk.com/portal/emerald` |
 | Path alias | `https://georiskglobal.com/portal/emerald` or `/emerald` |
 | Admin | `/portal/admin` or `/admin` |
 | Reports dispatch | `/admin/reports` or `/admin/dispatch` |
