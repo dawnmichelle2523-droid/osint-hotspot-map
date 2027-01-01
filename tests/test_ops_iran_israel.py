@@ -90,7 +90,7 @@ class IranIsraelCountryTest(unittest.TestCase):
         ops = (ROOT / "static/portal/ops.js").read_text()
         for source in (operations, ops):
             self.assertIn("iran: [[25.1, 44.1], [39.7, 63.3]]", source)
-            self.assertIn("israel: [[29.5, 34.25], [33.3, 35.85]]", source)
+            self.assertIn("israel: [[29.45, 34.15], [33.35, 35.90]]", source)
             self.assertIn('iran: "🇮🇷"', source)
             self.assertIn('israel: "🇮🇱"', source)
             self.assertIn('iran: ["ir"]', source)
@@ -99,6 +99,38 @@ class IranIsraelCountryTest(unittest.TestCase):
             self.assertIn('timeZone: "Asia/Jerusalem", label: "Jerusalem"', source)
         self.assertIn('ir: "iran"', ops)
         self.assertIn('il: "israel"', ops)
+        self.assertIn('iran: "ir"', operations)
+        self.assertIn('israel: "il"', operations)
+        self.assertIn('iran: "ir"', ops)
+        self.assertIn('israel: "il"', ops)
+
+    def test_israel_map_draws_gaza_and_west_bank_from_filed_ratings(self):
+        html = (ROOT / "static/portal/operations.html").read_text()
+        ops_html = (ROOT / "static/portal/ops.html").read_text()
+        script = (ROOT / "static/portal/israel-layers.js").read_text()
+        operations = (ROOT / "static/portal/operations.js").read_text()
+        ops = (ROOT / "static/portal/ops.js").read_text()
+        boundaries = (ROOT / "data/israel-layers/gaza-west-bank.geojson").read_text()
+        readme = (ROOT / "data/israel-layers/README.md").read_text()
+
+        self.assertIn("/static/portal/israel-layers.js", html)
+        self.assertIn("/static/portal/israel-layers.js", ops_html)
+        self.assertIn("EmeraldIsraelLayers.sync", operations)
+        self.assertIn("EmeraldIsraelLayers.sync", ops)
+        self.assertIn('areaData("israel").ratings', operations)
+        self.assertIn('areaData("israel").ratings', ops)
+        self.assertIn("#F5F7F5", script)
+        self.assertIn("#000000", script)
+        self.assertIn("#FF0000", script)
+        self.assertIn("geoBoundaries", script)
+        self.assertIn("geoBoundaries", readme)
+        self.assertIn("CC BY 4.0", readme)
+        self.assertIn('"name":"Gaza"', boundaries)
+        self.assertIn('"name":"West Bank"', boundaries)
+        self.assertIn("gauge-flag", ops)
+        self.assertIn("invalidateSize({ pan: false })", operations)
+        self.assertIn("invalidateSize({ pan: false })", ops)
+        self.assertNotIn(":", "Gaza and West Bank boundaries from geoBoundaries CC BY 4.0")
 
 
 if __name__ == "__main__":

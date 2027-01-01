@@ -23,7 +23,7 @@
     rwanda: [[-3.0, 28.7], [-1.0, 31.0]],
     ukraine: [[44.2, 22.1], [52.4, 40.3]],
     iran: [[25.1, 44.1], [39.7, 63.3]],
-    israel: [[29.5, 34.25], [33.3, 35.85]],
+    israel: [[29.45, 34.15], [33.35, 35.90]],
   };
   const RING = { LOW: 0.28, MEDIUM: 0.48, HIGH: 0.72, EXTREME: 0.92 };
   const RING_COLOUR = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
@@ -834,10 +834,10 @@
     if (state.maps[id] || typeof L === "undefined") return state.maps[id];
     const map = L.map(id, { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([24, 38], 4);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
+      maxZoom: 16, keepBuffer: 6, updateWhenIdle: false, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(map);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
+      maxZoom: 16, keepBuffer: 6, updateWhenIdle: false, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(map);
     map.verified = L.layerGroup().addTo(map);
     map.live = L.layerGroup().addTo(map);
@@ -851,10 +851,11 @@
     node.dataset.sizeWatch = "1";
     const refresh = function () {
       if (!map || !node.offsetWidth || !node.offsetHeight) return;
-      map.invalidateSize();
+      map.invalidateSize({ pan: false });
       if (id === "room-map-hormuz") return;
       const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
       map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
     };
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(refresh).observe(node);
@@ -981,13 +982,23 @@
     });
     const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
     const fit = function () {
-      map.invalidateSize();
+      map.invalidateSize({ pan: false });
       map.fitBounds(bounds, { padding: [18, 18], maxZoom: state.area === "all" ? 5 : 8 });
+      map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
     };
     fit();
     setTimeout(fit, 80);
     setTimeout(fit, 320);
+    setTimeout(fit, 700);
     if (window.EmeraldIraqLayers) window.EmeraldIraqLayers.sync(map, id, iraqSite() || state.area === "iraq");
+    window.EmeraldIsraelRatings = function () { return areaData("israel").ratings || []; };
+    if (window.EmeraldIsraelLayers) window.EmeraldIsraelLayers.sync(map, state.area === "israel");
+    const caption = $("map-caption");
+    if (caption) {
+      caption.textContent = state.area === "israel"
+        ? "Verified security incidents. Gaza and West Bank boundaries from geoBoundaries CC BY 4.0"
+        : "Verified security incidents";
+    }
   }
   function fillCategories() {
     const select = $("map-category");
@@ -1132,11 +1143,13 @@
     }
     if (state.section === "map") {
       const map = state.maps["room-map"];
-      if (map) [60, 240, 500].forEach(function (delay) {
+      if (map) [60, 240, 500, 900].forEach(function (delay) {
         setTimeout(function () {
-          map.invalidateSize();
+          map.invalidateSize({ pan: false });
           const bounds = AREA_BOUNDS[state.area === "all" ? "all" : state.area] || AREA_BOUNDS.all;
           map.fitBounds(bounds, { padding: [18, 18], maxZoom: 8 });
+          map.eachLayer(function (layer) { if (layer.redraw) layer.redraw(); });
+          if (window.EmeraldIsraelLayers) window.EmeraldIsraelLayers.sync(map, state.area === "israel");
         }, delay);
       });
     }
