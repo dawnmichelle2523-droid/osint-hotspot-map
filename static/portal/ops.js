@@ -540,6 +540,7 @@
       maxZoom: 16,
       attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(state.map);
+    L.control.scale({ imperial: false, position: "bottomleft" }).addTo(state.map);
     state.verifiedLayer = L.layerGroup().addTo(state.map);
     state.liveLayer = L.layerGroup().addTo(state.map);
     state.map.fitBounds(AREA_BOUNDS.all, { padding: [12, 12] });
@@ -809,6 +810,15 @@
     if (flash) flash.classList.toggle("hidden", home);
     if (journey) journey.classList.toggle("hidden", home);
     if (rings) rings.classList.toggle("hidden", home);
+    if (window.EmeraldCountryBrief) {
+      const data = areaData(state.area) || {};
+      window.EmeraldCountryBrief.render({
+        areaId: state.area,
+        name: data.name || state.area,
+        rating: data.rating || "",
+        data: data,
+      });
+    }
   }
 
   function homeTiles() {

@@ -423,6 +423,14 @@
     $("ring-level").style.color = "";
     $("ring-level").className = "lvl " + (rating || "NONE") + (rating === "EXTREME" ? " extreme" : "");
     renderCountryMasthead(rating);
+    if (window.EmeraldCountryBrief) {
+      window.EmeraldCountryBrief.render({
+        areaId: selectedArea(),
+        name: state.area === "all" ? "" : areaDisplayName(),
+        rating: rating,
+        data: data,
+      });
+    }
     $("ring-score").textContent = "";
     if ($("ring-score-line")) $("ring-score-line").textContent = data.score_note || "";
     if ($("ring-flag")) $("ring-flag").innerHTML = flagMarkup(selectedArea());
@@ -836,6 +844,7 @@
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
     }).addTo(map);
+    L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
     map.verified = L.layerGroup().addTo(map);
     map.live = L.layerGroup().addTo(map);
     state.maps[id] = map;

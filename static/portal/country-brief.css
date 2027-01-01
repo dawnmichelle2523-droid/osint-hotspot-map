@@ -1,0 +1,280 @@
+/* Emerald Night country dashboards, matching the approved daily brief. */
+body.country-brief,
+body.syria-site,
+body.iraq-site,
+body.ksa-site,
+body.middle-east-site,
+body.sudan-site,
+body.kenya-site {
+  background: #07140F;
+  color: #E9EFEA;
+  font-family: Inter, "Inter Fallback", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+body.country-brief .page,
+body.country-brief .ops-shell,
+body.syria-site .page,
+body.iraq-site .page,
+body.ksa-site .page,
+body.middle-east-site .page,
+body.sudan-site .page,
+body.kenya-site .page {
+  background: #07140F;
+  color: #E9EFEA;
+}
+body.country-brief h1,
+body.country-brief h2,
+body.country-brief h3,
+body.syria-site h1,
+body.syria-site h2,
+body.syria-site h3,
+body.iraq-site h1,
+body.iraq-site h2,
+body.iraq-site h3,
+body.ksa-site h1,
+body.ksa-site h2,
+body.ksa-site h3,
+body.middle-east-site h1,
+body.middle-east-site h2,
+body.middle-east-site h3,
+body.sudan-site h1,
+body.sudan-site h2,
+body.sudan-site h3,
+body.kenya-site h1,
+body.kenya-site h2,
+body.kenya-site h3 {
+  color: #FFFFFF;
+  font-family: Inter, "Inter Fallback", sans-serif;
+  font-weight: 700;
+}
+body.country-brief #country-masthead,
+body.country-brief #ops-country-masthead { display: none; }
+body.country-brief .card,
+body.country-brief .briefs-section,
+body.country-brief .governorates-section,
+body.country-brief .governorate-card,
+body.country-brief .governorate-view,
+body.country-brief .country-masthead,
+body.country-brief .governorate-card,
+body.syria-site .card,
+body.iraq-site .card,
+body.ksa-site .card,
+body.middle-east-site .card,
+body.sudan-site .card,
+body.kenya-site .card {
+  background: #10231B;
+  color: #E9EFEA;
+  border: 1px solid rgba(207, 232, 220, 0.16);
+  box-shadow: none;
+}
+body.country-brief .site-header,
+body.country-brief .ops-top,
+body.syria-site .site-header,
+body.iraq-site .site-header,
+body.ksa-site .site-header,
+body.middle-east-site .site-header,
+body.sudan-site .site-header,
+body.kenya-site .site-header {
+  background: #07140F;
+  color: #E9EFEA;
+  border-color: rgba(207, 232, 220, 0.16);
+}
+body.country-brief,
+body.country-brief p,
+body.country-brief li,
+body.country-brief span,
+body.country-brief strong,
+body.country-brief .item,
+body.country-brief .decide-now p,
+body.country-brief .brief-cover p {
+  color: #E9EFEA;
+}
+body.country-brief .briefs-section,
+body.country-brief .governorate-card,
+body.country-brief .governorates-section {
+  background: #10231B;
+  color: #E9EFEA;
+}
+body.country-brief .tab,
+body.country-brief .btn,
+body.country-brief .chip,
+body.country-brief .meta,
+body.country-brief .kicker,
+body.syria-site .tab,
+body.syria-site .btn,
+body.iraq-site .tab,
+body.ksa-site .tab,
+body.middle-east-site .tab,
+body.sudan-site .tab,
+body.kenya-site .tab {
+  color: #CFE8DC;
+}
+body.country-brief .kicker,
+body.syria-site .kicker,
+body.iraq-site .kicker,
+body.ksa-site .kicker,
+body.middle-east-site .kicker,
+body.sudan-site .kicker,
+body.kenya-site .kicker {
+  color: #8FB8C9;
+  letter-spacing: 0.04em;
+  font-size: 12px;
+}
+.brief-cover,
+.decide-now {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.brief-cover {
+  grid-template-columns: minmax(240px, 0.9fr) minmax(280px, 1.1fr);
+  background: #10231B;
+  border-radius: 18px;
+  padding: 16px;
+}
+.brief-cover .mapcard,
+.brief-cover #section-map {
+  margin: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.brief-cover .mapframe { min-height: 280px; height: 320px; }
+body.country-brief .mapcard,
+body.country-brief .mapcard .phead,
+body.country-brief .legend,
+body.country-brief .map-key,
+body.country-brief .map-shown {
+  background: #10231B;
+  color: #E9EFEA;
+}
+body.country-brief .mapcard .phead h3 { color: #FFFFFF; }
+.brief-cover-copy { display: grid; gap: 10px; align-content: start; }
+.brief-cover-id { display: flex; gap: 12px; align-items: center; }
+.brief-cover-id img { width: 54px; height: 36px; object-fit: cover; border-radius: 3px; }
+.brief-cover h2 { margin: 0; font-size: 32px; line-height: 1.15; }
+.brief-rating-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.brief-rating-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 22px;
+}
+.brief-rating-pill.LOW { background: #00B050; color: #04130d; }
+.brief-rating-pill.MEDIUM { background: #FFC000; color: #04130d; }
+.brief-rating-pill.HIGH { background: #FF0000; }
+.brief-rating-pill.EXTREME { background: #000000; outline: 2px solid #F5F7F5; }
+.brief-bars { display: inline-flex; align-items: flex-end; gap: 4px; height: 28px; }
+.brief-bars i { display: block; width: 7px; border-radius: 4px 4px 2px 2px; background: rgba(207, 232, 220, 0.22); }
+.brief-bars i:nth-child(1) { height: 10px; }
+.brief-bars i:nth-child(2) { height: 16px; }
+.brief-bars i:nth-child(3) { height: 22px; }
+.brief-bars i:nth-child(4) { height: 28px; }
+.brief-bars i.on { background: var(--bar); }
+.brief-bars.extreme i.on { outline: 1px solid #F5F7F5; }
+.brief-steady { color: #CFE8DC; margin: 0; }
+.movement-pill,
+body.country-brief .movement-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #E9EFEA;
+  color: #07140F;
+  font-weight: 700;
+}
+.brief-headlines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.brief-headlines li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; }
+.letter-pin,
+body.country-brief .letter-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: #07140F;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+body.country-brief .briefs-section .chip,
+body.country-brief .country-report-tabs .chip {
+  background: #10231B;
+  color: #E9EFEA;
+  border: 1px solid rgba(207, 232, 220, 0.28);
+}
+.decide-now { grid-template-columns: 1.2fr 0.8fr; }
+.decide-now .card { padding: 14px; border-radius: 16px; }
+.decide-now h3 { margin: 0 0 8px; font-size: 18px; }
+.decide-bottom { grid-column: 1 / -1; }
+.decide-bottom p, .decide-changed p, .decide-move p { margin: 0; font-size: 16px; color: #E9EFEA; }
+.decide-now .kicker, .brief-cover .kicker { color: #8FB8C9; }
+.change-line { display: flex; gap: 8px; align-items: baseline; }
+.change-arrow.up { color: #FF0000; }
+.change-arrow.down { color: #00B050; }
+.trigger-strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.trigger-chip {
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: rgba(207, 232, 220, 0.08);
+  color: #E9EFEA;
+  font-size: 13px;
+}
+.trigger-chip b { color: #8FB8C9; font-weight: 700; }
+.figure-rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.figure-ring {
+  background: #10231B;
+  border-radius: 16px;
+  padding: 12px;
+  text-align: center;
+}
+.figure-ring strong { display: block; color: #FFFFFF; font-size: 28px; }
+.figure-ring span { color: #8FB8C9; font-size: 13px; }
+.country-flag-inline { width: 22px; height: 15px; object-fit: cover; margin-right: 6px; vertical-align: -2px; }
+.mapframe, .governorate-map, #ops-map { position: relative; background: #0D2A20; }
+.map-north {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 500;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #10231B;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  pointer-events: none;
+}
+.ops-pin .pin-mark, .key-pin {
+  background: var(--pin, #F5F1E6);
+  border: 2px solid #07140F;
+  box-shadow: none;
+}
+.ops-pin.tone-cyan .pin-mark, .key-pin.tone-cyan { --pin: #00E5FF; background: #00E5FF; }
+.ops-pin.tone-magenta .pin-mark, .key-pin.tone-magenta { --pin: #FF2EC4; background: #FF2EC4; }
+.ops-pin.tone-violet .pin-mark, .key-pin.tone-violet { --pin: #A66BFF; background: #A66BFF; }
+.ops-pin.tone-blue .pin-mark, .key-pin.tone-blue { --pin: #2E8BFF; background: #2E8BFF; }
+.ops-pin.tone-sand .pin-mark, .key-pin.tone-sand { --pin: #FFB86B; background: #FFB86B; }
+.ops-pin.tone-ivory .pin-mark, .key-pin.tone-ivory { --pin: #F5F1E6; background: #F5F1E6; }
+.ops-pin.precision-town .pin-mark, .key-pin.precision-town {
+  box-shadow: 0 0 0 4px rgba(245, 241, 230, 0.35);
+}
+.ops-pin.precision-area .pin-mark, .key-pin.precision-area {
+  background: repeating-linear-gradient(45deg, var(--pin, #F5F1E6), var(--pin, #F5F1E6) 3px, #07140F 3px, #07140F 5px);
+}
+body.country-brief .risk-level.EXTREME,
+body.syria-site .risk-level.EXTREME,
+.brief-rating-pill.EXTREME { outline: 2px solid #F5F7F5; }
+@media (max-width: 800px) {
+  .brief-cover, .decide-now { grid-template-columns: 1fr; }
+  .brief-cover h2 { font-size: 28px; }
+}

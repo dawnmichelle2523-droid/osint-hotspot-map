@@ -1550,8 +1550,10 @@ class OpsRoomTests(unittest.TestCase):
         self.assertNotIn("headlineBlock.hidden = !headlines.length", ops)
         self.assertIn('button.classList.add("hidden")', room)
         self.assertIn("Daily brief not yet issued", room)
-        self.assertIn("Type not filed", pins)
-        self.assertIn("#94A3B8", pins)
+        self.assertIn("Other incidents", pins)
+        self.assertIn("#F5F1E6", pins)
+        self.assertIn("#00E5FF", pins)
+        self.assertIn("#FF2EC4", pins)
         script = """
 const fs = require('fs');
 const vm = require('vm');
@@ -1561,18 +1563,18 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync('static/portal/map-pins.js', 'utf8'), ctx);
 const pins = ctx.window.EmeraldMapPins;
 const rated = pins.legendHtml([{ kind: 'Armed attack', rating: 'HIGH' }, { kind: 'Strike', rating: 'LOW' }]);
-if (rated.includes('Incident type')) throw new Error('rated map kept the type row');
-if (!rated.includes('HIGH') || !rated.includes('LOW')) throw new Error('rated map missed ratings');
+if (!rated.includes('Incident type')) throw new Error('rated map missed the type row');
+if (!rated.includes('Armed attacks and clashes') || !rated.includes('Air, drone and missile strikes')) throw new Error('rated map missed incident colours');
+if (pins.itemColour({ kind: 'Armed attack', rating: 'HIGH' }) !== '#FF2EC4') throw new Error('attack pin used a rating colour');
 const mixed = pins.legendHtml([
-  { kind: 'Armed attack', rating: 'HIGH' },
-  { kind: 'Checkpoint search', rating: '' },
-  { kind: '', rating: '' },
+  { kind: 'Armed attack', rating: 'HIGH', location_precision: 'Exact' },
+  { kind: 'Checkpoint search', rating: '', location_precision: 'Town-level' },
+  { kind: '', rating: '', location_precision: 'Area-level' },
 ]);
-if (!mixed.includes('Incident type') || !mixed.includes('Checkpoint search') || !mixed.includes('Type not filed')) throw new Error('mixed key missed unrated types');
-if (mixed.includes('Armed attack')) throw new Error('mixed key listed a rated type');
-if (!mixed.includes('HIGH')) throw new Error('mixed key missed the drawn rating');
+if (!mixed.includes('Incident type') || !mixed.includes('Other incidents')) throw new Error('mixed key missed incident types');
+if (!mixed.includes('Town-level') || !mixed.includes('Area reference')) throw new Error('mixed key missed pin styles');
 pins.prepare([{ kind: 'Checkpoint search' }, { kind: 'Road closure' }]);
-if (pins.toneFor('Checkpoint search') === pins.toneFor('Road closure')) throw new Error('two types share a colour');
+if (pins.toneFor('Explosion') === pins.toneFor('Protest')) throw new Error('two types share a colour');
 const blank = pins.legendHtml([]);
 if (blank.includes('Incident type')) throw new Error('empty key showed a type heading');
 """
