@@ -49,6 +49,7 @@ LIBRARY_CHUNK_BYTES = 3 * 1024 * 1024
 LIBRARY_DOWNLOAD_RANGE_BYTES = 3 * 1024 * 1024
 LIBRARY_DOC_TYPES = (
     "daily",
+    "flash",
     "weekly",
     "monthly",
     "risk assessment",

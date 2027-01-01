@@ -63,7 +63,7 @@ for _item in GOVERNORATES:
         _ALIAS_ROWS.append((_alias.lower(), _item["id"]))
 _ALIAS_ROWS.sort(key=lambda row: len(row[0]), reverse=True)
 
-_REPORT_WORDS = {"daily", "weekly", "monthly", "brief", "briefs", "report", "reports", "assessment"}
+_REPORT_WORDS = {"daily", "flash", "weekly", "monthly", "brief", "briefs", "report", "reports", "assessment"}
 
 
 def _fold(value: object) -> str:

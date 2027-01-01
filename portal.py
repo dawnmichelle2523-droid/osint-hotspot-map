@@ -507,6 +507,7 @@ def _html(
         markup = markup.replace("Skip to operations room", "Skip to Saudi Arabia picture")
         markup = markup.replace(">Countries</button>", ">Saudi Arabia</button>", 1)
         markup = markup.replace(">Daily briefs</button>", ">Saudi Arabia Daily Brief</button>", 1)
+        markup = markup.replace(">Flash Reports</button>", ">Saudi Arabia Flash Reports</button>", 1)
         markup = markup.replace(">Weekly briefs</button>", ">Saudi Arabia Weekly Brief</button>", 1)
         markup = markup.replace(">Monthly briefs</button>", ">Saudi Arabia Monthly Brief</button>", 1)
         markup = markup.replace(
@@ -542,6 +543,7 @@ def _html(
         markup = markup.replace("Skip to operations room", "Skip to Iraq picture")
         markup = markup.replace(">Countries</button>", ">Iraq</button>", 1)
         markup = markup.replace(">Daily briefs</button>", ">Iraq Daily Brief</button>", 1)
+        markup = markup.replace(">Flash Reports</button>", ">Iraq Flash Reports</button>", 1)
         markup = markup.replace(">Weekly briefs</button>", ">Iraq Weekly Brief</button>", 1)
         markup = markup.replace(">Monthly briefs</button>", ">Iraq Monthly Brief</button>", 1)
         markup = markup.replace(
@@ -565,6 +567,7 @@ def _html(
         markup = markup.replace("Skip to operations room", "Skip to Sudan picture")
         markup = markup.replace(">Countries</button>", ">Sudan</button>", 1)
         markup = markup.replace(">Daily briefs</button>", ">Sudan Daily Brief</button>", 1)
+        markup = markup.replace(">Flash Reports</button>", ">Sudan Flash Reports</button>", 1)
         markup = markup.replace(">Weekly briefs</button>", ">Sudan Weekly Brief</button>", 1)
         markup = markup.replace(">Monthly briefs</button>", ">Sudan Monthly Brief</button>", 1)
         markup = markup.replace(
@@ -590,6 +593,7 @@ def _html(
         markup = markup.replace("Skip to operations room", "Skip to Kenya picture")
         markup = markup.replace(">Countries</button>", ">Kenya</button>", 1)
         markup = markup.replace(">Daily briefs</button>", ">Kenya Daily Brief</button>", 1)
+        markup = markup.replace(">Flash Reports</button>", ">Kenya Flash Reports</button>", 1)
         markup = markup.replace(">Weekly briefs</button>", ">Kenya Weekly Brief</button>", 1)
         markup = markup.replace(">Monthly briefs</button>", ">Kenya Monthly Brief</button>", 1)
         markup = markup.replace(

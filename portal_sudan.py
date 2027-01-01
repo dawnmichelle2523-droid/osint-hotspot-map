@@ -21,6 +21,7 @@ SUDAN_SITE_PREFIX = "/sudan"
 SUDAN_REGION_NAMES = ("Sudan",)
 REPORT_TABS = {
     "daily": "daily",
+    "flash": "flash",
     "weekly": "weekly",
     "monthly": "monthly",
     "tra": "risk assessment",

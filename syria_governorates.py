@@ -78,7 +78,7 @@ def match_governorate_in_text(value: object) -> str:
     return ""
 
 
-_REPORT_WORDS = {"daily", "weekly", "monthly", "brief", "briefs", "report", "reports", "assessment"}
+_REPORT_WORDS = {"daily", "flash", "weekly", "monthly", "brief", "briefs", "report", "reports", "assessment"}
 
 
 def _alias_spans(haystack: str, alias: str) -> list[tuple[int, int]]:

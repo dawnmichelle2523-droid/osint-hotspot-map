@@ -1050,15 +1050,18 @@
 
   const BRIEF_EMPTY = {
     daily: "No daily briefs have been issued yet.",
+    flash: "No flash reports issued",
     weekly: "No weekly briefs have been issued yet.",
     monthly: "No monthly briefs have been issued yet.",
     "risk assessment": "No country threat and risk assessment has been issued yet.",
   };
+  const FLASH_EMPTY_NOTE = "Flash reports are issued when an incident meets a defined trigger.";
 
   function briefType(value) {
     const text = String(value || "").trim().toLowerCase();
     const aliases = {
       daily: "daily", "daily brief": "daily",
+      flash: "flash", "flash report": "flash", "flash reports": "flash",
       weekly: "weekly", "weekly brief": "weekly",
       monthly: "monthly", "monthly brief": "monthly",
       "risk assessment": "risk assessment", "risk assessments": "risk assessment",
@@ -1094,12 +1097,14 @@
   function opsCountryReportTabLabel(kind) {
     if (state.area === "dez") {
       if (kind === "risk assessment") return "Deir ez-Zor Threat and Risk Assessment";
+      if (kind === "flash") return "Deir ez-Zor Flash Reports";
       if (kind === "weekly") return "Deir ez-Zor Weekly";
       if (kind === "monthly") return "Deir ez-Zor Monthly";
       return "Deir ez-Zor Daily";
     }
     const name = (areaData(state.area) && areaData(state.area).name) || state.area;
     if (kind === "risk assessment") return name + " Country Threat and Risk Assessment";
+    if (kind === "flash") return name + " Flash Reports";
     if (kind === "weekly") return name + " Weekly Brief";
     if (kind === "monthly") return name + " Monthly Brief";
     return name + " Daily Brief";
@@ -1126,7 +1131,8 @@
     const list = document.getElementById("ops-briefs-list");
     if (back) back.classList.toggle("hidden", !open);
     if (list) list.classList.toggle("hidden", !open);
-    if (!open || state.area !== "dez" || state.countryReport === "risk assessment") opsHideBriefMonthFilter("ops-dez-month-filter");
+    if (!open || state.area !== "dez" || state.countryReport === "risk assessment" || state.countryReport === "flash") opsHideBriefMonthFilter("ops-dez-month-filter");
+    if (!open || state.countryReport !== "flash") opsHideBriefMonthFilter("ops-flash-month-filter");
     if (!open || !list) return;
     if (!state.briefDocs) {
       list.innerHTML = "<p>Loading briefs.</p>";
@@ -1161,8 +1167,29 @@
       if (item.governorate || item.routed_governorate) return false;
       return briefRegion(item.region) === briefRegion(country);
     }).sort(function (a, b) {
+      if (kind === "flash") {
+        const byIssued = String(b.created_at || b.updated_at || "").localeCompare(String(a.created_at || a.updated_at || ""));
+        if (byIssued) return byIssued;
+      }
       return String(b.document_date || "").localeCompare(String(a.document_date || ""));
     });
+    if (kind === "flash") {
+      opsHideBriefMonthFilter("ops-dez-month-filter");
+      if (!docs.length) {
+        opsHideBriefMonthFilter("ops-flash-month-filter");
+        list.innerHTML = '<div class="empty flash-empty"><strong>No flash reports issued</strong><span>' + escapeHtml(FLASH_EMPTY_NOTE) + "</span></div>";
+        return;
+      }
+      opsRenderBriefMonthList(docs, {
+        scope: (state.area || "country") + "-flash",
+        kind: kind,
+        selectId: "ops-flash-month",
+        filterId: "ops-flash-month-filter",
+        list: list,
+        rowHtml: opsFlashRow,
+      });
+      return;
+    }
     if (state.area === "dez" && kind !== "risk assessment" && docs.length) {
       opsRenderBriefMonthList(docs, {
         scope: "dez",
@@ -1174,6 +1201,7 @@
       return;
     }
     opsHideBriefMonthFilter("ops-dez-month-filter");
+    opsHideBriefMonthFilter("ops-flash-month-filter");
     list.innerHTML = docs.length
       ? docs.map(opsBriefRow).join("")
       : "<p>" + escapeHtml(BRIEF_EMPTY[kind] || "None has been issued yet.") + "</p>";
@@ -1189,6 +1217,56 @@
         '<span class="briefs-icon" aria-hidden="true">PDF</span>' +
         "<strong>" + escapeHtml(item.title) + "</strong>" +
         "<span>" + escapeHtml(briefDate(item.document_date)) + "</span>" +
+      "</a>" +
+      '<a class="btn" href="' + downloadPath + '">Download</a>' +
+      "</article>";
+  }
+
+  function opsFlashIssueZone() {
+    if (state.area === "iraq") return { timeZone: "Asia/Baghdad", label: "Baghdad" };
+    if (state.area === "saudi" || state.area === "me") return { timeZone: "Asia/Riyadh", label: "Riyadh" };
+    if (state.area === "sudan") return { timeZone: "Africa/Khartoum", label: "Khartoum" };
+    if (state.area === "kenya") return { timeZone: "Africa/Nairobi", label: "Nairobi" };
+    if (state.area === "uganda") return { timeZone: "Africa/Kampala", label: "Kampala" };
+    if (state.area === "lebanon") return { timeZone: "Asia/Beirut", label: "Beirut" };
+    if (state.area === "cuba") return { timeZone: "America/Havana", label: "Havana" };
+    if (state.area === "mali") return { timeZone: "Africa/Bamako", label: "Bamako" };
+    return { timeZone: "Asia/Damascus", label: "Damascus" };
+  }
+
+  function opsFlashIssueTime(item) {
+    const zone = opsFlashIssueZone();
+    const raw = String((item && (item.created_at || item.updated_at)) || "");
+    const date = raw ? new Date(raw) : null;
+    if (!date || isNaN(date.getTime())) return briefDate(item && item.document_date);
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: zone.timeZone,
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+    const value = function (type) {
+      return ((parts.find(function (part) { return part.type === type; }) || {}).value) || "";
+    };
+    return value("day") + " " + value("month") + " " + value("year") + ", " + value("hour") + ":" + value("minute") + " " + zone.label;
+  }
+
+  function opsFlashRow(item) {
+    let openPath = "/admin/library/" + encodeURIComponent(item.id);
+    const from = state.governorate ? "syria/" + state.governorate : (state.area === "dez" ? "dez" : "");
+    if (from) openPath += "?from=" + encodeURIComponent(from);
+    const downloadPath = "/api/v1/library/" + encodeURIComponent(item.id) + "/file?download=1";
+    return '<article class="briefs-doc flash-doc">' +
+      '<a class="briefs-doc-open" href="' + openPath + '">' +
+        '<span class="flash-alert-badge" aria-hidden="true"><svg viewBox="0 0 16 16" width="18" height="18" focusable="false"><circle cx="8" cy="8" r="7" fill="#FF0000"></circle><path d="M8 4.1v4.8" stroke="#fff" stroke-width="1.7" stroke-linecap="round"></path><circle cx="8" cy="11.3" r="0.9" fill="#fff"></circle></svg></span>' +
+        '<span class="flash-doc-copy">' +
+          "<strong>" + escapeHtml(item.filename || item.title) + "</strong>" +
+          '<span class="flash-headline">' + escapeHtml(item.title || "") + "</span>" +
+          '<span class="briefs-doc-date">Issued - ' + escapeHtml(opsFlashIssueTime(item)) + "</span>" +
+        "</span>" +
       "</a>" +
       '<a class="btn" href="' + downloadPath + '">Download</a>' +
       "</article>";
@@ -1257,6 +1335,7 @@
     const select = document.getElementById(config.selectId);
     const options = opsBriefMonthOptions(documents);
     const month = opsChosenBriefMonth(documents, config.scope, config.kind);
+    const rowHtml = config.rowHtml || opsBriefRow;
     opsRememberBriefMonth(config.scope, config.kind, month);
     opsRememberBriefTab(config.scope, config.kind);
     if (filter && select && options.length) {
@@ -1268,13 +1347,13 @@
       select.onchange = function () {
         opsRememberBriefMonth(config.scope, config.kind, select.value || "all");
         const visible = select.value === "all" ? documents : documents.filter(function (item) { return opsBriefMonthKey(item) === select.value; });
-        config.list.innerHTML = visible.map(opsBriefRow).join("");
+        config.list.innerHTML = visible.map(rowHtml).join("");
       };
     } else if (filter) {
       filter.classList.add("hidden");
     }
     const visible = month === "all" ? documents : documents.filter(function (item) { return opsBriefMonthKey(item) === month; });
-    config.list.innerHTML = visible.length ? visible.map(opsBriefRow).join("") : "<p>No reports in this month.</p>";
+    config.list.innerHTML = visible.length ? visible.map(rowHtml).join("") : "<p>No reports in this month.</p>";
   }
 
   function opsGovernoratePins() {

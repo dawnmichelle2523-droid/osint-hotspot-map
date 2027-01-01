@@ -21,6 +21,7 @@ KENYA_SITE_PREFIX = "/kenya"
 KENYA_REGION_NAMES = ("Kenya",)
 REPORT_TABS = {
     "daily": "daily",
+    "flash": "flash",
     "weekly": "weekly",
     "monthly": "monthly",
     "tra": "risk assessment",
