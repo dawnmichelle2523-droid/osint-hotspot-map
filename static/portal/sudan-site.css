@@ -1,0 +1,141 @@
+/* Standalone Sudan site. Operations room, Syria, Middle East, and Saudi Arabia keep their own marks. */
+body.sudan-site .site-header .logo,
+body.sudan-site .site-header .logo-desktop,
+body.sudan-site.viewer-page header.topbar .logo {
+  height: 46px;
+  width: auto;
+  max-width: 260px;
+  object-fit: contain;
+}
+body.sudan-site.viewer-page header.topbar .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+body.sudan-site .logo-on-dark,
+body.sudan-site .site-brand-lockup .powered-by-dark { display: none; }
+body.sudan-site .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+}
+body.sudan-site .sudan-header-powered-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #54665e;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+body.sudan-site .sudan-header-powered-by img {
+  height: 18px;
+  width: auto;
+  max-width: min(128px, 42vw);
+  object-fit: contain;
+}
+body.sudan-site .briefs-doc-open {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+body.sudan-site .briefs-doc-open strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.sudan-site .briefs-doc-date {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+body.sudan-signin .login-card img.light-logo {
+  width: min(280px, 78%);
+  height: auto;
+}
+body.sudan-site .country-nav,
+body.sudan-site #home-screen,
+body.sudan-site #back-to-countries,
+body.sudan-site #client-switcher-wrap,
+body.sudan-site [data-view="clients"],
+body.sudan-site [data-view="hormuz"],
+body.sudan-site [data-view="proposals"],
+body.sudan-site [data-view="journey"],
+body.sudan-site [data-view="request"],
+body.sudan-site [data-view="commercial"],
+body.sudan-site [data-view="risk"],
+body.sudan-site #view-clients,
+body.sudan-site #view-hormuz,
+body.sudan-site #view-proposals,
+body.sudan-site #view-journey,
+body.sudan-site #view-request,
+body.sudan-site #view-commercial,
+body.sudan-site #admin-ops-link {
+  display: none !important;
+}
+body.sudan-site #operations-room-link:not([hidden]) {
+  display: inline-flex;
+}
+body.sudan-site #governorate-tra-tab:not(.hidden) {
+  display: inline-flex;
+}
+body.sudan-site #governorate-grid.governorate-grid {
+  display: block;
+}
+body.sudan-site .governorate-group {
+  margin: 0 0 18px;
+}
+body.sudan-site .governorate-group h3 {
+  margin: 0 0 10px;
+  font-family: "Playfair Display", "Playfair Fallback", Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  color: #0f3d2e;
+}
+body.sudan-site .governorate-group .governorate-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.sudan-powered-by {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  padding: 10px 8px 4px;
+  color: #54665e;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.sudan-powered-by img {
+  height: 28px;
+  width: auto;
+  max-width: min(180px, 58vw);
+  object-fit: contain;
+}
+.sudan-powered-by .powered-by-dark { display: none; }
+body.sudan-signin .sudan-powered-by {
+  margin: 8px auto 14px;
+}
+body.sudan-signin .sudan-powered-by img { height: 24px; }
+body.sudan-site .sudan-powered-by { margin-bottom: 72px; }
+@media (max-width: 860px) {
+  body.sudan-site .sudan-powered-by { margin-bottom: 88px; }
+  body.sudan-site .site-header .logo-desktop {
+    height: 36px;
+    max-width: 200px;
+  }
+  body.sudan-site.viewer-page header.topbar .logo {
+    height: 36px;
+    max-width: 200px;
+  }
+  body.sudan-site .governorate-group .governorate-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
