@@ -318,16 +318,43 @@
     }).map(function (item) {
       const rating = tileRating(area, item.id, opts.dezRating);
       const incidents = listedIncidents(item.id, area, pins, events);
-      return tileHtml(item, rating, tileCount(item.id, incidents), periodFor(area, item.id));
+      return tileHtml(item, rating, tileCount(item.id, incidents), periodFor(area, item.id), incidents);
     }).join("");
   }
 
-  function tileHtml(item, rating, count, period) {
+  function projectPoint(view, lat, lng) {
+    if (!view || lat == null || lng == null || lat === "" || lng === "") return null;
+    const x = Number(view.offsetX) + (Number(lng) - Number(view.minLng)) * Number(view.scale);
+    const y = Number(view.offsetY) + (Number(view.maxLat) - Number(lat)) * Number(view.scale);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return [x, y];
+  }
+
+  function tileMapHtml(item, tone, incidents) {
+    if (!item || !item.view) {
+      return '<svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="160" height="120" fill="#071A14"/><path d="' + item.path + '" fill="' + tone.fill + '" stroke="' + tone.stroke + '" stroke-width="2.2"/></svg>';
+    }
+    const neighbours = (item.neighbours || []).map(function (path) {
+      return '<path d="' + path + '" fill="none" stroke="rgba(110,231,183,.28)" stroke-width="1"/>';
+    }).join("");
+    const dots = (incidents || []).map(function (incident) {
+      const point = projectPoint(item.view, incident && incident.lat, incident && incident.lng);
+      if (!point || point[0] < 0 || point[0] > 160 || point[1] < 0 || point[1] > 120) return "";
+      return '<circle cx="' + point[0].toFixed(1) + '" cy="' + point[1].toFixed(1) + '" r="2.2" fill="#F6F3EC" stroke="#071A14" stroke-width="0.8"/>';
+    }).join("");
+    return '<svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="160" height="120" fill="#071A14"/>' +
+      neighbours +
+      '<path d="' + item.path + '" fill="' + tone.fill + '" stroke="' + tone.stroke + '" stroke-width="2.2"/>' +
+      dots +
+      "</svg>";
+  }
+
+  function tileHtml(item, rating, count, period, incidents) {
     const tone = outlineStyle(rating);
     const countLine = count == null ? "" : (count === 1 ? "1 incident" : count + " incidents");
     const periodLine = count == null ? "" : String(period || "").trim();
     return '<button type="button" class="governorate-tile" data-governorate="' + item.id + '" aria-label="Open ' + item.name + (rating ? ", " + rating : "") + '">' +
-      '<span class="governorate-media"><svg viewBox="0 0 160 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="160" height="120" fill="#071A14"/><path d="' + item.path + '" fill="' + tone.fill + '" stroke="' + tone.stroke + '" stroke-width="2.2"/></svg></span>' +
+      '<span class="governorate-media">' + tileMapHtml(item, tone, incidents) + "</span>" +
       '<span class="cname">' + item.name + "</span>" +
       '<span class="governorate-meta">' +
         (rating ? '<span class="risk-level ' + rating + '">' + rating + "</span>" : '<span class="risk-level is-empty" aria-hidden="true"></span>') +

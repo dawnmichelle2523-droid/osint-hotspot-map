@@ -140,6 +140,14 @@ class KsaSiteTests(unittest.TestCase):
         self.assertEqual(len(saudi_regions.ORDER), 13)
         self.assertEqual(saudi_regions.normalize_region("Eastern Region"), "eastern-province")
         self.assertEqual(saudi_regions.normalize_region("Mecca"), "makkah")
+        tiles = Path("static/portal/saudi-regions.js").read_text(encoding="utf-8")
+        self.assertEqual(tiles.count('"neighbours"'), 13)
+        self.assertEqual(tiles.count('"view"'), 13)
+        syria = Path("static/portal/syria-governorates.js").read_text(encoding="utf-8")
+        self.assertNotIn('"neighbours"', syria)
+        ui = Path("static/portal/governorates-ui.js").read_text(encoding="utf-8")
+        self.assertIn('if (!item || !item.view)', ui)
+        self.assertIn('stroke-width="2.2"', ui)
 
     def test_saudi_arabia_alias_redirects_to_ksa(self):
         alias = self.client.get("/saudi-arabia", follow_redirects=False)
