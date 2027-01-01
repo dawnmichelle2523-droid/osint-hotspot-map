@@ -1,0 +1,34 @@
+{
+  "title": "FCDO Iraq travel advice zones",
+  "source": "https://www.gov.uk/foreign-travel-advice/iraq",
+  "map_pdf": "https://assets.publishing.service.gov.uk/media/6a3502166422bec01b1177fc/FCDO__TA__048_-_Iraq_Travel_Advice_Ed12.pdf",
+  "licence": "Open Government Licence v3.0",
+  "attribution": "Contains FCDO travel advice, Open Government Licence v3.0",
+  "as_of": "2026-12-22",
+  "still_current_at": "2027-01-01",
+  "method": "Polygons follow the written FCDO advice current on 1 January 2027, checked against the June 2026 FCDO briefing map. Governorate and district shapes come from COD-AB. Border strips are 5 km buffers. Highway 34 and Highway 2 are 3 km schematic corridors. Ramadi city, Baqubah district, Sadr City (Al-Thawra) and Jurf al-Sakr are cut out or added as described.",
+  "against_all_travel": [
+    "Anbar west of Ramadi city, using western districts and the western part of Al-Ramadi district",
+    "Diyala except Baquba district",
+    "Kirkuk, Nineveh and Salah al-Din governorates",
+    "Jurf al-Sakr town, Babil",
+    "Sadr City, mapped as Al-Thawra district, Baghdad",
+    "Within 5 km of the Iran border in Wasit, Maysan and Basra",
+    "Within 5 km of the Saudi Arabia and Kuwait borders"
+  ],
+  "against_all_but_essential": [
+    "Remainder of Muthanna, Anbar, Basra, Maysan, Najaf and Wasit",
+    "Qadisiyyah, Dhi Qar, Karbala",
+    "Babil except Jurf al-Sakr",
+    "Baghdad except Sadr City",
+    "Baquba district",
+    "Kurdistan Region - Duhok, Erbil, Sulaymaniyah, including Halabja district",
+    "Highway 34 Baghdad-Baqubah and Highway 2 Baqubah-Erbil corridors"
+  ],
+  "caveats": [
+    "These polygons are a maintainable digitisation for briefing maps, not an official FCDO GIS product.",
+    "Baqubah is represented by Baquba district, which is larger than the city.",
+    "Ramadi city is an 8 km cut-out around the city centre.",
+    "The June 2026 map and the 22 December 2026 written advice should be re-checked when FCDO updates Iraq."
+  ]
+}
