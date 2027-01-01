@@ -1,0 +1,93 @@
+/* Iraq map overlay layers. Ivory and emerald panel over the dark live map. */
+.iraq-layer-panel {
+  position: static;
+  width: auto;
+  margin-top: 8px;
+  background: #f6f3ec;
+  color: #0b3b2d;
+  border: 1px solid rgba(11, 59, 45, 0.18);
+  border-radius: 4px;
+  box-shadow: none;
+  font: 13px/1.4 Inter, "Inter Fallback", Arial, sans-serif;
+}
+.iraq-layer-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  background: #0b3b2d;
+  color: #f6f3ec;
+  font: 600 13px/1.2 Inter, "Inter Fallback", Arial, sans-serif;
+  cursor: pointer;
+}
+.iraq-layer-toggle span { letter-spacing: 0.02em; }
+.iraq-layer-body { padding: 10px 12px 12px; }
+.iraq-layer-panel.is-collapsed .iraq-layer-body { display: none; }
+.iraq-layer-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 12px; margin: 0; padding: 0; list-style: none; }
+.iraq-layer-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.iraq-layer-list input { margin-top: 2px; accent-color: #0b5a41; }
+.iraq-layer-sub { margin: 2px 0 0 24px; }
+.iraq-layer-legend { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(11, 59, 45, 0.12); }
+.iraq-layer-legend h4 {
+  margin: 0 0 6px;
+  font: 600 12px/1.2 Inter, "Inter Fallback", Arial, sans-serif;
+  color: #0b3b2d;
+}
+.iraq-layer-legend p,
+.iraq-layer-note { margin: 6px 0 0; color: #54665e; font-size: 12px; }
+.iraq-legend-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.iraq-swatch {
+  width: 18px;
+  height: 12px;
+  border: 1px solid rgba(11, 59, 45, 0.35);
+  flex: none;
+}
+.iraq-swatch.base { background: rgba(11, 90, 65, 0.18); border-color: #0b5a41; }
+.iraq-swatch.district { background: transparent; border-style: dashed; border-color: #0b5a41; }
+.iraq-swatch.fcdo-all {
+  background: repeating-linear-gradient(-45deg, #FF0000, #FF0000 2px, rgba(255, 0, 0, 0.15) 2px, rgba(255, 0, 0, 0.15) 5px);
+}
+.iraq-swatch.fcdo-essential {
+  background: repeating-linear-gradient(-45deg, #FFC000, #FFC000 2px, rgba(255, 192, 0, 0.18) 2px, rgba(255, 192, 0, 0.18) 5px);
+}
+.iraq-swatch.incident { width: 10px; height: 10px; border-radius: 50%; background: #f6f3ec; border-color: #0b3b2d; }
+.iraq-swatch.energy { width: 10px; height: 10px; border-radius: 2px; background: #7dd3c0; border-color: #0b3b2d; }
+.iraq-swatch.pipeline { height: 0; border: 0; border-top: 3px solid #7dd3c0; background: none; }
+.iraq-swatch.article {
+  background: repeating-linear-gradient(-45deg, #c4a35a, #c4a35a 2px, rgba(196, 163, 90, 0.2) 2px, rgba(196, 163, 90, 0.2) 5px);
+  border: 1px dashed #8a6a2f;
+}
+.iraq-energy-marker {
+  background: transparent;
+  border: 0;
+}
+.iraq-energy-marker span {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #7dd3c0;
+  border: 1px solid #0b3b2d;
+}
+.iraq-map-label {
+  background: rgba(7, 26, 20, 0.78);
+  color: #f6f3ec;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
+  font: 600 11px/1.2 Inter, Arial, sans-serif;
+  padding: 1px 4px;
+}
+.iraq-map-label:before { display: none; }
+@media (max-width: 720px) {
+  .iraq-layer-list { grid-template-columns: 1fr; }
+  .iraq-layer-toggle { min-width: 84px; }
+}
