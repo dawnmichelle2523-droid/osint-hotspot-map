@@ -1215,6 +1215,47 @@ def _clean_tickers(raw: object) -> dict[str, Any]:
     return cleaned
 
 
+LIVE_TICKER_MAX_AGE = timedelta(days=7)
+
+
+def _ticker_title_key(value: object) -> str:
+    return " ".join(str(value or "").lower().split())
+
+
+def _live_item_stamp(value: object) -> datetime | None:
+    parsed = portal_ops.parse_stamp(value)
+    if parsed is not None:
+        return parsed
+    text = " ".join(str(value or "").split())
+    if not text:
+        return None
+    try:
+        from email.utils import parsedate_to_datetime
+        moment = parsedate_to_datetime(text)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
+def _live_ticker_item_allowed(item: dict[str, Any], area_id: str, desk_titles: set[str], now: datetime) -> bool:
+    title_key = _ticker_title_key(item.get("title"))
+    if title_key and title_key in desk_titles:
+        return False
+    stamp = _live_item_stamp(item.get("timestamp"))
+    if stamp is not None and now - stamp > LIVE_TICKER_MAX_AGE:
+        return False
+    lat, lng = item.get("lat"), item.get("lng")
+    try:
+        point = (float(lat), float(lng)) if lat is not None and lng is not None else None
+    except (TypeError, ValueError):
+        point = None
+    if area_id not in portal_ops.REGIONAL_TICKER_AREAS and not portal_ops.area_coordinates_ok(area_id, point):
+        return False
+    return True
+
+
 def _sanitize_live(live: dict[str, Any]) -> dict[str, Any]:
     events = []
     operational = []
@@ -1322,12 +1363,22 @@ def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> di
         for item in (live.get("operational") or [])
         if isinstance(item, dict)
     }
+    ticker_now = datetime.now(timezone.utc)
     for area_id, area in areas.items():
         if not isinstance(area, dict):
             continue
         tickers = _clean_tickers(area.get("tickers"))
+        desk_titles = {
+            _ticker_title_key(existing.get("title"))
+            for block in tickers.values()
+            if isinstance(block, dict)
+            for existing in (block.get("items") or [])
+            if isinstance(existing, dict) and existing.get("title")
+        }
         for item in live.get("operational") or []:
             if area_id not in ticker_areas_by_item.get(id(item), []):
+                continue
+            if not _live_ticker_item_allowed(item, area_id, desk_titles, ticker_now):
                 continue
             section = item.get("section") or ""
             if section not in tickers:

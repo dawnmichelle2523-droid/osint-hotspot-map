@@ -116,6 +116,47 @@ _PLACES = [
     (("new orleans",), 29.9511, -90.0715, "United States", "New Orleans"),
     (("anchorage",), 61.2181, -149.9003, "United States", "Anchorage"),
     (("honolulu",), 21.3069, -157.8583, "United States", "Honolulu"),
+    (("michigan",), 44.3148, -85.6024, "United States", "Michigan"),
+    (("ohio",), 40.4173, -82.9071, "United States", "Ohio"),
+    (("pennsylvania",), 41.2033, -77.1945, "United States", "Pennsylvania"),
+    (("illinois",), 40.6331, -89.3985, "United States", "Illinois"),
+    (("arizona",), 34.0489, -111.0937, "United States", "Arizona"),
+    (("colorado",), 39.5501, -105.7821, "United States", "Colorado"),
+    (("oregon",), 43.8041, -120.5542, "United States", "Oregon"),
+    (("washington state",), 47.7511, -120.7401, "United States", "Washington"),
+    (("minnesota",), 46.7296, -94.6859, "United States", "Minnesota"),
+    (("wisconsin",), 43.7844, -88.7879, "United States", "Wisconsin"),
+    (("missouri",), 38.4561, -92.2884, "United States", "Missouri"),
+    (("tennessee",), 35.5175, -86.5804, "United States", "Tennessee"),
+    (("indiana",), 40.2672, -86.1349, "United States", "Indiana"),
+    (("massachusetts",), 42.4072, -71.3824, "United States", "Massachusetts"),
+    (("maryland",), 39.0458, -76.6413, "United States", "Maryland"),
+    (("virginia",), 37.4316, -78.6569, "United States", "Virginia"),
+    (("north carolina",), 35.7596, -79.0193, "United States", "North Carolina"),
+    (("south carolina",), 33.8361, -81.1637, "United States", "South Carolina"),
+    (("alabama",), 32.3182, -86.9023, "United States", "Alabama"),
+    (("louisiana",), 30.9843, -91.9623, "United States", "Louisiana"),
+    (("kentucky",), 37.8393, -84.2700, "United States", "Kentucky"),
+    (("oklahoma",), 35.0078, -97.0929, "United States", "Oklahoma"),
+    (("iowa",), 41.8780, -93.0977, "United States", "Iowa"),
+    (("kansas",), 39.0119, -98.4842, "United States", "Kansas"),
+    (("arkansas",), 35.2010, -91.8318, "United States", "Arkansas"),
+    (("mississippi",), 32.3547, -89.3985, "United States", "Mississippi"),
+    (("utah",), 39.3210, -111.0937, "United States", "Utah"),
+    (("nevada",), 38.8026, -116.4194, "United States", "Nevada"),
+    (("new mexico",), 34.5199, -105.8701, "United States", "New Mexico"),
+    (("nebraska",), 41.4925, -99.9018, "United States", "Nebraska"),
+    (("idaho",), 44.0682, -114.7420, "United States", "Idaho"),
+    (("montana",), 46.8797, -110.3626, "United States", "Montana"),
+    (("wyoming",), 43.0760, -107.2903, "United States", "Wyoming"),
+    (("maine",), 45.2538, -69.4455, "United States", "Maine"),
+    (("new hampshire",), 43.1939, -71.5724, "United States", "New Hampshire"),
+    (("vermont",), 44.5588, -72.5778, "United States", "Vermont"),
+    (("connecticut",), 41.6032, -73.0877, "United States", "Connecticut"),
+    (("rhode island",), 41.5801, -71.4774, "United States", "Rhode Island"),
+    (("new jersey",), 40.0583, -74.4057, "United States", "New Jersey"),
+    (("delaware",), 38.9108, -75.5277, "United States", "Delaware"),
+    (("west virginia",), 38.5976, -80.4549, "United States", "West Virginia"),
     (("toronto",), 43.6532, -79.3832, "Canada", "Toronto"),
     (("vancouver",), 49.2827, -123.1207, "Canada", "Vancouver"),
     (("montreal",), 45.5017, -73.5673, "Canada", "Montreal"),
@@ -507,6 +548,40 @@ def translate_text(text: object, live: bool = True, ingest: bool = False) -> str
     return raw
 
 
+US_STATE_NAMES = (
+    "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut",
+    "delaware", "florida", "hawaii", "idaho", "illinois", "indiana", "iowa",
+    "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan",
+    "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire",
+    "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio",
+    "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota",
+    "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia",
+    "wisconsin", "wyoming", "district of columbia",
+)
+US_COUNTRY_TOKENS = ("united states", "u.s.a.", "u.s.", "usa")
+
+
+def _named_us_state(text: str) -> str:
+    lowered = f" {text.lower()} "
+    best = ""
+    for name in US_STATE_NAMES:
+        if re.search(r"(?<![a-z])" + re.escape(name) + r"(?![a-z])", lowered) and len(name) > len(best):
+            best = name
+    return best
+
+
+def _country_named_in_text(text: str, country: str) -> bool:
+    if not country:
+        return False
+    lowered = f" {text.lower()} "
+    names = {country.lower()}
+    if country == "United States":
+        names.update(US_COUNTRY_TOKENS)
+    if country == "United Kingdom":
+        names.update({"uk", "u.k.", "britain"})
+    return any(re.search(r"(?<![a-z])" + re.escape(name) + r"(?![a-z])", lowered) for name in names if len(name) >= 2)
+
+
 def geolocate(title: object = "", summary: object = "", country: object = "", lat=None, lng=None, salt: object = "") -> dict:
     """Prefer feed coordinates, then a named place, then a country centroid."""
     text = f"{title or ''} {summary or ''} {country or ''}"
@@ -514,6 +589,23 @@ def geolocate(title: object = "", summary: object = "", country: object = "", la
     declared = _clean_country(country)
     place = _match_place(text, declared)
     named_country = declared or _match_country(text)
+    us_state = _named_us_state(f"{title or ''} {summary or ''}")
+    explicit_country = _match_country(f"{title or ''} {summary or ''}")
+    # A named US state or country beats a bare foreign place name such as Odessa in Michigan.
+    if place and place[3] != "United States" and (us_state or explicit_country == "United States"):
+        if not _country_named_in_text(f"{title or ''} {summary or ''}", place[3]):
+            place = None
+            named_country = "United States"
+    # A US-only feed keeps the United States unless the item names another country.
+    if declared == "United States" and place and place[3] != "United States":
+        if not _country_named_in_text(f"{title or ''} {summary or ''}", place[3]):
+            place = None
+            named_country = "United States"
+    if us_state and (not place or place[3] != "United States"):
+        state_place = _match_place(us_state, "United States")
+        if state_place:
+            place = state_place
+            named_country = "United States"
     lowered = f" {text.lower()} "
     kenya_named = " kenya " in lowered or " kenyan " in lowered
     neighbour_named = any(token in lowered for token in (" somalia ", " somali ", " ethiopia ", " ethiopian ", " uganda ", " ugandan "))
@@ -521,10 +613,13 @@ def geolocate(title: object = "", summary: object = "", country: object = "", la
         place = None
     if feed_point:
         same_country = place and (not declared or place[3] == declared)
+        kept_country = (place[3] if same_country else "") or declared or (place[3] if place else "") or named_country
+        if declared == "United States" and kept_country != "United States" and not _country_named_in_text(f"{title or ''} {summary or ''}", kept_country):
+            kept_country = "United States"
         return {
             "lat": feed_point[0],
             "lng": feed_point[1],
-            "country": (place[3] if same_country else "") or declared or (place[3] if place else "") or named_country,
+            "country": kept_country,
             "area": (place[4] if same_country else "") or declared or "",
             "geo_precision": "Exact",
         }
@@ -544,7 +639,7 @@ def geolocate(title: object = "", summary: object = "", country: object = "", la
             "lat": jittered[0],
             "lng": jittered[1],
             "country": base[2],
-            "area": base[2],
+            "area": us_state.title() if us_state and base[2] == "United States" else base[2],
             "geo_precision": "Country",
         }
     return {"lat": None, "lng": None, "country": named_country, "area": "", "geo_precision": ""}

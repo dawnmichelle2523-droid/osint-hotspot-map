@@ -717,6 +717,27 @@ UK_PAGE_ALERT = {
     "avoid_all_travel_to_parts": 3,
     "avoid_all_but_essential_travel_to_parts": 2,
 }
+UK_PAGE_WORDING = {
+    "avoid_all_travel_to_whole_country": "advises against all travel",
+    "avoid_all_but_essential_travel_to_whole_country": "advises against all but essential travel",
+    "avoid_all_travel_to_parts": "advises against all travel to parts of the country",
+    "avoid_all_but_essential_travel_to_parts": "advises against all but essential travel to parts of the country",
+}
+
+
+def uk_fcdo_wording(alerts) -> str:
+    """Return FCDO's own advice wording. Do not invent a Level number."""
+    if not isinstance(alerts, list) or not alerts:
+        return ""
+    ranked = []
+    for item in alerts:
+        key = str(item)
+        if key in UK_PAGE_WORDING:
+            ranked.append((UK_PAGE_ALERT.get(key, 0), UK_PAGE_WORDING[key]))
+    if not ranked:
+        return ""
+    ranked.sort(key=lambda row: row[0], reverse=True)
+    return ranked[0][1]
 
 
 def uk_page_level(alerts) -> int:
@@ -726,7 +747,7 @@ def uk_page_level(alerts) -> int:
 
 
 def _uk_watched(feed: dict) -> list[dict]:
-    """Level 3/4 pages for the countries most often advised against. Failures are skipped."""
+    """FCDO advice pages for the countries most often advised against. Failures are skipped."""
     def one(slug: str):
         try:
             payload = _loads(_get(
@@ -739,17 +760,22 @@ def _uk_watched(feed: dict) -> list[dict]:
         if not isinstance(payload, dict):
             return None
         details = payload.get("details") or {}
-        level = uk_page_level(details.get("alert_status"))
-        if level < 3:
+        alerts = details.get("alert_status")
+        level = uk_page_level(alerts)
+        wording = uk_fcdo_wording(alerts)
+        if level < 3 or not wording:
             return None
         country = str((details.get("country") or {}).get("name") or slug.replace("-", " ").title())
         point = _centroid_name(country)
         if point is None:
             return None
         lat, lng = _jitter(point[0], point[1], "uk-" + slug)
-        label = "Level 4 — Advise against all travel" if level >= 4 else "Level 3 — Advise against all but essential travel"
+        label = "FCDO " + wording
+        summary = _strip(payload.get("description") or "") or label
+        if "fcdo" not in summary.lower():
+            summary = "FCDO " + summary
         return _event(
-            feed, f"{country}: {label}", _strip(payload.get("description") or label), lat, lng,
+            feed, f"FCDO {country} travel advice, {wording}", summary, lat, lng,
             country=country, severity="high" if level >= 4 else "medium",
             timestamp=payload.get("public_updated_at") or "",
             source=str(payload.get("web_url") or "https://www.gov.uk/foreign-travel-advice/" + slug),
@@ -765,15 +791,31 @@ def _uk_watched(feed: dict) -> list[dict]:
 
 
 def parse_uk_atom(feed: dict, content: bytes) -> list[dict]:
-    rows = []
+    found = []
     for entry in _entries(content)[:30]:
         title = _strip(entry.get("title"))
         country = re.sub(r"\s+travel advice.*$", "", title, flags=re.I).strip() or title
         summary = _strip(entry.get("summary") or entry.get("description") or title)
-        link = entry.get("link") or ""
-        updated = entry.get("updated") or entry.get("published") or ""
-        rows.append((country, summary + " " + title, link, updated))
-    return _advisory_events(feed, rows)
+        text = (summary + " " + title).strip()
+        if not text:
+            continue
+        point = _centroid_name(country)
+        if point is None:
+            continue
+        lat, lng = _jitter(point[0], point[1], country + feed["id"])
+        wording = summary or title
+        if "fcdo" not in wording.lower():
+            wording = "FCDO " + wording
+        found.append(_event(
+            feed, f"FCDO {country} travel advice", wording, lat, lng,
+            country=country, severity="medium",
+            timestamp=entry.get("updated") or entry.get("published") or "",
+            source=entry.get("link") or feed.get("url"),
+            id=country + ":" + feed["id"],
+        ))
+        if len(found) >= 40:
+            break
+    return found
 
 
 def parse_us_rss(feed: dict, content: bytes) -> list[dict]:

@@ -183,9 +183,9 @@ class OpsCountryFixTests(unittest.TestCase):
             "ok": True,
             "events": [],
             "operational": [
-                {**kenya_item, "section": "health", "source_name": "Africa CDC", "source_url": "https://example.test/kenya", "timestamp": "2026-12-23T08:00:00Z"},
-                {**drc_item, "section": "health", "source_name": "Africa CDC", "source_url": "https://example.test/drc", "timestamp": "2026-12-21T08:00:00Z"},
-                {**syria_item, "section": "weather", "source_name": "Example weather", "source_url": "https://example.test/syria", "timestamp": "2026-12-28T08:00:00Z"},
+                {**kenya_item, "section": "health", "source_name": "Africa CDC", "source_url": "https://example.test/kenya", "timestamp": "2026-12-30T08:00:00Z"},
+                {**drc_item, "section": "health", "source_name": "Africa CDC", "source_url": "https://example.test/drc", "timestamp": "2026-12-30T08:00:00Z"},
+                {**syria_item, "section": "weather", "source_name": "Example weather", "source_url": "https://example.test/syria", "timestamp": "2026-12-30T08:00:00Z"},
             ],
             "last_polled_at": "2027-01-01T12:00:00Z",
         }

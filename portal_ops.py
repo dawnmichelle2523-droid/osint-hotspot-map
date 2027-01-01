@@ -1297,10 +1297,33 @@ NEW_COUNTRY_BOUNDS = {
 }
 
 
+AREA_COUNTRY_BOUNDS = {
+    "syria": (32.2, 37.4, 35.5, 42.4),
+    "dez": (34.4, 36.0, 39.6, 41.3),
+    "iraq": (29.0, 37.4, 38.7, 48.8),
+    "sudan": (8.5, 22.2, 21.8, 38.6),
+    "mali": (4.1, 25.0, -8.8, 4.3),
+    "saudi": (16.3, 32.2, 34.5, 55.7),
+    "cuba": (19.5, 23.5, -85.2, -73.8),
+    "lebanon": (33.05, 34.70, 35.05, 36.65),
+    "uganda": (-1.50, 4.30, 29.50, 35.10),
+    "kenya": (-4.8, 5.6, 33.8, 41.95),
+    **NEW_COUNTRY_BOUNDS,
+}
+
+
 def new_country_coordinates_ok(area_id: str, point: tuple[float, float] | None) -> bool:
     if point is None or area_id not in NEW_COUNTRY_BOUNDS:
         return True
     south, north, west, east = NEW_COUNTRY_BOUNDS[area_id]
+    lat, lng = point
+    return south <= lat <= north and west <= lng <= east
+
+
+def area_coordinates_ok(area_id: str, point: tuple[float, float] | None) -> bool:
+    if point is None or area_id not in AREA_COUNTRY_BOUNDS:
+        return True
+    south, north, west, east = AREA_COUNTRY_BOUNDS[area_id]
     lat, lng = point
     return south <= lat <= north and west <= lng <= east
 
