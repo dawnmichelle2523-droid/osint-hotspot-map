@@ -29,7 +29,8 @@ class UkraineCountryTest(unittest.TestCase):
         self.assertTrue(portal_ops.new_country_coordinates_ok("ukraine", KYIV))
         self.assertFalse(portal_ops.new_country_coordinates_ok("ukraine", (60.0, -100.0)))
         self.assertIn(("ukraine", "Ukraine"), portal_ops.AREAS)
-        self.assertEqual(portal_ops.AREAS[-2], ("ukraine", "Ukraine"))
+        self.assertIn(("ukraine", "Ukraine"), portal_ops.AREAS)
+        self.assertEqual(portal_ops.AREAS[-1], ("hormuz", "Strait of Hormuz"))
         self.assertIn("ukraine", portal_ops.PRIMARY_AREA_ORDER)
         self.assertLess(
             portal_ops.PRIMARY_AREA_ORDER.index("ukraine"),

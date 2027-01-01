@@ -56,6 +56,8 @@ AREA_REPORT_ALIASES = {
     "benin": ("benin", "bj", "beninese", "bénin", "ben"),
     "rwanda": ("rwanda", "rw", "rwandan", "rwandese", "rwa"),
     "ukraine": ("ukraine", "ukrainian", "ua", "ukr"),
+    "iran": ("iran", "iranian", "ir", "irn"),
+    "israel": ("israel", "israeli", "il", "isr"),
     "hormuz": ("strait of hormuz", "hormuz", "persian gulf", "gulf of oman"),
 }
 
