@@ -1501,6 +1501,81 @@ class OpsRoomTests(unittest.TestCase):
                 title,
             )
         self.assertGreaterEqual(len(must_pass), 40)
+
+    def test_general_news_needs_location_and_incident_evidence(self):
+        rejected = [
+            "Kenya opens new tea factory in Kericho",
+            "The best beaches in Mombasa for 2027",
+            "Why Nairobi's coffee shops are booming",
+            "Sudan's football team qualifies for cup",
+            "Syria's central bank launches new banknotes",
+            "Kenya's president meets investors in London",
+            "Kenyan runner shoots to fame at Boston marathon",
+            "Bank under fire over fees in Nairobi",
+        ]
+        accepted = [
+            "Grenade attack wounds two in Mogadishu",
+            "Hostages freed after raid in Bamako",
+            "Fighters advance on Khartoum airport",
+            "Settlers torch a village near Nablus",
+            "Drones target a base outside Erbil",
+            "Sniper fire reported in Aleppo",
+            "Prison break in Damascus leaves guards dead",
+            "Stabbing at Beirut cafe leaves one dead",
+            "Tanks enter a town outside Homs",
+            "Tribal fighting kills four in Darfur",
+        ]
+        for title in rejected:
+            self.assertFalse(
+                portal_ops.is_security_live_event({
+                    "title": title,
+                    "feed_category": "Security",
+                    "source_name": "BBC News Africa",
+                    "country": "Kenya",
+                    "location_name": "Nairobi",
+                }),
+                title,
+            )
+        for title in accepted:
+            self.assertTrue(
+                portal_ops.is_security_live_event({
+                    "title": title,
+                    "feed_category": "Security",
+                    "source_name": "BBC News Africa",
+                    "country": "Syria",
+                    "location_name": "Damascus",
+                }),
+                title,
+            )
+        self.assertFalse(portal_ops.is_security_live_event({
+            "title": "Clash reported overnight",
+            "feed_category": "Security",
+            "source_name": "BBC News Africa",
+        }))
+        self.assertTrue(portal_ops.is_security_live_event({
+            "title": "Police say three wounded in overnight raid",
+            "feed_category": "Security",
+            "source_name": "BBC News Africa",
+            "location_name": "Nairobi",
+            "country": "Kenya",
+        }))
+        self.assertFalse(portal_ops.is_security_live_event({
+            "title": "Defense Ministry vows to strengthen national power in Tehran",
+            "feed_category": "Security",
+            "source_name": "BBC World Security",
+            "location_name": "Tehran",
+            "country": "Iran",
+        }))
+        self.assertTrue(portal_ops.is_security_live_event({
+            "title": "Security update from the capital",
+            "feed_category": "Security",
+            "source_name": "UK FCDO Travel Advice",
+            "location_name": "Damascus",
+            "country": "Syria",
+        }))
+        self.assertTrue(portal_ops.is_dedicated_security_source({"source_name": "GDELT Security Incidents"}))
+        self.assertTrue(portal_ops.is_general_news_source({"source_name": "BBC News Africa"}))
+        self.assertTrue(portal_ops.is_general_news_source({"source_name": ""}))
         import feed_quality
         town = feed_quality.geolocate(title="Clash in Mombasa", country="Kenya")
         self.assertEqual(town["area"], "Mombasa")

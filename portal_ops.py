@@ -587,10 +587,64 @@ SECURITY_LIVE_RE = re.compile(
     r"rockets?|missiles?|mortars?|artillery|shell(?:s|ed|ing)?|"
     r"ambush(?:es|ed)?|incursion|kidnap\w*|abduct\w*|assassinat(?:e|es|ed|ion)|"
     r"detain(?:s|ed)?|detention|loot(?:s|ed|ing)?|piracy attack|pirate attack|hijack(?:s|ed|ing)?|"
-    r"shot|armed|seize[sd]? weapons|weapons shipment"
+    r"shot|armed|seize[sd]? weapons|weapons shipment|"
+    r"grenades?|hostages?|fighters? advance|settlers? torch|arson|drones? target|"
+    r"snipers?|prison break|stabb(?:ing|ed)|tanks? enter|tribal fighting|dead"
     r")\b",
     re.I,
 )
+VIOLENT_EVENT_RE = re.compile(
+    r"\b("
+    r"airstrike|air strike|drone strike|drone attack|drones? target|clash(?:es|ed)?|"
+    r"armed attack|attack(?:s|ed|ing)?|shoot(?:ing|s)?|gunfire|gunshot|gunmen|gunman|"
+    r"kill(?:s|ed|ing)?|murder(?:s|ed)?|wound(?:s|ed)?|injur(?:ed|es|ing)|injuries|casualt(?:y|ies)|"
+    r"bomb(?:s|ed|ing|er)?|blast(?:s|ed)?|explosions?|detonat(?:e|es|ed|ion)|"
+    r"ied|vbied|suicide bomber|landmines?|rockets?|missiles?|mortars?|artillery|"
+    r"shell(?:s|ed|ing)?|ambush(?:es|ed)?|incursion|kidnap\w*|abduct\w*|"
+    r"assassinat(?:e|es|ed|ion)|grenades?|hostages?|fighters? advance|settlers? torch|"
+    r"arson|snipers?|prison break|stabb(?:ing|ed)|tanks? enter|tribal fighting|"
+    r"protest(?:s|ed|ers)?|unrest|riot(?:s|ed)?|detain(?:s|ed)?|raid(?:s|ed)?|"
+    r"arrest(?:s|ed)?|hijack(?:s|ed|ing)?|piracy|intercept\w*|weapons shipment|"
+    r"seize[sd]? weapons|dead|shot dead"
+    r")\b",
+    re.I,
+)
+OFFICIAL_SOURCE_RE = re.compile(
+    r"\b("
+    r"police|army|military|ministry|fcdo|foreign office|coast guard|gendarmerie|"
+    r"interior ministry|defence ministry|defense ministry|united nations|\bun\b|"
+    r"official(?:s)? said|authorities said"
+    r")\b",
+    re.I,
+)
+GENERAL_NEWS_SOURCES = (
+    "bbc news",
+    "bbc world",
+    "al jazeera",
+    "france 24",
+    "dw world",
+    "guardian world",
+    "dawn pakistan",
+    "the hindu",
+    "dhaka tribune",
+    "kathmandu post",
+    "amu tv",
+    "afghanistan international",
+    "balkan insight",
+)
+DEDICATED_SECURITY_SOURCES = (
+    "insight crime",
+    "combined maritime forces",
+    "gdelt",
+    "deepstatemap",
+    "allafrica conflict",
+    "radio dabanga",
+    "radio tamazuj",
+    "international crisis group",
+    "acled",
+)
+SHOOTS_TO_FAME_RE = re.compile(r"\bshoots? to fame\b", re.I)
+VERBAL_BLAST_RE = re.compile(r"\bblasts? remarks\b|\bblasted remarks\b", re.I)
 CLEAR_INCIDENT_RE = re.compile(
     r"\b("
     r"airstrike|air strike|drone strike|drone attack|armed attack|attack(?:s|ed|ing)?|"
@@ -611,16 +665,16 @@ ARABIC_INCIDENT_RE = re.compile(
 )
 FEATURE_STORY_RE = re.compile(
     r"\b("
-    r"film|movie|novel|book fair|award|marathon|fashion week|museum|cafe|breakfast menu|"
+    r"film|movie|novel|book fair|award|marathon|fashion week|museum|breakfast menu|"
     r"sunday market|textile gallery|city marathon|fashion week|"
-    r"coffee price|tea exports|price explosion|population explosion|heart attack|"
+    r"coffee price explosion|price explosion|population explosion|coffee price|tea exports|heart attack|"
     r"labou?r strike|workers strike|port strike|home to \d+ churches|roundabout home to"
     r")\b",
     re.I,
 )
 CONTEXT_EXCLUSION_RE = re.compile(
     r"\b("
-    r"heart attack|price explosion|population explosion|coffee price|"
+    r"heart attack|coffee price explosion|price explosion|population explosion|coffee price|"
     r"labou?r strike|workers(?:'|’) strike|port strike|strike at .{0,40}port|"
     r"film about|movie about|book about|wins award"
     r")\b",
@@ -770,13 +824,74 @@ def has_incident_evidence(event: dict[str, Any] | None) -> bool:
     return bool(SECURITY_LIVE_RE.search(_without_exclusions(text)) or ARABIC_INCIDENT_RE.search(text))
 
 
+def _source_name(event: dict[str, Any]) -> str:
+    return _text(
+        event.get("source_name") or event.get("source_label") or event.get("feed_name") or event.get("source"),
+        160,
+    ).lower()
+
+
+def is_dedicated_security_source(event: dict[str, Any] | None) -> bool:
+    if not isinstance(event, dict):
+        return False
+    name = _source_name(event)
+    return any(token in name for token in DEDICATED_SECURITY_SOURCES)
+
+
+def is_general_news_source(event: dict[str, Any] | None) -> bool:
+    """Unknown feeds are treated as general news."""
+    if not isinstance(event, dict):
+        return True
+    if is_dedicated_security_source(event):
+        return False
+    name = _source_name(event)
+    if not name or name.startswith("http"):
+        return True
+    if any(token in name for token in GENERAL_NEWS_SOURCES):
+        return True
+    return True
+
+
+def has_plot_location(event: dict[str, Any] | None) -> bool:
+    if not isinstance(event, dict):
+        return False
+    for key in ("location_name", "place", "country", "governorate"):
+        if _text(event.get(key), 80):
+            return True
+    text = _incident_text(event).lower()
+    for _area, places in GEOGRAPHY_PLACES:
+        for place in places:
+            if place and place in text:
+                return True
+    return False
+
+
+def has_violent_event_verb(text: str) -> bool:
+    cleaned = VERBAL_BLAST_RE.sub(" ", SHOOTS_TO_FAME_RE.sub(" ", _without_exclusions(text)))
+    return bool(VIOLENT_EVENT_RE.search(cleaned) or ARABIC_INCIDENT_RE.search(cleaned))
+
+
+def has_official_source(event: dict[str, Any], text: str) -> bool:
+    """Official source means the feed itself is an official body, not a word in the story."""
+    del text
+    return bool(OFFICIAL_SOURCE_RE.search(_source_name(event)))
+
+
+def general_news_incident_evidence(event: dict[str, Any]) -> bool:
+    text = _incident_text(event)
+    if FEATURE_STORY_RE.search(text) or CONTEXT_EXCLUSION_RE.search(text) or SHOOTS_TO_FAME_RE.search(text):
+        return False
+    if not has_plot_location(event):
+        return False
+    return has_violent_event_verb(text) or has_official_source(event, text)
+
+
 def is_security_live_event(event: dict[str, Any] | None) -> bool:
     """Keep genuine security incidents and drop non-security live-map items.
 
-    The portal sees titles after serve_map and global_feeds translate them when
-    translation succeeds. Arabic is still checked because some items arrive
-    untranslated. A Security label alone is not enough, but an ambiguous
-    Security-labelled item is kept unless it is clearly a feature story.
+    General news feeds, including unknown feeds, need a location plus a violent
+    event verb or an official source. Dedicated security feeds keep an ambiguous
+    item unless it is clearly a feature story.
     """
     if not isinstance(event, dict):
         return False
@@ -791,6 +906,8 @@ def is_security_live_event(event: dict[str, Any] | None) -> bool:
         return False
     if advisory and category in {"travel advisory", "health", "cyber", "advisory", "travel", "disaster", "seismic", "weather", "earthquake", "natural disaster"}:
         return False
+    if is_general_news_source(event):
+        return general_news_incident_evidence(event)
     if has_clear_incident_evidence(text):
         return True
     if FEATURE_STORY_RE.search(text) or CONTEXT_EXCLUSION_RE.search(text):
