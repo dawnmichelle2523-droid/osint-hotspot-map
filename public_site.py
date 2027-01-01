@@ -112,8 +112,8 @@ def render_public_page(
   <link rel="preload" href="/static/portal/fonts/inter-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/portal/fonts/playfair-display-latin-600.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#071A14">
-  <link rel="stylesheet" href="/static/coming-soon/public.css?v=6">
-  <script src="/static/coming-soon/public.js?v=6" defer></script>
+  <link rel="stylesheet" href="/static/coming-soon/public.css?v=7">
+  <script src="/static/coming-soon/public.js?v=7" defer></script>
 </head>
 <body class="public-site">
   <a class="public-skip" href="#public-main">Skip to content</a>
@@ -167,8 +167,38 @@ def render_public_page(
     return response
 
 
+def _activity_ring(pulse: bool = False) -> str:
+    extra = " pulse-ring" if pulse else ""
+    return (
+        f'<svg class="health-ring{extra}" viewBox="0 0 48 48" aria-hidden="true">'
+        '<circle class="ring-track" cx="24" cy="24" r="18"></circle>'
+        '<circle class="ring-value" cx="24" cy="24" r="18"></circle>'
+        "</svg>"
+    )
+
+
+def _step_ring(number: str) -> str:
+    return (
+        '<svg class="step-ring" viewBox="0 0 48 48" aria-hidden="true">'
+        '<circle class="ring-track" cx="24" cy="24" r="18"></circle>'
+        '<circle class="ring-value" cx="24" cy="24" r="18"></circle>'
+        f'<text x="24" y="29" text-anchor="middle">{html.escape(number)}</text>'
+        "</svg>"
+    )
+
+
+def _risk_graph(level: str, large: bool = False) -> str:
+    size = " large" if large else ""
+    return (
+        f'<span class="preview-graph {html.escape(level)}{size}" aria-hidden="true">'
+        "<i></i><i></i><i></i><i></i></span>"
+    )
+
+
 def coming_soon_body() -> str:
-    return """
+    ring = _activity_ring()
+    pulse = _activity_ring(pulse=True)
+    return f"""
     <section class="public-hero">
       <div class="public-hero-inner">
         <div class="public-hero-copy">
@@ -194,8 +224,8 @@ def coming_soon_body() -> str:
       <h2>Prepared behind the scenes</h2>
       <p class="public-copy">The team has been working behind the scenes. Rollout is planned for Q1 2027.</p>
       <div class="health-row">
-        <article class="glass-card"><span class="health-ring" aria-hidden="true"></span><strong>ISO</strong><span>31000 and 31030</span></article>
-        <article class="glass-card"><span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span><strong>Analyst</strong><span>Checked before issue</span></article>
+        <article class="glass-card">{ring}<strong>ISO</strong><span>31000 and 31030</span></article>
+        <article class="glass-card">{_risk_graph("high", True)}<strong>Analyst</strong><span>Checked before issue</span></article>
       </div>
     </section>
 
@@ -221,10 +251,10 @@ def coming_soon_body() -> str:
                 <i class="preview-pin" style="left:58%;top:72%"></i>
               </div>
               <div class="preview-tiles">
-                <article><b>Damascus</b><span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>HIGH</em></article>
-                <article><b>Baghdad</b><span class="preview-graph medium" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>MEDIUM</em></article>
-                <article><b>Nairobi</b><span class="preview-graph low" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>LOW</em></article>
-                <article><b>Riyadh</b><span class="preview-graph extreme" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>EXTREME</em></article>
+                <article><b>Damascus</b>{_risk_graph("high")}<em>HIGH</em></article>
+                <article><b>Baghdad</b>{_risk_graph("medium")}<em>MEDIUM</em></article>
+                <article><b>Nairobi</b>{_risk_graph("low")}<em>LOW</em></article>
+                <article><b>Riyadh</b>{_risk_graph("extreme")}<em>EXTREME</em></article>
               </div>
             </div>
           </div>
@@ -237,17 +267,17 @@ def coming_soon_body() -> str:
               <article class="phone-hero-card">
                 <span>Threat level</span>
                 <strong>MEDIUM</strong>
-                <span class="preview-graph medium large" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                {_risk_graph("medium", True)}
               </article>
               <div class="preview-metrics phone-metrics">
                 <article><strong>4</strong><span>Incidents - 24h</span></article>
                 <article><strong>1</strong><span>Flash alerts</span></article>
               </div>
               <div class="preview-tiles phone-tiles">
-                <article><b>Aleppo</b><span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>HIGH</em></article>
-                <article><b>Homs</b><span class="preview-graph low" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>LOW</em></article>
-                <article><b>Deir ez-Zor</b><span class="preview-graph medium" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>MEDIUM</em></article>
-                <article><b>Latakia</b><span class="preview-graph low" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em>LOW</em></article>
+                <article><b>Aleppo</b>{_risk_graph("high")}<em>HIGH</em></article>
+                <article><b>Homs</b>{_risk_graph("low")}<em>LOW</em></article>
+                <article><b>Deir ez-Zor</b>{_risk_graph("medium")}<em>MEDIUM</em></article>
+                <article><b>Latakia</b>{_risk_graph("low")}<em>LOW</em></article>
               </div>
             </div>
           </div>
@@ -261,15 +291,15 @@ def coming_soon_body() -> str:
       <h2>What the desk is preparing</h2>
       <p class="public-copy">Briefs, assessments and operational support. Rollout - Q1 2027.</p>
       <div class="public-cards public-cards-wide">
-        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Daily, Weekly and Monthly Briefs</h3><p>Regular security briefs.</p></article>
-        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>The Week Ahead</h3><p>A seven-day outlook for movement planning.</p></article>
-        <article class="public-card"><span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h3>Country Threat and Risk Assessments</h3><p>Issued weekly, with every rating change explained.</p></article>
-        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Regional and local reports</h3><p>Governorate and province-level reports.</p></article>
-        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Live security incident map</h3><p>Security incidents on a live map.</p></article>
+        <article class="public-card">{ring}<h3>Daily, Weekly and Monthly Briefs</h3><p>Regular security briefs.</p></article>
+        <article class="public-card">{ring}<h3>The Week Ahead</h3><p>A seven-day outlook for movement planning.</p></article>
+        <article class="public-card">{_risk_graph("high", True)}<h3>Country Threat and Risk Assessments</h3><p>Issued weekly, with every rating change explained.</p></article>
+        <article class="public-card">{ring}<h3>Regional and local reports</h3><p>Governorate and province-level reports.</p></article>
+        <article class="public-card">{ring}<h3>Live security incident map</h3><p>Security incidents on a live map.</p></article>
         <article class="public-card"><span class="preview-spark" aria-hidden="true"></span><h3>Country news tickers</h3><p>Open-source country headlines.</p></article>
-        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Journey management</h3><p>Support for planned movement.</p></article>
-        <article class="public-card"><span class="health-ring pulse-ring" aria-hidden="true"></span><h3>Crisis management</h3><p>Support when a serious incident occurs.</p></article>
-        <article class="public-card"><span class="health-ring" aria-hidden="true"></span><h3>Travel risk management</h3><p>Aligned with ISO 31030.</p></article>
+        <article class="public-card">{ring}<h3>Journey management</h3><p>Support for planned movement.</p></article>
+        <article class="public-card">{pulse}<h3>Crisis management</h3><p>Support when a serious incident occurs.</p></article>
+        <article class="public-card">{ring}<h3>Travel risk management</h3><p>Aligned with ISO 31030.</p></article>
         <article class="public-card"><span class="preview-spark alt" aria-hidden="true"></span><h3>Starlink and connectivity awareness</h3><p>Connectivity conditions for the areas covered.</p></article>
       </div>
       <div class="public-legend" aria-label="Risk colour legend">
@@ -286,7 +316,7 @@ def coming_soon_body() -> str:
       <h2>Alerts within hours</h2>
       <p class="public-copy">Issued when a serious incident meets a set trigger, after an official statement or two independent sources, and an analyst review.</p>
       <article class="flash-card glass-card">
-        <span class="health-ring pulse-ring" aria-hidden="true"></span>
+        {pulse}
         <div>
           <strong>Flash Reports</strong>
           <p>Sample alert card. Illustrative only.</p>
@@ -306,9 +336,9 @@ def coming_soon_body() -> str:
       <p class="public-kicker">How it works</p>
       <h2>Collected, checked, then issued</h2>
       <ol class="public-steps">
-        <li><span class="step-ring" aria-hidden="true">1</span><strong>Open sources</strong><span>Collected and geolocated by the desk.</span></li>
-        <li><span class="step-ring" aria-hidden="true">2</span><strong>Analyst review</strong><span>Written and checked by a qualified analyst.</span></li>
-        <li><span class="step-ring" aria-hidden="true">3</span><strong>Issue</strong><span>Prepared for issue. Rollout - Q1 2027.</span></li>
+        <li>{_step_ring("1")}<strong>Open sources</strong><span>Collected and geolocated by the desk.</span></li>
+        <li>{_step_ring("2")}<strong>Analyst review</strong><span>Written and checked by a qualified analyst.</span></li>
+        <li>{_step_ring("3")}<strong>Issue</strong><span>Prepared for issue. Rollout - Q1 2027.</span></li>
       </ol>
     </section>
 
@@ -336,30 +366,25 @@ def coming_soon_body() -> str:
         </div>
         <div class="public-coverage-grid">
           <article>
-            <h3>Syria</h3>
-            <span class="preview-graph medium" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="coverage-card-top"><h3>Syria</h3>{_risk_graph("medium", True)}</div>
             <p>All 14 governorates</p>
             <div class="public-pills"><span>Damascus</span><span>Rif Dimashq</span><span>Aleppo</span><span>Idlib</span><span>Latakia</span><span>Tartus</span><span>Hama</span><span>Homs</span><span>Raqqa</span><span>Deir ez-Zor</span><span>Al-Hasakah</span><span>Daraa</span><span>Quneitra</span><span>As-Suwayda</span></div>
           </article>
           <article>
-            <h3>Iraq</h3>
-            <span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="coverage-card-top"><h3>Iraq</h3>{_risk_graph("high", True)}</div>
             <p>All governorates and the Kurdistan Region</p>
             <div class="public-pills"><span>Baghdad</span><span>Basra</span><span>Nineveh</span><span>Erbil</span><span>Sulaymaniyah</span><span>Duhok</span><span>Halabja</span><span>Kirkuk</span><span>Anbar</span><span>Diyala</span><span>Salah ad-Din</span><span>Babil</span><span>Karbala</span><span>Najaf</span><span>Wasit</span><span>Qadisiyyah</span><span>Maysan</span><span>Dhi Qar</span><span>Muthanna</span></div>
           </article>
           <article>
-            <h3>Saudi Arabia</h3>
-            <span class="preview-graph low" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="coverage-card-top"><h3>Saudi Arabia</h3>{_risk_graph("low", True)}</div>
             <p>Country coverage in preparation</p>
           </article>
           <article>
-            <h3>Wider Middle East</h3>
-            <span class="preview-graph medium" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="coverage-card-top"><h3>Wider Middle East</h3>{_risk_graph("medium", True)}</div>
             <p>Including Strait of Hormuz and Arabian Gulf maritime posture</p>
           </article>
           <article>
-            <h3>Sudan and Kenya</h3>
-            <span class="preview-graph high" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="coverage-card-top"><h3>Sudan and Kenya</h3>{_risk_graph("high", True)}</div>
             <p>More African countries coming</p>
           </article>
         </div>

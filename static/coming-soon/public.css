@@ -113,17 +113,22 @@ img{max-width:100%;height:auto}
 .glass-card strong,.public-card h3{display:block;font-size:28px;line-height:1.1;margin:12px 0 8px}
 .glass-card span:last-child,.public-card p{color:var(--muted);font-size:16px;margin:0}
 .health-ring,.step-ring{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:48px;height:48px;border-radius:50%;
-  border:3px solid rgba(244,247,245,.16);border-top-color:#3DDC97;border-right-color:var(--bronze);
+  display:block;width:48px;height:48px;overflow:visible;
 }
+.health-ring circle,.step-ring circle{fill:none;stroke-width:4}
+.ring-track{stroke:rgba(244,247,245,.16)}
+.ring-value{
+  stroke:#3DDC97;stroke-linecap:round;
+  stroke-dasharray:78 113;transform:rotate(-90deg);transform-origin:24px 24px;
+}
+.step-ring text{fill:var(--ink);font:600 15px Inter,Arial,sans-serif}
 .pulse-ring{animation:ringPulse 2.4s ease-out infinite}
 @keyframes ringPulse{
   0%{box-shadow:0 0 0 0 rgba(61,220,151,.45)}
   70%{box-shadow:0 0 0 14px rgba(61,220,151,0)}
   100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}
 }
-.step-ring{font-family:Inter,Arial,sans-serif;font-size:16px;font-weight:600;color:var(--ink);margin-bottom:16px}
+.step-ring{margin-bottom:16px}
 .flash-card{display:flex;gap:16px;align-items:center;margin-top:32px}
 .flash-card strong{font-size:28px}
 .flash-card p{margin:4px 0 0;color:var(--muted)}
@@ -187,9 +192,12 @@ img{max-width:100%;height:auto}
 .public-standards span{border:1px solid rgba(212,188,138,.55);border-radius:999px;padding:8px 16px;font-size:15px}
 
 .coverage-layout{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-top:32px;align-items:start}
-.public-map{border:1px solid var(--line);border-radius:24px;overflow:hidden;background:#04110D}
+.public-map{position:sticky;top:104px;border:1px solid var(--line);border-radius:24px;overflow:hidden;background:#04110D}
 .public-coverage-grid{display:grid;grid-template-columns:1fr;gap:16px}
+.coverage-card-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.coverage-card-top h3{margin:0}
 .public-coverage-grid h3{margin-bottom:8px}
+.coverage-card-top .preview-graph{margin:0}
 .public-coverage-grid p{margin:8px 0 12px;color:var(--muted);font-size:16px}
 .public-pills{display:flex;flex-wrap:wrap;gap:8px}
 .public-pills span{border:1px solid var(--line);border-radius:999px;padding:8px;font-size:15px;color:var(--ink)}
@@ -232,20 +240,28 @@ img{max-width:100%;height:auto}
   .public-hero-inner,.public-geo-grid,.public-steps,.preview-stage,.coverage-layout,.health-row{grid-template-columns:1fr}
   .preview-metrics,.preview-tiles{grid-template-columns:1fr 1fr}
   .public-hero-inner{padding:64px 0}
+  .public-map{position:relative;top:auto}
 }
 @media (max-width: 768px){
   .public-header-inner,.public-hero-inner,.public-section,.public-footer-inner{width:min(var(--wrap), calc(100% - 32px))}
   .public-cards{grid-template-columns:1fr}
   .public-section{padding:64px 0}
   .public-hero h1{font-size:48px}
+  .public-header-inner{align-items:flex-start;padding:12px 0}
+  .public-brand{flex:1 1 auto}
+  .public-powered{flex-wrap:nowrap}
+  .public-powered span{white-space:nowrap}
+  .public-powered img{width:148px}
+  .public-menu{margin-top:8px}
 }
 @media (max-width: 390px){
-  .public-logo{width:148px}
-  .public-powered img{width:168px}
+  .public-logo{width:140px}
+  .public-powered img{width:148px}
   .public-hero-inner{padding:48px 0}
   .public-strap{font-size:22px}
 }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   .map-land,.map-pulse,.preview-pin,.preview-graph i,.pulse-ring,.reveal,.js .reveal{animation:none;transition:none;opacity:1;transform:none}
+  .js .reveal{opacity:1;transform:none}
 }

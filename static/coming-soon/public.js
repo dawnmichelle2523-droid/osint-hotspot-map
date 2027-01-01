@@ -10,16 +10,28 @@
   }
 
   var reveals = document.querySelectorAll(".reveal");
+  function revealVisible() {
+    reveals.forEach(function (node) {
+      var rect = node.getBoundingClientRect();
+      if (rect.top < window.innerHeight - 24 && rect.bottom > 24) {
+        node.classList.add("is-visible");
+      }
+    });
+  }
   if ("IntersectionObserver" in window) {
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        if (entry.isIntersecting) entry.target.classList.add("is-visible");
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
       });
-    }, { threshold: 0.16 });
+    }, { threshold: 0, rootMargin: "0px 0px -8% 0px" });
     reveals.forEach(function (node) { observer.observe(node); });
-  } else {
-    reveals.forEach(function (node) { node.classList.add("is-visible"); });
   }
+  revealVisible();
+  window.addEventListener("scroll", revealVisible, { passive: true });
+  window.addEventListener("resize", revealVisible);
 
   var grid = document.getElementById("public-geo-grid");
   var empty = document.getElementById("public-geo-empty");
