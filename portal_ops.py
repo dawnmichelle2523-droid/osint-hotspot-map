@@ -183,6 +183,7 @@ DESK_STALE_AFTER = timedelta(hours=18)
 LIVE_STALE_AFTER = timedelta(minutes=20)
 MAX_LIST = 80
 MAX_TEXT = 600
+MAX_RATING_NOTE = 1000
 MAX_LABEL = 160
 
 
@@ -447,7 +448,7 @@ def _clean_area_patch(area_id: str, raw: object) -> dict[str, Any]:
     if "rating" in raw:
         patch["rating"] = _text(raw.get("rating"), 40)
     if "rating_note" in raw:
-        patch["rating_note"] = _text(raw.get("rating_note"))
+        patch["rating_note"] = _text(raw.get("rating_note"), MAX_RATING_NOTE)
     if "ratings" in raw:
         patch["ratings"] = _clean_list(raw.get("ratings"), _clean_rating_row)
     if "headlines" in raw:
@@ -1020,6 +1021,92 @@ def _country_fallback_areas(event: dict[str, Any]) -> list[str]:
     if country in ME_COUNTRIES and "me" not in areas:
         areas.append("me")
     return _unique_areas(areas)
+
+
+OTHER_COUNTRY_TOKENS = (
+    "democratic republic of the congo",
+    "dr congo",
+    "drc",
+    "ghana",
+    "south africa",
+    "somalia",
+    "south sudan",
+    "chad",
+    "burkina faso",
+    "guinea",
+    "liberia",
+    "sierra leone",
+    "tanzania",
+    "burundi",
+    "mozambique",
+    "zimbabwe",
+    "zambia",
+    "malawi",
+    "angola",
+    "botswana",
+    "namibia",
+    "gabon",
+    "togo",
+    "mauritania",
+    "algeria",
+    "morocco",
+    "tunisia",
+    "libya",
+    "eritrea",
+    "djibouti",
+)
+
+
+def _title_areas(event: dict[str, Any]) -> list[str]:
+    title = _text(event.get("title"), 240).lower()
+    if not title or title.startswith("south sudan") or "south sudan" in title:
+        return []
+    return _match_geography(title)
+
+
+REGIONAL_TICKER_AREAS = {"me", "hormuz", "dez"}
+
+
+def _named_other_country(haystack: str, area_id: str) -> bool:
+    if area_id in REGIONAL_TICKER_AREAS:
+        return False
+    own = {area_id, AREA_NAMES.get(area_id, "").lower()}
+    for area, name in AREAS:
+        if area == area_id or area in REGIONAL_TICKER_AREAS:
+            continue
+        if _has_phrase(haystack, name.lower()):
+            return True
+    return any(_has_phrase(haystack, token) and token not in own for token in OTHER_COUNTRY_TOKENS)
+
+
+def live_ticker_areas(event: dict[str, Any] | None) -> list[str]:
+    """Areas whose country tickers may show this live item.
+
+    The title decides when it names a country. A feed default country, or a
+    dateline in the summary, does not put the item on another country's ticker.
+    """
+    item = event if isinstance(event, dict) else {}
+    title_areas = _title_areas(item)
+    place = _field_haystack(item, ("location_name", "place", "governorate"))
+    place_areas = _match_geography(place) if place else []
+    subject = _field_haystack(item, ("summary", "location_name", "place", "governorate", "original_text"))
+    haystack = " ".join(part for part in (_text(item.get("title"), 240).lower(), subject) if part)
+    if title_areas:
+        areas = list(title_areas)
+        # A place can keep a regional ticker, but a dateline must not add a different country
+        # when the title already names the country the item is about.
+        for area_id in place_areas:
+            if area_id not in areas and not _named_other_country(_text(item.get("title"), 240).lower(), area_id):
+                areas.append(area_id)
+        return _unique_areas(areas)
+    subject_areas = _match_geography(subject) if subject else []
+    if not subject_areas:
+        subject_areas = _country_fallback_areas(item)
+    return [area_id for area_id in subject_areas if not _named_other_country(haystack, area_id)]
+
+
+def live_item_belongs_on_ticker(event: dict[str, Any] | None, area_id: str) -> bool:
+    return bool(area_id) and area_id in live_ticker_areas(event)
 
 
 def classify_live_event(event: dict[str, Any]) -> list[str]:

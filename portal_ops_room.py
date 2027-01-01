@@ -211,7 +211,7 @@ def _clean_area(area_id: str, raw: dict[str, Any] | None) -> dict[str, Any]:
     empty = portal_ops._empty_area(area_id)
     area = dict(empty)
     area["rating"] = map_rating(source.get("rating"))
-    area["rating_note"] = sanitize_text(source.get("rating_note"))
+    area["rating_note"] = sanitize_text(source.get("rating_note"), portal_ops.MAX_RATING_NOTE)
     area["trend_label"] = sanitize_text(source.get("trend_label"), 80)
     area["judgements"] = [sanitize_text(item, 400) for item in (source.get("judgements") or []) if sanitize_text(item, 400)]
     area["outlook"] = sanitize_text(source.get("outlook"), 600)
@@ -1087,30 +1087,14 @@ def _overlay_snapshot(content: dict[str, Any], snapshot: dict[str, Any] | None) 
         current_stamp = current.get("updated_at") or seed_as_of
         if _newer(area_stamp, current_stamp) or (not current.get("headlines") and raw.get("headlines")):
             cleaned = _clean_area(area_id, raw)
-            for key in (
-                "vitals",
-                "places",
-                "threats",
-                "pulse",
-                "forecast",
-                "trend_days",
-                "watch",
-                "movement",
-                "emerald_view",
-                "score",
-                "score_note",
-                "rating_history",
-                "journey",
-                "sites",
-                "daily_counts",
-                "starlink",
-                "starlink_note",
-                "governorates",
-                "places",
-                "ratings",
-            ):
-                if not cleaned.get(key) and current.get(key):
-                    cleaned[key] = current.get(key)
+            # A newer snapshot replaces the room only for fields it actually supplies.
+            # Empty snapshot values must not blank judgements, outlook, trend labels,
+            # or any other room field the snapshot left out.
+            for key, value in current.items():
+                if key in {"id", "name"}:
+                    continue
+                if not cleaned.get(key) and value:
+                    cleaned[key] = value
             if area_id == "syria":
                 cleaned["governorates"] = _clean_governorates(cleaned)
                 _restore_governorate_lists(cleaned, current)
@@ -1333,12 +1317,17 @@ def room_payload(tenant: str = "emerald", *, include_picture: bool = True) -> di
     areas = _ensure_room_areas(merged.get("areas") if isinstance(merged.get("areas"), dict) else {})
     areas = portal_ratings.apply_areas(areas, slug)
     merged["areas"] = areas
+    ticker_areas_by_item = {
+        id(item): portal_ops.live_ticker_areas(item)
+        for item in (live.get("operational") or [])
+        if isinstance(item, dict)
+    }
     for area_id, area in areas.items():
         if not isinstance(area, dict):
             continue
         tickers = _clean_tickers(area.get("tickers"))
         for item in live.get("operational") or []:
-            if area_id not in (item.get("areas") or []):
+            if area_id not in ticker_areas_by_item.get(id(item), []):
                 continue
             section = item.get("section") or ""
             if section not in tickers:
