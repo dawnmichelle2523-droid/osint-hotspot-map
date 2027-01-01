@@ -601,9 +601,9 @@ VIOLENT_EVENT_RE = re.compile(
     r"bomb(?:s|ed|ing|er)?|blast(?:s|ed)?|explosions?|detonat(?:e|es|ed|ion)|"
     r"ied|vbied|suicide bomber|landmines?|rockets?|missiles?|mortars?|artillery|"
     r"shell(?:s|ed|ing)?|ambush(?:es|ed)?|incursion|kidnap\w*|abduct\w*|"
-    r"assassinat(?:e|es|ed|ion)|grenades?|hostages?|fighters? advance|settlers? torch|"
+    r"assassinat(?:e|es|ed|ion)|grenades?|hostages?|fighters? advanc(?:e|es|ed|ing)|settlers? torch|"
     r"arson|snipers?|prison break|stabb(?:ing|ed)|tanks? enter|tribal fighting|"
-    r"protest(?:s|ed|ers)?|unrest|riot(?:s|ed)?|detain(?:s|ed)?|raid(?:s|ed)?|"
+    r"protest(?:s|ed|ers)?|unrest|riot(?:s|ed)?|fighting|strike[sd]?|detain(?:s|ed)?|raid(?:s|ed)?|"
     r"arrest(?:s|ed)?|hijack(?:s|ed|ing)?|piracy|intercept\w*|weapons shipment|"
     r"seize[sd]? weapons|dead|shot dead"
     r")\b",
