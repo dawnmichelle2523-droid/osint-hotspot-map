@@ -54,6 +54,18 @@
     "north-kordofan": ["north kordofan"], "south-kordofan": ["south kordofan"], "west-kordofan": ["west kordofan"],
     "north-darfur": ["north darfur"], "south-darfur": ["south darfur"], "west-darfur": ["west darfur"],
     "central-darfur": ["central darfur"], "east-darfur": ["east darfur"],
+    nairobi: ["nairobi"], kiambu: ["kiambu"], kirinyaga: ["kirinyaga"], muranga: ["muranga", "murang'a"],
+    nyandarua: ["nyandarua"], nyeri: ["nyeri"], kilifi: ["kilifi"], kwale: ["kwale"], lamu: ["lamu"],
+    mombasa: ["mombasa"], "taita-taveta": ["taita taveta", "taita"], "tana-river": ["tana river"],
+    embu: ["embu"], isiolo: ["isiolo"], kitui: ["kitui"], machakos: ["machakos"], makueni: ["makueni"],
+    marsabit: ["marsabit"], meru: ["meru"], "tharaka-nithi": ["tharaka-nithi", "tharaka nithi", "tharaka"],
+    garissa: ["garissa"], mandera: ["mandera"], wajir: ["wajir"], "homa-bay": ["homa bay", "homabay"],
+    kisii: ["kisii"], kisumu: ["kisumu"], migori: ["migori"], nyamira: ["nyamira"], siaya: ["siaya"],
+    baringo: ["baringo"], bomet: ["bomet"], "elgeyo-marakwet": ["elgeyo-marakwet", "elgeyo marakwet"],
+    kajiado: ["kajiado"], kericho: ["kericho"], laikipia: ["laikipia"], nakuru: ["nakuru"], nandi: ["nandi"],
+    narok: ["narok"], samburu: ["samburu"], "trans-nzoia": ["trans nzoia"], turkana: ["turkana"],
+    "uasin-gishu": ["uasin gishu"], "west-pokot": ["west pokot"], bungoma: ["bungoma"], busia: ["busia"],
+    kakamega: ["kakamega"], vihiga: ["vihiga"],
   };
 
   function ksaSite() {
@@ -68,7 +80,12 @@
     return !!(document.body && (document.body.classList.contains("sudan-site") || document.body.getAttribute("data-site") === "sudan" || location.pathname === "/sudan" || location.pathname.indexOf("/sudan/") === 0));
   }
 
+  function kenyaSite() {
+    return !!(document.body && (document.body.classList.contains("kenya-site") || document.body.getAttribute("data-site") === "kenya" || location.pathname === "/kenya" || location.pathname.indexOf("/kenya/") === 0));
+  }
+
   function list() {
+    if (kenyaSite()) return window.KENYA_COUNTIES || [];
     if (sudanSite()) return window.SUDAN_STATES || [];
     if (iraqSite()) return window.IRAQ_GOVERNORATES || [];
     if (ksaSite()) return window.SAUDI_REGIONS || [];
@@ -277,7 +294,7 @@
     const date = new Date(text);
     if (Number.isNaN(date.getTime())) return "";
     const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: sudanSite() ? "Africa/Khartoum" : (iraqSite() ? "Asia/Baghdad" : (ksaSite() ? "Asia/Riyadh" : "Asia/Damascus")),
+      timeZone: kenyaSite() ? "Africa/Nairobi" : (sudanSite() ? "Africa/Khartoum" : (iraqSite() ? "Asia/Baghdad" : (ksaSite() ? "Asia/Riyadh" : "Asia/Damascus"))),
       day: "numeric",
       month: "short",
       year: "numeric",

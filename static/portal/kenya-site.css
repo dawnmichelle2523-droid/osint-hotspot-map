@@ -1,0 +1,141 @@
+/* Standalone Kenya site. Operations room, Syria, Middle East, and Kenya keep their own marks. */
+body.kenya-site .site-header .logo,
+body.kenya-site .site-header .logo-desktop,
+body.kenya-site.viewer-page header.topbar .logo {
+  height: 46px;
+  width: auto;
+  max-width: 260px;
+  object-fit: contain;
+}
+body.kenya-site.viewer-page header.topbar .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+body.kenya-site .logo-on-dark,
+body.kenya-site .site-brand-lockup .powered-by-dark { display: none; }
+body.kenya-site .site-brand-lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+}
+body.kenya-site .kenya-header-powered-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #54665e;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+body.kenya-site .kenya-header-powered-by img {
+  height: 18px;
+  width: auto;
+  max-width: min(128px, 42vw);
+  object-fit: contain;
+}
+body.kenya-site .briefs-doc-open {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+body.kenya-site .briefs-doc-open strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.kenya-site .briefs-doc-date {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+body.kenya-signin .login-card img.light-logo {
+  width: min(280px, 78%);
+  height: auto;
+}
+body.kenya-site .country-nav,
+body.kenya-site #home-screen,
+body.kenya-site #back-to-countries,
+body.kenya-site #client-switcher-wrap,
+body.kenya-site [data-view="clients"],
+body.kenya-site [data-view="hormuz"],
+body.kenya-site [data-view="proposals"],
+body.kenya-site [data-view="journey"],
+body.kenya-site [data-view="request"],
+body.kenya-site [data-view="commercial"],
+body.kenya-site [data-view="risk"],
+body.kenya-site #view-clients,
+body.kenya-site #view-hormuz,
+body.kenya-site #view-proposals,
+body.kenya-site #view-journey,
+body.kenya-site #view-request,
+body.kenya-site #view-commercial,
+body.kenya-site #admin-ops-link {
+  display: none !important;
+}
+body.kenya-site #operations-room-link:not([hidden]) {
+  display: inline-flex;
+}
+body.kenya-site #governorate-tra-tab:not(.hidden) {
+  display: inline-flex;
+}
+body.kenya-site #governorate-grid.governorate-grid {
+  display: block;
+}
+body.kenya-site .governorate-group {
+  margin: 0 0 18px;
+}
+body.kenya-site .governorate-group h3 {
+  margin: 0 0 10px;
+  font-family: "Playfair Display", "Playfair Fallback", Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  color: #0f3d2e;
+}
+body.kenya-site .governorate-group .governorate-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.kenya-powered-by {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  padding: 10px 8px 4px;
+  color: #54665e;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.kenya-powered-by img {
+  height: 28px;
+  width: auto;
+  max-width: min(180px, 58vw);
+  object-fit: contain;
+}
+.kenya-powered-by .powered-by-dark { display: none; }
+body.kenya-signin .kenya-powered-by {
+  margin: 8px auto 14px;
+}
+body.kenya-signin .kenya-powered-by img { height: 24px; }
+body.kenya-site .kenya-powered-by { margin-bottom: 72px; }
+@media (max-width: 860px) {
+  body.kenya-site .kenya-powered-by { margin-bottom: 88px; }
+  body.kenya-site .site-header .logo-desktop {
+    height: 36px;
+    max-width: 200px;
+  }
+  body.kenya-site.viewer-page header.topbar .logo {
+    height: 36px;
+    max-width: 200px;
+  }
+  body.kenya-site .governorate-group .governorate-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
