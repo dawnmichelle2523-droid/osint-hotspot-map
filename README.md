@@ -53,7 +53,7 @@ The portal sign-in page links to **Forgot or set password**. A request for the a
 
 ### Syria site
 
-`/syria` is a standalone Syria-only site. It uses the same operations-room snapshot, desk snapshot, and private library as `/operations`. Uploads to `POST /api/v1/ops-room` or `POST /api/v1/ops-snapshot` appear in both places. The Syria site has its own home, briefs, governorate pages, live map, Starlink panel, Compliance tab, and headline ticker. It does not show the country tile grid or other countries.
+`/syria` is a standalone Syria-only site. It uses the same operations-room snapshot, desk snapshot, and private library as `/operations`. Uploads to `POST /api/v1/ops-room` or `POST /api/v1/ops-snapshot` appear in both places. The Syria site has its own home, briefs, governorate pages, live map, Starlink panel, Compliance tab, and headline ticker. Governorate tiles use the same Operations Room component, ratings, incident window, and counts. Daily, Weekly, and Monthly lists include Deir ez-Zor documents and group by month, newest month first. Document links stay inside `/syria`. It does not show the country tile grid or other countries.
 
 Emerald staff and Syria clients sign in with the existing operations-room accounts. Unauthenticated visitors are sent to the existing sign-in page and return to `/syria` afterwards. Existing administrator and full viewer accounts can open `/syria` automatically. A viewer linked to a client whose areas do not include Syria cannot open `/syria`.
 
@@ -75,7 +75,7 @@ A Syria-only viewer can open `/syria` and Syria documents. The same account is r
 
 ### Middle East site
 
-`/middle-east` is a standalone Middle East site. It uses the same operations-room snapshot, desk snapshot, and private library as `/operations`. Uploads to `POST /api/v1/ops-room`, `POST /api/v1/ops-snapshot`, or the private library with `region=Middle East` appear in both places. The Middle East site shows the Middle East picture, Daily, Weekly, Monthly and Country Threat and Risk Assessment tabs, the Middle East headline ticker, the dark live map of security incidents, and the Strait of Hormuz live map. Briefs are grouped by month, including January 2027, and new documents land in the month of their document date. It does not show the country tile grid or other countries.
+`/middle-east` is a standalone Middle East site. It uses the same operations-room snapshot, desk snapshot, and private library as `/operations`. Uploads to `POST /api/v1/ops-room`, `POST /api/v1/ops-snapshot`, or the private library with `region=Middle East` appear in both places. The Middle East site shows the Middle East picture, Daily, Weekly and Monthly tabs, the Middle East headline ticker, the dark live map of security incidents, and the Strait of Hormuz live map. It does not show a Country Threat and Risk Assessment tab, because risk assessments belong to individual countries. The landing page shows Strait of Hormuz and Arabian Gulf threat levels when that data is available, and otherwise omits the regional rating badge. Briefs are grouped by month, including January 2027, and new documents land in the month of their document date. The default month is the newest month that has documents. Document links stay inside `/middle-east`. It does not show the country tile grid or other countries.
 
 Emerald staff and Middle East clients sign in with the existing operations-room accounts. Unauthenticated visitors are sent to the existing sign-in page and return to `/middle-east` afterwards. Existing administrator and full viewer accounts can open `/middle-east` automatically. A viewer linked to a client whose areas do not include Middle East cannot open `/middle-east`.
 
@@ -94,6 +94,28 @@ curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
 ```
 
 A Middle East-only viewer can open `/middle-east` and Middle East documents. The same account is refused on `/operations`, `/syria`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
+
+### Saudi Arabia site
+
+`/ksa` is a standalone Saudi Arabia site. `/saudi-arabia` redirects to `/ksa`. It uses the same operations-room snapshot, desk snapshot, and private library as `/operations`. The site is laid out by Saudi Arabia's 13 administrative regions, each with its own page. Region tiles reuse the Operations Room governorate tile component. National and regional pages list Daily Brief, Weekly Brief, Monthly Brief and Country Threat and Risk Assessment documents by file name and date, newest first, with a month selector. Existing portal documents appear when they are filed; otherwise the page shows an empty state. The site also shows the dark live map of security incidents, the Saudi Arabia headline ticker, and the Starlink panel. It does not show the country tile grid or other countries.
+
+Emerald staff and Saudi Arabia clients sign in with the existing operations-room accounts. Unauthenticated visitors are sent to the existing sign-in page and return to `/ksa` afterwards. Existing administrator and full viewer accounts can open `/ksa` automatically. A viewer linked to a client whose areas do not include Saudi Arabia cannot open `/ksa`. Access to `/ksa` does not grant Syria, Middle East, Iraq, or any other country's data.
+
+Give a viewer Saudi Arabia-only access when creating the account, or afterwards:
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/viewers \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"saudi-viewer@example.com","display_name":"Saudi Arabia viewer","scope":"ksa"}'
+
+curl -X POST https://emerald-georisk.com/api/v1/viewers/VIEWER_ID/scope \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"scope":"ksa"}'
+```
+
+A Saudi Arabia-only viewer can open `/ksa` and Saudi Arabia documents. The same account is refused on `/operations`, `/syria`, `/middle-east`, other countries, and `/admin/ops`. Client sections still show only that client's documents.
 
 ### Client operations room
 

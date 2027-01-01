@@ -13,12 +13,14 @@ function documentIdFromPath() {
 function standaloneApiRoot() {
   if (location.pathname.indexOf("/middle-east") === 0) return "/middle-east/api/library/";
   if (location.pathname.indexOf("/syria") === 0) return "/syria/api/library/";
+  if (location.pathname.indexOf("/ksa") === 0) return "/ksa/api/library/";
   return "/portal/api/operations/library/";
 }
 
 function standaloneHomePath() {
   if (location.pathname.indexOf("/middle-east") === 0) return "/middle-east";
   if (location.pathname.indexOf("/syria") === 0) return "/syria";
+  if (location.pathname.indexOf("/ksa") === 0) return "/ksa";
   return "/operations";
 }
 
@@ -64,13 +66,17 @@ async function renderPdf(bytes) {
 function applyViewerBackLink() {
   const from = new URLSearchParams(location.search).get("from") || "";
   const back = document.getElementById("viewer-back");
-  if (!back || !/^(dez|syria\/[a-z0-9-]+)$/.test(from)) return;
+  if (!back || !/^(dez|syria\/[a-z0-9-]+|ksa\/[a-z0-9-]+)$/.test(from)) return;
   if (location.pathname.indexOf("/syria") === 0) {
     back.href = from.indexOf("syria/") === 0 ? "/syria/" + from.split("/")[1] : "/syria";
     return;
   }
   if (location.pathname.indexOf("/middle-east") === 0) {
     back.href = "/middle-east";
+    return;
+  }
+  if (location.pathname.indexOf("/ksa") === 0) {
+    back.href = from.indexOf("ksa/") === 0 ? "/ksa/" + from.split("/")[1] : "/ksa";
     return;
   }
   back.href = "/operations#" + from;

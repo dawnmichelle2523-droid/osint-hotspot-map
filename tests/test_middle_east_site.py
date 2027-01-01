@@ -169,11 +169,15 @@ class MiddleEastSiteTests(unittest.TestCase):
         html = middle_east.get_data(as_text=True)
         self.assertIn('data-site="middle-east"', html)
         self.assertIn("/static/portal/brand/middle-east/esg-logo-light.png", html)
+        self.assertIn("/static/portal/brand/middle-east/esg-logo-dark.png", html)
+        self.assertIn("middle-east-header-powered-by", html)
         self.assertIn("Powered by", html)
         self.assertIn("/static/emerald-georiskglobal-light-horizontal.png", html)
         self.assertIn("/static/emerald-georiskglobal-dark-horizontal.png", html)
         self.assertIn("Daily briefs", html)
-        self.assertIn("Country Threat and Risk Assessment", html)
+        self.assertIn("Weekly briefs", html)
+        self.assertIn("Monthly briefs", html)
+        self.assertNotIn("Country Threat and Risk Assessment", html)
         self.assertIn("Strait of Hormuz", html)
         self.assertIn('id="me-month"', html)
         self.assertIn('class="ops-room middle-east-site"', html)
@@ -203,6 +207,13 @@ class MiddleEastSiteTests(unittest.TestCase):
         self.assertNotIn("iraq", payload.get("area_data") or {})
         self.assertNotIn("syria", payload.get("area_data") or {})
         self.assertEqual((payload.get("area_data") or {}).get("me", {}).get("rating"), "HIGH")
+        levels = payload.get("gulf_threat_levels") or []
+        self.assertTrue(levels)
+        self.assertEqual({item.get("label") for item in levels}, {"Strait of Hormuz", "Arabian Gulf"})
+        self.assertTrue(all(item.get("rating") for item in levels))
+        latest = ((payload.get("area_data") or {}).get("me") or {}).get("latest_pdf") or {}
+        self.assertTrue(str(latest.get("open_path") or "").startswith("/middle-east/reports/"))
+        self.assertNotIn("/operations/reports/", str(latest.get("open_path") or ""))
         listing = self.client.get("/middle-east/api/library?type=daily").get_json()
         ids = {item["id"] for item in listing.get("documents") or []}
         self.assertIn(me_doc, ids)
@@ -243,7 +254,9 @@ class MiddleEastSiteTests(unittest.TestCase):
         self.assertEqual(signed.status_code, 302)
         self.assertTrue(signed.headers.get("Location", "").endswith("/middle-east"))
         self.assertEqual(self.client.get("/middle-east").status_code, 200)
-        self.assertEqual(self.client.get("/middle-east/tra").status_code, 200)
+        tra = self.client.get("/middle-east/tra", follow_redirects=False)
+        self.assertEqual(tra.status_code, 302)
+        self.assertTrue(tra.headers.get("Location", "").endswith("/middle-east"))
         self.assertEqual(self.client.get("/middle-east/hormuz").status_code, 200)
         self.assertEqual(self.client.get("/middle-east/api").status_code, 200)
         self.assertEqual(self.client.get("/operations").status_code, 403)
@@ -344,8 +357,18 @@ class MiddleEastSiteTests(unittest.TestCase):
         self.assertIn('id="me-month-filter"', html)
         self.assertIn("2027-01", js)
         self.assertIn('monthHeading(key)', js)
-        self.assertIn("includeUpcoming: true", js)
+        self.assertIn("includeUpcoming: middleEastSite()", js)
+        self.assertIn("return \"all\";", js)
+        self.assertNotIn('return "2027-01"', js)
         self.assertNotIn("Month:", html)
+        document_id = self._upload(
+            title="Example Middle East Daily Brief viewer",
+            filename="example-middle-east-viewer.pdf",
+        ).get_json()["document"]["id"]
+        opened = self.client.get("/middle-east/reports/" + document_id)
+        self.assertEqual(opened.status_code, 200)
+        self.assertIn("middle-east-header-powered-by", opened.get_data(as_text=True))
+        self.assertIn("esg-logo-light.png", opened.get_data(as_text=True))
 
 
 if __name__ == "__main__":

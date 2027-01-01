@@ -163,10 +163,14 @@ class SyriaSiteTests(unittest.TestCase):
         self.assertEqual(syria.status_code, 200)
         html = syria.get_data(as_text=True)
         self.assertIn('data-site="syria"', html)
-        self.assertIn("/static/portal/brand/emerald-georiskglobal-light.webp", html)
+        self.assertIn("/static/portal/brand/syria/emerald-solutions-syria-logo.png", html)
+        self.assertIn("/static/portal/brand/syria/emerald-solutions-syria-logo-dark.png", html)
+        self.assertIn("syria-header-powered-by", html)
         self.assertIn("Powered by", html)
         self.assertIn("/static/emerald-georiskglobal-light-horizontal.png", html)
         self.assertIn("/static/emerald-georiskglobal-dark-horizontal.png", html)
+        self.assertIn('id="syria-month"', html)
+        self.assertNotIn("Month:", html)
         self.assertIn("Daily briefs", html)
         self.assertIn("Country Threat and Risk Assessment", html)
         self.assertIn("Governorates", html)
@@ -194,6 +198,9 @@ class SyriaSiteTests(unittest.TestCase):
         ids = {item["id"] for item in listing.get("documents") or []}
         self.assertIn(syria_doc, ids)
         self.assertNotIn(iraq_doc, ids)
+        latest = ((payload.get("area_data") or {}).get("syria") or {}).get("latest_pdf") or {}
+        self.assertTrue(str(latest.get("open_path") or "").startswith("/syria/reports/"))
+        self.assertNotIn("/operations/reports/", str(latest.get("open_path") or ""))
         opened = self.client.get("/syria/api/library/" + iraq_doc)
         self.assertEqual(opened.status_code, 404)
         file_denied = self.client.get("/syria/api/library/" + iraq_doc + "/file")
@@ -303,3 +310,87 @@ class SyriaSiteTests(unittest.TestCase):
         listed = self.client.get("/api/v1/viewers", headers=API_HEADERS).get_json()
         match = [item for item in listed["viewers"] if item["id"] == user_id][0]
         self.assertEqual(match["scope"], "syria")
+
+    def test_syria_lists_include_deir_ez_zor_and_keep_operations_region_filter(self):
+        syria_doc = self._upload().get_json()["document"]["id"]
+        dez_doc = self._upload(
+            title="Example Deir ez-Zor Daily Brief",
+            region="Deir ez-Zor",
+            governorate="deir-ez-zor",
+            filename="example-dez-daily.pdf",
+        ).get_json()["document"]["id"]
+        self._login("dawn@example.test", "admin-test-password", "/syria")
+        listing = self.client.get("/syria/api/library?region=Syria&type=daily&page_size=100").get_json()
+        ids = {item["id"] for item in listing.get("documents") or []}
+        self.assertIn(syria_doc, ids)
+        self.assertIn(dez_doc, ids)
+        opened = self.client.get("/syria/reports/" + dez_doc)
+        self.assertEqual(opened.status_code, 200)
+        viewer_html = opened.get_data(as_text=True)
+        self.assertIn("emerald-solutions-syria-logo.png", viewer_html)
+        self.assertIn("syria-header-powered-by", viewer_html)
+        operations = self.client.get("/portal/api/operations/library?region=Syria&type=daily&page_size=100").get_json()
+        ops_ids = {item["id"] for item in operations.get("documents") or []}
+        self.assertIn(syria_doc, ops_ids)
+        self.assertNotIn(dez_doc, ops_ids)
+
+    def test_syria_governorate_payload_matches_operations_room(self):
+        posted = self.client.post(
+            "/api/v1/ops-room",
+            data=json.dumps(
+                {
+                    "mode": "merge",
+                    "areas": {
+                        "syria": {
+                            "governorates": {
+                                "aleppo": {
+                                    "period": "22 to 28 Dec",
+                                    "incidents": [
+                                        {
+                                            "id": "ex-alp-1",
+                                            "date": "2026-12-28",
+                                            "place": "Example Aleppo district",
+                                            "title": "Example checkpoint stop in Aleppo",
+                                            "category": "Security",
+                                        }
+                                    ],
+                                }
+                            }
+                        }
+                    },
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(posted.status_code, 200, posted.get_data(as_text=True))
+        approved = self.client.post(
+            "/api/v1/ops-room/governorate-ratings",
+            data=json.dumps(
+                {
+                    "governorate": "Aleppo",
+                    "rating": "HIGH",
+                    "reference": "ESS-TRA-SYR-001 Rev 3.2",
+                    "effective_date": "2026-12-31",
+                }
+            ),
+            content_type="application/json",
+            headers=API_HEADERS,
+        )
+        self.assertEqual(approved.status_code, 200, approved.get_data(as_text=True))
+        self._login("dawn@example.test", "admin-test-password", "/syria")
+        operations = self.client.get("/portal/api/operations").get_json()["area_data"]["syria"]
+        syria = self.client.get("/syria/api").get_json()["area_data"]["syria"]
+        self.assertEqual(syria.get("governorates"), operations.get("governorates"))
+        self.assertEqual(syria.get("ratings"), operations.get("ratings"))
+        self.assertEqual(syria.get("places"), operations.get("places"))
+        self.assertEqual(syria.get("pins"), operations.get("pins"))
+        self.assertEqual((syria.get("governorates") or {}).get("aleppo", {}).get("rating"), "HIGH")
+        self.assertEqual((syria.get("governorates") or {}).get("aleppo", {}).get("period"), "22 to 28 Dec")
+        ui = Path("static/portal/governorates-ui.js").read_text(encoding="utf-8")
+        operations_js = Path("static/portal/operations.js").read_text(encoding="utf-8")
+        self.assertIn("gridHtml", ui)
+        self.assertIn('api.gridHtml(areaData("syria")', operations_js)
+        html = self.client.get("/syria").get_data(as_text=True)
+        self.assertIn("/static/portal/governorates-ui.js", html)
+        self.assertIn('id="governorate-grid"', html)

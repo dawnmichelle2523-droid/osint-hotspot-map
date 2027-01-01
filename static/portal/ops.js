@@ -1429,11 +1429,12 @@
     if (shell) shell.classList.toggle("is-governorate", !!state.governorate);
     if (!api || !grid) return;
     if (state.area === "syria" && !state.governorate) {
-      grid.innerHTML = api.list().map(function (item) {
-        const rating = api.ratingFor(areaData("syria"), item.id) || (item.id === "deir-ez-zor" ? storedLevel(areaData("dez").rating) : "");
-        const incidents = opsGovernorateListed(item.id);
-        return api.tileHtml(item, rating, api.tileCount(item.id, incidents), api.periodFor(areaData("syria"), item.id));
-      }).join("");
+      grid.innerHTML = api.gridHtml(areaData("syria"), {
+        pins: opsGovernoratePins(),
+        events: (((state.payload || {}).live || {}).events || []),
+        dezRating: storedLevel(areaData("dez").rating),
+        canDez: true,
+      });
       grid.querySelectorAll("[data-governorate]").forEach(function (button) {
         button.addEventListener("click", function () {
           const id = button.getAttribute("data-governorate");
