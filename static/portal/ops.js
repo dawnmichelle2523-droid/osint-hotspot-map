@@ -1590,6 +1590,10 @@
     const shell = document.querySelector(".ops-shell");
     if (shell) shell.setAttribute("data-country", state.area);
     renderStatus();
+    const globalOn = state.payload && state.payload.global_view_enabled !== false;
+    document.querySelectorAll('a[href="/admin/global"]').forEach(function (link) {
+      link.hidden = !globalOn;
+    });
     renderExecStrip();
     renderCountryRings();
     renderHeadlineBand();

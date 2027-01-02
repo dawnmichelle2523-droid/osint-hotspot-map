@@ -33,6 +33,7 @@ import portal_library as document_library
 import portal_mcp
 import portal_ops
 import portal_clients
+import portal_global
 import portal_ops_home
 import portal_ops_room
 import portal_ratings
@@ -967,6 +968,19 @@ def portal_admin_reports() -> Response:
 @portal_bp.get("/portal/admin/dashboard")
 def portal_admin_ops() -> Response:
     return _admin_page_or_login(request.path, "ops.html")
+
+
+def _global_view_or_login(next_path: str) -> Response:
+    if not portal_global.enabled():
+        abort(404)
+    return _admin_page_or_login(next_path, "global.html")
+
+
+@portal_bp.get("/admin/global")
+@portal_bp.get("/admin/ops/global")
+@portal_bp.get("/portal/admin/global")
+def portal_admin_global() -> Response:
+    return _global_view_or_login(request.path)
 
 
 @portal_bp.get("/admin/library")
@@ -2455,6 +2469,10 @@ def _ops_dashboard_payload() -> Response:
     dash_ms = (time.perf_counter() - started) * 1000
     mark = time.perf_counter()
     payload = portal_ops_home.enrich_dashboard(dashboard, tenant)
+    if portal_global.enabled():
+        payload = portal_global.attach_dashboard(payload, tenant)
+    else:
+        payload["global_view_enabled"] = False
     enrich_ms = (time.perf_counter() - mark) * 1000
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
@@ -2468,6 +2486,14 @@ def _ops_dashboard_payload() -> Response:
 @portal_bp.get("/portal/api/admin/ops")
 @portal_bp.get("/admin/api/ops")
 def admin_ops_dashboard() -> Response:
+    return _ops_dashboard_payload()
+
+
+@portal_bp.get("/portal/api/admin/global")
+@portal_bp.get("/admin/api/global")
+def admin_global_dashboard() -> Response:
+    if not portal_global.enabled():
+        return jsonify({"ok": False, "message": "The global view is not enabled."}), 404
     return _ops_dashboard_payload()
 
 

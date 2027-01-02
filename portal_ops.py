@@ -168,6 +168,7 @@ TOP_SECTIONS = (
     "desks",
     "schedule",
     "platform",
+    "global",
 )
 
 ME_COUNTRIES = {
@@ -259,6 +260,12 @@ def empty_snapshot() -> dict[str, Any]:
         "desks": [],
         "schedule": [],
         "platform": {"note": "", "sites": []},
+        "global": {
+            "countries": {},
+            "advisory_changes": [],
+            "official_alerts": [],
+            "source_health": [],
+        },
         "updated_at": "",
         "updated_areas": [],
         "updated_sections": [],
@@ -541,6 +548,18 @@ def merge_snapshot(current: dict[str, Any] | None, payload: dict[str, Any]) -> d
                 "sites": _clean_list(platform.get("sites"), _clean_site, 20),
             }
         updated_sections.append("platform")
+    if "global" in payload:
+        import portal_global
+
+        try:
+            snapshot["global"] = portal_global.merge_global(
+                snapshot.get("global"),
+                payload.get("global"),
+                replace=mode == "replace",
+            )
+        except portal_global.GlobalError as exc:
+            raise OpsError(str(exc), exc.status) from exc
+        updated_sections.append("global")
 
     area_patches = _normalise_areas(payload.get("areas"))
     shorthand_area = _area_id(payload.get("area")) if payload.get("area") else None
@@ -586,6 +605,12 @@ def _copy_snapshot(current: dict[str, Any]) -> dict[str, Any]:
         "note": _text(platform.get("note")),
         "sites": _clean_list(platform.get("sites") or [], _clean_site, 20),
     }
+    import portal_global
+
+    try:
+        snapshot["global"] = portal_global.clean_global(current.get("global") or {})
+    except portal_global.GlobalError:
+        snapshot["global"] = portal_global.empty_global()
     areas = current.get("areas") if isinstance(current.get("areas"), dict) else {}
     for area_id in AREA_IDS:
         raw = areas.get(area_id) if isinstance(areas.get(area_id), dict) else {}
@@ -626,6 +651,9 @@ def snapshot_has_desk_data(snapshot: dict[str, Any] | None) -> bool:
             return True
         if area.get("pins") or area.get("triggers") or area.get("air") or area.get("trend"):
             return True
+    global_block = snapshot.get("global") if isinstance(snapshot.get("global"), dict) else {}
+    if global_block.get("countries") or global_block.get("advisory_changes") or global_block.get("official_alerts") or global_block.get("source_health"):
+        return True
     return False
 
 
@@ -1674,7 +1702,7 @@ def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:
     display_snapshot = dict(snapshot if has_desk else empty_snapshot())
     if has_desk:
         display_snapshot["desks"] = desks
-    return {
+    payload = {
         "ok": True,
         "tenant": slug,
         "generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1695,3 +1723,10 @@ def dashboard_payload(tenant: str = "emerald") -> dict[str, Any]:
         "records": records,
         "refresh_seconds": 30,
     }
+    try:
+        import portal_global
+
+        payload = portal_global.attach_dashboard(payload, slug)
+    except Exception:
+        payload["global_view_enabled"] = False
+    return payload
