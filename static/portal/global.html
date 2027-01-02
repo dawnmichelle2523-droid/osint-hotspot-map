@@ -38,13 +38,15 @@
       </div>
     </header>
 
-    <nav class="region-tabs" id="region-tabs" aria-label="Regions">
-      <button class="tab is-active" type="button" data-region="world" aria-current="true">World</button>
-      <button class="tab" type="button" data-region="middle-east">Middle East</button>
-      <button class="tab" type="button" data-region="east-africa">East Africa</button>
-      <button class="tab" type="button" data-region="west-central-africa">West and Central Africa</button>
-      <button class="tab" type="button" data-region="europe-americas">Europe and Americas</button>
+    <nav class="region-tabs ring-nav" id="region-tabs" aria-label="Regions">
+      <button class="tab is-active" type="button" data-region="world" aria-current="true"><span class="nav-ring" aria-hidden="true">W</span><span>World</span></button>
+      <button class="tab" type="button" data-region="middle-east"><span class="nav-ring" aria-hidden="true">ME</span><span>Middle East</span></button>
+      <button class="tab" type="button" data-region="east-africa"><span class="nav-ring" aria-hidden="true">EA</span><span>East Africa</span></button>
+      <button class="tab" type="button" data-region="west-central-africa"><span class="nav-ring" aria-hidden="true">WA</span><span>West and Central Africa</span></button>
+      <button class="tab" type="button" data-region="europe-americas"><span class="nav-ring" aria-hidden="true">EU</span><span>Europe and Americas</span></button>
     </nav>
+
+    <section class="figure-strip" id="figure-strip" aria-label="Region headline figures"></section>
 
     <p class="empty" id="global-loading">Loading the global picture.</p>
     <p class="empty hidden" id="global-empty">No Emerald ratings have been filed yet. Countries without a rating stay marked Not rated.</p>
@@ -53,10 +55,10 @@
       <aside class="panel countries-panel" aria-label="Our countries">
         <div class="panel-head">
           <h2>Our countries</h2>
-          <label class="filter-toggle">
-            <input type="checkbox" id="changed-today">
-            Changed today
-          </label>
+          <button class="filter-pill" type="button" id="changed-today" aria-pressed="false">
+            <span class="nav-ring" aria-hidden="true">Δ</span>
+            <span>Changed today</span>
+          </button>
         </div>
         <div class="country-list" id="country-list"></div>
       </aside>
