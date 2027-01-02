@@ -292,6 +292,8 @@ Existing snapshot pushes keep working. The optional `global` object is stored be
 
 If a country has no filed Emerald rating, the global view shows **Not rated**. Missing counts and movement advice show as a dash. Sample data in this repository uses neutral fixture text only.
 
+Country names on the global view use local SVG flags from `static/portal/flags/4x3/`. Those national flags come from flag-icons under the MIT licence. Gaza and the West Bank use the Palestinian flag. The Kurdistan Region uses the public-domain Kurdistan flag on Iraq governorate tiles and the Kurdistan Region heading.
+
 ```bash
 curl -X POST https://emerald-georisk.com/api/v1/ops-snapshot \
   -H "Authorization: Bearer $PORTAL_API_KEY" \

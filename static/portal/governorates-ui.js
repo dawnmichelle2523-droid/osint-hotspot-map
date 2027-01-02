@@ -410,9 +410,13 @@
     const tone = outlineStyle(rating);
     const countLine = count == null ? "" : (count === 1 ? "1 incident" : count + " incidents");
     const periodLine = count == null ? "" : String(period || "").trim();
+    const kurdistan = item.group === "kurdistan";
+    const flag = kurdistan
+      ? '<img class="country-flag" src="/static/portal/flags/4x3/kurdistan.svg" width="24" height="18" alt="Kurdistan flag">'
+      : "";
     return '<button type="button" class="governorate-tile" data-governorate="' + item.id + '" aria-label="Open ' + item.name + (rating ? ", " + rating : "") + '">' +
       '<span class="governorate-media">' + tileMapHtml(item, tone, incidents) + "</span>" +
-      '<span class="cname">' + item.name + "</span>" +
+      '<span class="cname">' + flag + item.name + "</span>" +
       '<span class="governorate-meta">' +
         (rating ? '<span class="risk-level ' + rating + '">' + rating + "</span>" : '<span class="risk-level is-empty" aria-hidden="true"></span>') +
         '<span class="governorate-count">' + countLine + "</span>" +
