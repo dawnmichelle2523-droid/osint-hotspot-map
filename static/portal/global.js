@@ -211,9 +211,25 @@
     };
   }
 
-  function openCountry(id) {
+  function hideLevantChooser() {
+    const chooser = document.getElementById("levant-chooser");
+    if (chooser) chooser.classList.add("hidden");
+  }
+
+  function showLevantChooser() {
+    const chooser = document.getElementById("levant-chooser");
+    if (chooser) chooser.classList.remove("hidden");
+  }
+
+  function openCountry(id, options) {
     const country = countryById(id);
     if (!country) return;
+    const opts = options || {};
+    if (!opts.skipChooser && (id === "israel" || id === "gaza" || id === "westbank") && state.map && state.map.getZoom() < 7) {
+      showLevantChooser();
+      return;
+    }
+    hideLevantChooser();
     if (country.ops_area) {
       location.href = "/admin/ops#" + country.ops_area;
       return;
@@ -252,10 +268,14 @@
   }
 
   const SMALL_MARKERS = {
-    gaza: [31.42, 34.38],
-    westbank: [31.95, 35.23],
     bahrain: [26.07, 50.55],
+    westbank: [31.95, 35.28],
+    gaza: [31.42, 34.38],
   };
+
+  function markerRadius() {
+    return window.matchMedia && window.matchMedia("(max-width: 720px)").matches ? 6 : 6;
+  }
 
   function paintMarkers() {
     if (!state.map) return;
@@ -267,14 +287,19 @@
       if (state.region !== "world" && country.region !== state.region) return;
       const rating = country.rating || "";
       const marker = L.circleMarker(SMALL_MARKERS[id], {
-        radius: 7,
+        radius: markerRadius(),
         color: rating === "EXTREME" ? "#F3F7F5" : "#0b1f18",
         weight: 1.5,
         fillColor: rating ? RATING_COLOUR[rating] : "#1b3a30",
         fillOpacity: 0.95,
+        bubblingMouseEvents: false,
       });
       marker.bindTooltip(country.name + " · " + (country.rating_label || "Not rated"), { sticky: true });
-      marker.on("click", function () { openCountry(id); });
+      marker.on("click", function (event) {
+        if (event && event.originalEvent) L.DomEvent.stop(event.originalEvent);
+        openCountry(id);
+      });
+      marker.bringToFront();
       marker.addTo(state.markerLayer);
     });
   }
@@ -283,7 +308,10 @@
     ensureMap();
     if (!state.map) return;
     if (state.countriesLayer) state.countriesLayer.setStyle(styleFor);
-    if (state.overlayLayer) state.overlayLayer.setStyle(styleFor);
+    if (state.overlayLayer) {
+      state.overlayLayer.setStyle(styleFor);
+      state.overlayLayer.bringToFront();
+    }
     paintMarkers();
     fitRegion();
   }
@@ -363,6 +391,7 @@
     const button = event.target.closest("[data-region]");
     if (!button) return;
     state.region = button.getAttribute("data-region") || "world";
+    hideLevantChooser();
     document.querySelectorAll("#region-tabs .tab").forEach(function (tab) {
       const on = tab === button;
       tab.classList.toggle("is-active", on);
@@ -390,6 +419,14 @@
     renderCountries();
     renderTiles();
   });
+  const levantChooser = document.getElementById("levant-chooser");
+  if (levantChooser) {
+    levantChooser.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-levant]");
+      if (!button) return;
+      openCountry(button.getAttribute("data-levant"), { skipChooser: true });
+    });
+  }
 
   tickClock();
   setInterval(tickClock, 1000);
