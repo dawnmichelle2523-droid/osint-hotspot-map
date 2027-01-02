@@ -154,6 +154,7 @@ class GlobalViewTests(unittest.TestCase):
             "Global view",
             "Our countries",
             "Changed today",
+            "figure-strip",
             "Advisory level changes",
             "Official alerts",
             "Statements are unverified",
@@ -169,6 +170,10 @@ class GlobalViewTests(unittest.TestCase):
         js = js_response.get_data(as_text=True)
         js_response.close()
         self.assertIn("/static/portal/flags/4x3/", js)
+        self.assertIn("risk-graph", js)
+        self.assertIn("incident-ring", js)
+        self.assertIn("figure-strip", js)
+        self.assertNotIn("Sample ", js)
         self.assertIn('gaza: "ps"', js)
         self.assertIn('westbank: "ps"', js)
         self.assertNotIn("🇸🇾", js)

@@ -74,6 +74,65 @@
     return '<span class="rating-chip ' + escapeHtml(level || "NONE") + '">' + escapeHtml(label || level || "Not rated") + "</span>";
   }
 
+  function riskGraphHtml(rating, mini) {
+    const order = ["LOW", "MEDIUM", "HIGH", "EXTREME"];
+    const index = order.indexOf(rating);
+    const colours = { LOW: "#00B050", MEDIUM: "#FFC000", HIGH: "#FF0000", EXTREME: "#000000" };
+    const colour = colours[rating] || "";
+    const bars = order.map(function (_level, position) {
+      const on = index >= 0 && position <= index;
+      return '<i class="' + (on ? "on" : "") + '" style="--bar:' + (on ? colour : "rgba(243,247,245,.14)") + '"></i>';
+    }).join("");
+    return '<span class="risk-graph' + (mini ? " mini" : "") + (rating === "EXTREME" ? " extreme" : "") + '" aria-hidden="true">' + bars + "</span>";
+  }
+
+  function incidentRing(label) {
+    const missing = !label || label === "—";
+    const value = missing ? 0 : Math.max(0, Number(label) || 0);
+    const radius = 18;
+    const circ = 2 * Math.PI * radius;
+    const portion = missing ? 0 : Math.min(1, value / 12);
+    const offset = circ - portion * circ;
+    return '<span class="incident-ring" aria-label="Today\'s incidents ' + escapeHtml(missing ? "not filed" : label) + '">' +
+      '<svg viewBox="0 0 48 48" aria-hidden="true">' +
+      '<circle cx="24" cy="24" r="18" fill="none" stroke="rgba(243,247,245,.14)" stroke-width="5"></circle>' +
+      '<circle cx="24" cy="24" r="18" fill="none" stroke="#6EE7B7" stroke-width="5" stroke-linecap="round" ' +
+      'stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '" transform="rotate(-90 24 24)"></circle>' +
+      "</svg><strong>" + escapeHtml(missing ? "—" : label) + "</strong></span>";
+  }
+
+  function toneClass(kind, value) {
+    const text = String(value || "").toLowerCase();
+    if (kind === "movement") {
+      if (text.indexOf("essential") >= 0) return "tone-high";
+      if (text.indexOf("control") >= 0) return "tone-medium";
+      if (text.indexOf("normal") >= 0) return "tone-low";
+    }
+    if (kind === "trend") {
+      if (text.indexOf("ris") >= 0 || text.indexOf("wors") >= 0) return "tone-high";
+      if (text.indexOf("fall") >= 0 || text.indexOf("eas") >= 0 || text.indexOf("improv") >= 0) return "tone-low";
+      if (text.indexOf("steady") >= 0) return "tone-steady";
+    }
+    return "tone-muted";
+  }
+
+  function regionCountries() {
+    return countries().filter(function (item) {
+      return state.region === "world" || item.region === state.region;
+    });
+  }
+
+  function sumFiled(rows, key) {
+    let total = 0;
+    let seen = false;
+    rows.forEach(function (item) {
+      if (item[key] == null || item[key] === "") return;
+      seen = true;
+      total += Number(item[key]) || 0;
+    });
+    return seen ? String(total) : "—";
+  }
+
   function countryById(id) {
     return countries().find(function (item) { return item.id === id; }) || null;
   }
@@ -126,7 +185,7 @@
         '<p class="meta-line">' + escapeHtml(item.movement_today_label || "—") +
         (item.rating_raised_uk ? " · Raised " + escapeHtml(item.rating_raised_uk) : "") + "</p>" +
         brief + "</div>" +
-        ratingChip(item.rating, item.rating_label) +
+        '<span class="row-rating">' + ratingChip(item.rating, item.rating_label) + riskGraphHtml(item.rating, true) + "</span>" +
         "</article>";
     }).join("");
   }
@@ -192,12 +251,15 @@
         : '<span class="meta-line">No brief on file</span>';
       return '<article class="risk-tile" data-country="' + escapeHtml(item.id) + '">' +
         "<h3>" + nameWithFlag(item) + "</h3>" +
-        ratingChip(item.rating, item.rating_label) +
-        '<div class="tile-stats">' +
-          "<p>Movement advice<strong>" + escapeHtml(item.movement_label || "—") + "</strong></p>" +
-          "<p>Trend<strong>" + escapeHtml(item.trend_label || "—") + "</strong></p>" +
-          "<p>Today's incidents<strong>" + escapeHtml(item.incidents_today_label || "—") + "</strong></p>" +
-          "<p>Killed / injured<strong>" + escapeHtml(item.killed_label || "—") + " / " + escapeHtml(item.injured_label || "—") + "</strong></p>" +
+        '<div class="tile-rating">' + ratingChip(item.rating, item.rating_label) + riskGraphHtml(item.rating, false) + "</div>" +
+        '<div class="tile-figures">' +
+          '<div class="figure-card ring-card"><p>Today\'s incidents</p>' + incidentRing(item.incidents_today_label) + "</div>" +
+          '<div class="figure-card"><p>Killed</p><strong class="big-number">' + escapeHtml(item.killed_label || "—") + "</strong></div>" +
+          '<div class="figure-card"><p>Injured</p><strong class="big-number">' + escapeHtml(item.injured_label || "—") + "</strong></div>" +
+        "</div>" +
+        '<div class="tile-labels">' +
+          '<span class="short-label ' + toneClass("movement", item.movement_label) + '">' + escapeHtml(item.movement_label || "—") + "</span>" +
+          '<span class="short-label ' + toneClass("trend", item.trend_label) + '">' + escapeHtml(item.trend_label || "—") + "</span>" +
         "</div>" +
         '<p class="tile-bottom">' + escapeHtml(item.bottom_line_label || "—") + "</p>" +
         brief +
@@ -216,6 +278,32 @@
     root.innerHTML = rows.map(function (item) {
       return '<article class="source-chip"><strong>' + escapeHtml(item.source) + "</strong><span>Last checked " +
         escapeHtml(item.last_checked_uk || "Not checked") + "</span></article>";
+    }).join("");
+  }
+
+  function renderFigureStrip() {
+    const root = document.getElementById("figure-strip");
+    if (!root) return;
+    const rows = regionCountries();
+    const counts = { EXTREME: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
+    rows.forEach(function (item) {
+      if (counts[item.rating] != null) counts[item.rating] += 1;
+    });
+    const changed = rows.filter(function (item) { return item.changed_today; }).length;
+    const cards = [
+      ["Countries", String(rows.length), ""],
+      ["Extreme", String(counts.EXTREME), "EXTREME"],
+      ["High", String(counts.HIGH), "HIGH"],
+      ["Medium", String(counts.MEDIUM), "MEDIUM"],
+      ["Low", String(counts.LOW), "LOW"],
+      ["Incidents today", sumFiled(rows, "incidents_today"), ""],
+      ["Killed", sumFiled(rows, "killed"), ""],
+      ["Injured", sumFiled(rows, "injured"), ""],
+      ["Changed today", String(changed), ""],
+    ];
+    root.innerHTML = cards.map(function (card) {
+      return '<article class="figure-card headline-card' + (card[2] ? " rating-" + card[2] : "") + '">' +
+        "<p>" + escapeHtml(card[0]) + "</p><strong class=\"big-number\">" + escapeHtml(card[1]) + "</strong></article>";
     }).join("");
   }
 
@@ -398,6 +486,7 @@
 
   function renderAll() {
     renderStatus();
+    renderFigureStrip();
     renderCountries();
     renderAdvisories();
     renderAlerts();
@@ -438,6 +527,7 @@
       if (on) tab.setAttribute("aria-current", "true");
       else tab.removeAttribute("aria-current");
     });
+    renderFigureStrip();
     renderCountries();
     renderTiles();
     paintMap();
@@ -454,8 +544,12 @@
     });
     renderAdvisories();
   });
-  document.getElementById("changed-today").addEventListener("change", function (event) {
-    state.changedOnly = !!event.target.checked;
+  document.getElementById("changed-today").addEventListener("click", function () {
+    state.changedOnly = !state.changedOnly;
+    const button = document.getElementById("changed-today");
+    button.setAttribute("aria-pressed", state.changedOnly ? "true" : "false");
+    button.classList.toggle("is-active", state.changedOnly);
+    renderFigureStrip();
     renderCountries();
     renderTiles();
   });
