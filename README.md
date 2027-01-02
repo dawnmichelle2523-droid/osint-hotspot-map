@@ -23,6 +23,7 @@ The first tenant is **Emerald Solutions** (`emerald`), with a dark-emerald `#071
 | Admin | `/portal/admin` or `/admin` |
 | Reports dispatch | `/admin/reports` or `/admin/dispatch` |
 | Operations centre | `/admin/ops` or `/admin/dashboard` |
+| Global view (admin preview) | `/admin/global` or `/admin/ops/global` |
 | Client operations room | `/operations` or `/portal/operations` |
 | Commercial model | `/operations/commercial` |
 | Document library | `/admin/library` |
@@ -276,7 +277,27 @@ curl -X POST https://emerald-georisk.com/api/v1/ops-snapshot \
   -d '{"mode":"merge","area":"dez","rating":"High","headlines":[{"title":"Example headline","detail":"Example detail","source":"Desk notes"}]}'
 ```
 
-`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored snapshot. Partial updates may include any of `as_of`, `snapshot_label`, `callout`, `desks`, `schedule`, `platform`, or `areas`. Area ids are `syria`, `dez`, `me`, `iraq`, `sudan`, `mali`, `saudi`, `cuba`, `lebanon`, `uganda` and `hormuz`. Inside an area, send only the fields that changed: `rating`, `rating_note`, `ratings`, `headlines`, `counts`, `trend`, `pins`, `triggers`, `air`. A shorthand form also accepts `"area": "syria"` plus those fields at the top level.
+`mode` defaults to `merge`. Send `mode: "replace"` to overwrite the stored snapshot. Partial updates may include any of `as_of`, `snapshot_label`, `callout`, `desks`, `schedule`, `platform`, `areas`, or `global`. Area ids are `syria`, `dez`, `me`, `iraq`, `sudan`, `mali`, `saudi`, `cuba`, `lebanon`, `uganda` and `hormuz`. Inside an area, send only the fields that changed: `rating`, `rating_note`, `ratings`, `headlines`, `counts`, `trend`, `pins`, `triggers`, `air`. A shorthand form also accepts `"area": "syria"` plus those fields at the top level.
+
+### Global view
+
+`/admin/global` and `/admin/ops/global` are the Emerald GeoRisk global view. They use the same admin sign-in as `/admin/ops` and stay closed to clients and portal subscribers. The page is linked from the operations centre only. Set `EMERALD_GLOBAL_VIEW=0` to hide the page and its API until a later client rollout. The page reads `GET /portal/api/admin/global?tenant=emerald`, which is the same dashboard payload as `GET /portal/api/admin/ops` plus the derived `global` object.
+
+Existing snapshot pushes keep working. The optional `global` object is stored beside the current fields:
+
+- `global.countries`: object keyed by covered country id (`syria`, `iraq`, `saudi`, `iran`, `israel`, `lebanon`, `jordan`, `kuwait`, `bahrain`, `qatar`, `uae`, `oman`, `yemen`, `gaza`, `westbank`, `egypt`, `sudan`, `kenya`, `uganda`, `ethiopia`, `rwanda`, `madagascar`, `nigeria`, `cameroon`, `benin`, `mali`, `senegal`, `cotedivoire`, `ukraine`, `cuba`). Each country may include `rating` (`LOW`, `MEDIUM`, `HIGH`, `EXTREME`), `rating_raised_at`, `movement` (`Normal movement`, `Controlled movement`, `Essential movement only`), `movement_today`, `trend`, `incidents_today`, `killed`, `injured`, `bottom_line`, `brief_title`, `brief_path`, and `changed_today`.
+- `global.advisory_changes`: US State Department and UK FCDO level moves, each with `body` (`US` or `UK`), `country`, `previous_level`, `new_level`, `at`, and optional `note`.
+- `global.official_alerts`: ministry, military and embassy statements, each with `source`, `kind`, `title`, `detail`, `at`, `verified`, `country`, and optional `source_url`. Unverified items stay separate on the page.
+- `global.source_health`: official sources with `source`, `last_checked`, `state`, and optional `detail`.
+
+If a country has no filed Emerald rating, the global view shows **Not rated**. Missing counts and movement advice show as a dash. Sample data in this repository uses neutral fixture text only.
+
+```bash
+curl -X POST https://emerald-georisk.com/api/v1/ops-snapshot \
+  -H "Authorization: Bearer $PORTAL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"merge","global":{"countries":{"jordan":{"rating":"MEDIUM","movement":"Controlled movement","trend":"Steady","incidents_today":1,"killed":0,"injured":0,"bottom_line":"Sample bottom line for Jordan."}},"advisory_changes":[{"body":"US","country":"jordan","previous_level":"Level 2","new_level":"Level 3","at":"2027-01-02T08:00:00Z"}],"official_alerts":[{"source":"Example Ministry","kind":"ministry","title":"Sample official statement","verified":false,"at":"2027-01-02T07:30:00Z"}],"source_health":[{"source":"UK FCDO","last_checked":"2027-01-02T08:05:00Z"}]}}'
+```
 
 ### Records-only sent items and distribution lists
 

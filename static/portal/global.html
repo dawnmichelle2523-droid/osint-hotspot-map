@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <link rel="icon" href="/static/favicon.ico?v=6" sizes="any">
+  <link rel="icon" type="image/png" href="/static/favicon-32x32.png?v=6">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=6">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Global view — Emerald GeoRisk</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="/static/portal/global-fonts.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/static/portal/global.css">
+</head>
+<body class="global-body">
+  <a class="skip" href="#global-main">Skip to global view</a>
+  <div class="global-shell" id="global-main">
+    <header class="global-top">
+      <div class="global-brand">
+        <img src="/static/portal/brand/emerald-georiskglobal-light.webp" width="360" height="111" alt="Emerald GeoRisk">
+        <div>
+          <p class="kicker">EMERALD GEORISK</p>
+          <h1>Global view</h1>
+        </div>
+      </div>
+      <div class="global-clock">
+        <p class="clock-label">United Kingdom</p>
+        <p class="clock-value" id="clock-uk">--:--:--</p>
+      </div>
+      <div class="global-meta">
+        <p id="last-updated">Last updated: waiting for data</p>
+        <p class="preview-note">Admin preview · not released to clients</p>
+        <div class="global-actions">
+          <a class="btn" href="/admin/ops">Operations centre</a>
+          <a class="btn ghost" href="/admin/library">Document library</a>
+          <a class="btn ghost" href="/portal/logout">Sign out</a>
+        </div>
+      </div>
+    </header>
+
+    <nav class="region-tabs" id="region-tabs" aria-label="Regions">
+      <button class="tab is-active" type="button" data-region="world" aria-current="true">World</button>
+      <button class="tab" type="button" data-region="middle-east">Middle East</button>
+      <button class="tab" type="button" data-region="east-africa">East Africa</button>
+      <button class="tab" type="button" data-region="west-central-africa">West and Central Africa</button>
+      <button class="tab" type="button" data-region="europe-americas">Europe and Americas</button>
+    </nav>
+
+    <p class="empty" id="global-loading">Loading the global picture.</p>
+    <p class="empty hidden" id="global-empty">No Emerald ratings have been filed yet. Countries without a rating stay marked Not rated.</p>
+
+    <section class="global-grid">
+      <aside class="panel countries-panel" aria-label="Our countries">
+        <div class="panel-head">
+          <h2>Our countries</h2>
+          <label class="filter-toggle">
+            <input type="checkbox" id="changed-today">
+            Changed today
+          </label>
+        </div>
+        <div class="country-list" id="country-list"></div>
+      </aside>
+
+      <section class="panel map-panel" aria-label="World map">
+        <div class="panel-head">
+          <h2>Emerald ratings</h2>
+          <p>Shaded by Emerald rating. Select a country to open its picture.</p>
+        </div>
+        <div id="global-map" role="application" aria-label="World map shaded by Emerald rating"></div>
+        <div class="map-legend" id="map-legend"></div>
+      </section>
+
+      <aside class="panel changes-panel" aria-label="Advisory level changes">
+        <div class="panel-head">
+          <h2>Advisory level changes</h2>
+          <p>US State Department and UK FCDO</p>
+        </div>
+        <div class="window-tabs" id="advisory-windows" role="tablist" aria-label="Advisory window">
+          <button class="tab is-active" type="button" data-window="24h" aria-current="true">24h</button>
+          <button class="tab" type="button" data-window="7d">7d</button>
+          <button class="tab" type="button" data-window="30d">30d</button>
+        </div>
+        <ol class="change-list" id="advisory-list"></ol>
+      </aside>
+    </section>
+
+    <section class="panel alerts-panel" aria-label="Official alerts">
+      <div class="panel-head">
+        <h2>Official alerts</h2>
+        <p>Ministry, military and embassy statements. Statements are unverified unless marked as filed.</p>
+      </div>
+      <div class="alerts-split">
+        <div>
+          <h3>Filed statements</h3>
+          <ol class="alert-list" id="verified-alerts"></ol>
+        </div>
+        <div class="unverified-block">
+          <h3>Unverified statements</h3>
+          <p class="unverified-note">These items are kept separate. They are not treated as confirmed.</p>
+          <ol class="alert-list" id="unverified-alerts"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel tiles-panel" aria-label="Country risk tiles">
+      <div class="panel-head">
+        <h2>Country risk</h2>
+        <p>Emerald rating, movement advice and the latest brief for each covered country.</p>
+      </div>
+      <div class="tile-grid" id="tile-grid"></div>
+    </section>
+
+    <section class="source-strip" aria-label="Official source health">
+      <h2>Official sources</h2>
+      <div class="source-list" id="source-list"></div>
+    </section>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/portal/global.js" defer></script>
+</body>
+</html>

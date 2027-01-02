@@ -44,10 +44,12 @@
         <p id="stale-banner" class="stale-banner hidden">Data is stale</p>
         <div class="ops-actions">
           <button class="btn" type="button" id="ops-compliance-btn">Compliance</button>
+          <a class="btn" href="/admin/global" id="ops-global-link">Global view</a>
           <details class="account-menu">
             <summary>Account</summary>
             <div class="account-panel">
               <button class="btn" type="button" id="fullscreen-btn">Full screen</button>
+              <a class="btn ghost" href="/admin/global">Global view</a>
               <a class="btn ghost" href="/operations">Operations room</a>
               <a class="btn ghost" href="/admin/reports">Reports</a>
               <a class="btn ghost" href="/admin/library">Document library</a>
@@ -282,6 +284,7 @@
   </nav>
   <div class="more-sheet hidden" id="ops-more-sheet">
     <button class="tab" type="button" id="ops-compliance-more">Compliance</button>
+    <a class="tab" href="/admin/global">Global view</a>
     <a class="tab" href="/portal/logout">Sign out</a>
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
