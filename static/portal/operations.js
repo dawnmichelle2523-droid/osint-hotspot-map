@@ -3105,7 +3105,7 @@
         canDez: false,
       };
       grid.innerHTML =
-        '<div class="governorate-group"><h3>Kurdistan Region</h3><div class="governorate-grid">' +
+        '<div class="governorate-group"><h3><img class="country-flag" src="/static/portal/flags/4x3/kurdistan.svg" width="24" height="18" alt="Kurdistan flag"> Kurdistan Region</h3><div class="governorate-grid">' +
         api.gridHtml(areaData("iraq"), Object.assign({ ids: ["duhok", "erbil", "sulaymaniyah", "halabja"] }, iraqOptions)) +
         '</div></div><div class="governorate-group"><h3>Federal governorates</h3><div class="governorate-grid">' +
         api.gridHtml(areaData("iraq"), Object.assign({ ids: ["baghdad", "basra", "nineveh", "kirkuk", "anbar", "diyala", "salah-ad-din", "babil", "karbala", "najaf", "wasit", "qadisiyyah", "maysan", "dhi-qar", "muthanna"] }, iraqOptions)) +

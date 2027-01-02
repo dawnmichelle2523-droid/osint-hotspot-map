@@ -71,6 +71,18 @@ h3 { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: 
 .country-row { grid-template-columns: 1fr auto; align-items: start; }
 .country-row a, .tile-brief { color: #D7FBEA; }
 .country-name { font-weight: 750; }
+.country-flag {
+  display: inline-block; width: 1.35em; height: 1em; object-fit: cover;
+  border: 1px solid rgba(243,247,245,0.28); border-radius: 2px; flex: 0 0 auto;
+  background: #04110d;
+}
+.name-with-flag { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.risk-tile h3 .name-with-flag { font: inherit; }
+.map-popup { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.map-popup-open {
+  min-height: 28px; padding: 0 8px; border-radius: 999px; border: 1px solid #4A5560;
+  background: #12382c; color: #fff; font-weight: 700; cursor: pointer;
+}
 .meta-line { color: var(--muted); font-size: 13px; }
 .rating-chip, .advisory-chip {
   display: inline-flex; align-items: center; justify-content: center;

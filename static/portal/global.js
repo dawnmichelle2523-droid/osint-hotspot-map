@@ -78,6 +78,37 @@
     return countries().find(function (item) { return item.id === id; }) || null;
   }
 
+  const FLAG_CODE = {
+    syria: "sy", iraq: "iq", saudi: "sa", iran: "ir", israel: "il", lebanon: "lb",
+    jordan: "jo", kuwait: "kw", bahrain: "bh", qatar: "qa", uae: "ae", oman: "om",
+    yemen: "ye", gaza: "ps", westbank: "ps", egypt: "eg", sudan: "sd", kenya: "ke",
+    uganda: "ug", ethiopia: "et", rwanda: "rw", madagascar: "mg", nigeria: "ng",
+    cameroon: "cm", benin: "bj", mali: "ml", senegal: "sn", cotedivoire: "ci",
+    ukraine: "ua", cuba: "cu",
+  };
+
+  function flagAlt(item) {
+    if (!item) return "Flag";
+    if (item.id === "gaza" || item.id === "westbank") return "Palestinian flag";
+    return (item.name || "Country") + " flag";
+  }
+
+  function flagHtml(item) {
+    const code = item && FLAG_CODE[item.id];
+    if (!code) return "";
+    return '<img class="country-flag" src="/static/portal/flags/4x3/' + code + '.svg" width="24" height="18" alt="' + escapeHtml(flagAlt(item)) + '">';
+  }
+
+  function nameWithFlag(item) {
+    return '<span class="name-with-flag">' + flagHtml(item) + "<span>" + escapeHtml(item.name) + "</span></span>";
+  }
+
+  function popupHtml(country) {
+    return '<div class="map-popup">' + flagHtml(country) + "<strong>" + escapeHtml(country.name) + "</strong>" +
+      ratingChip(country.rating, country.rating_label) +
+      '<button type="button" class="map-popup-open" data-open-country="' + escapeHtml(country.id) + '">Open country</button></div>';
+  }
+
   function renderCountries() {
     const root = document.getElementById("country-list");
     if (!root) return;
@@ -91,7 +122,7 @@
         ? '<a href="' + escapeHtml(item.brief_path) + '">' + escapeHtml(item.brief_label || "Open latest brief") + "</a>"
         : '<span class="meta-line">No brief on file</span>';
       return '<article class="country-row" id="country-' + escapeHtml(item.id) + '">' +
-        "<div><p class=\"country-name\">" + escapeHtml(item.name) + "</p>" +
+        "<div><p class=\"country-name\">" + nameWithFlag(item) + "</p>" +
         '<p class="meta-line">' + escapeHtml(item.movement_today_label || "—") +
         (item.rating_raised_uk ? " · Raised " + escapeHtml(item.rating_raised_uk) : "") + "</p>" +
         brief + "</div>" +
@@ -160,7 +191,7 @@
         ? '<a class="tile-brief" href="' + escapeHtml(item.brief_path) + '">' + escapeHtml(item.brief_label || "Open latest brief") + "</a>"
         : '<span class="meta-line">No brief on file</span>';
       return '<article class="risk-tile" data-country="' + escapeHtml(item.id) + '">' +
-        "<h3>" + escapeHtml(item.name) + "</h3>" +
+        "<h3>" + nameWithFlag(item) + "</h3>" +
         ratingChip(item.rating, item.rating_label) +
         '<div class="tile-stats">' +
           "<p>Movement advice<strong>" + escapeHtml(item.movement_label || "—") + "</strong></p>" +
@@ -245,9 +276,16 @@
     const country = countryById(id);
     const name = (country && country.name) || props.name || props.ADMIN || "Country";
     const rating = country ? country.rating_label : "";
-    layer.bindTooltip(name + (rating ? " · " + rating : ""), { sticky: true });
+    const flag = country ? flagHtml(country) : "";
     if (country) {
-      layer.on("click", function () { openCountry(country.id); });
+      layer.bindPopup(popupHtml(country));
+      layer.on("click", function () {
+        if ((country.id === "israel" || country.id === "gaza" || country.id === "westbank") && state.map && state.map.getZoom() < 7) {
+          showLevantChooser();
+        }
+      });
+    } else {
+      layer.bindTooltip(name + (rating ? " · " + rating : ""), { sticky: true });
     }
   }
 
@@ -281,10 +319,11 @@
     if (!state.map) return;
     if (!state.markerLayer) state.markerLayer = L.layerGroup().addTo(state.map);
     state.markerLayer.clearLayers();
+    if (state.region === "world" || (state.map && state.map.getZoom() < 5)) return;
     Object.keys(SMALL_MARKERS).forEach(function (id) {
       const country = countryById(id);
       if (!country) return;
-      if (state.region !== "world" && country.region !== state.region) return;
+      if (country.region !== state.region) return;
       const rating = country.rating || "";
       const marker = L.circleMarker(SMALL_MARKERS[id], {
         radius: markerRadius(),
@@ -294,10 +333,11 @@
         fillOpacity: 0.95,
         bubblingMouseEvents: false,
       });
-      marker.bindTooltip(country.name + " · " + (country.rating_label || "Not rated"), { sticky: true });
-      marker.on("click", function (event) {
-        if (event && event.originalEvent) L.DomEvent.stop(event.originalEvent);
-        openCountry(id);
+      marker.bindPopup(popupHtml(country));
+      marker.on("click", function () {
+        if ((id === "gaza" || id === "westbank") && state.map && state.map.getZoom() < 7) {
+          showLevantChooser();
+        }
       });
       marker.bringToFront();
       marker.addTo(state.markerLayer);
@@ -418,6 +458,11 @@
     state.changedOnly = !!event.target.checked;
     renderCountries();
     renderTiles();
+  });
+  document.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-open-country]");
+    if (!button) return;
+    openCountry(button.getAttribute("data-open-country"), { skipChooser: true });
   });
   const levantChooser = document.getElementById("levant-chooser");
   if (levantChooser) {
